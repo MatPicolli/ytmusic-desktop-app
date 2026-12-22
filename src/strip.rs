@@ -1,6 +1,7 @@
 //! Previous / Play / Next / Open on the taskbar, left of the tray, while the panel is closed.
 //! A right click opens the panel too, and the mouse wheel changes the volume and pops up a bar that shows it.
-//! While the mouse is elsewhere, the song scrolls across it with its cover, over and over.
+//! While the mouse is elsewhere, the song scrolls across it with its cover, over and over. Or, if the user wants, it
+//! does so all the time, above smaller buttons.
 //! A plain Win32 window: a second webview would cost far more memory. Main thread only.
 // shortcut: Windows 11 has no official way to add to the taskbar, so this floats over it. It can cover
 // app buttons on a very full taskbar.
@@ -13,10 +14,10 @@ use windows::{
     Win32::{
         Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM},
         Graphics::Gdi::{
-            AC_SRC_ALPHA, AC_SRC_OVER, ANTIALIASED_QUALITY, BI_RGB, BITMAPINFO, BITMAPINFOHEADER,
+            AC_SRC_ALPHA, AC_SRC_OVER, ANTIALIASED_QUALITY, BI_RGB, BLACKNESS, BITMAPINFO, BITMAPINFOHEADER,
             BLENDFUNCTION, CreateCompatibleDC, CreateDIBSection, CreateFontW, DEFAULT_CHARSET,
             DIB_RGB_COLORS, DT_CALCRECT, DT_CENTER, DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, DeleteDC, DeleteObject,
-            DrawTextW, GdiFlush, GetDC, HALFTONE, ReleaseDC, SRCCOPY, SelectObject, SetBkMode, SetStretchBltMode, SetTextColor, StretchDIBits,
+            DrawTextW, GdiFlush, GetDC, HALFTONE, PatBlt, ReleaseDC, SRCCOPY, SelectObject, SetBkMode, SetStretchBltMode, SetTextColor, SetViewportOrgEx, StretchDIBits,
             TRANSPARENT,
         },
         System::{
@@ -29,7 +30,7 @@ use windows::{
             Input::KeyboardAndMouse::{TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent},
             WindowsAndMessaging::{
                 CreateWindowExW, DefWindowProcW, DestroyWindow, FindWindowExW, FindWindowW,
-                GW_OWNER, GetClientRect, GetCursorPos, GetWindow, GetWindowRect, IDC_HAND, IsWindow, KillTimer, LoadCursorW, MA_NOACTIVATE,
+                GW_OWNER, GetClientRect, GetCursorPos, GetWindow, GetWindowRect, IDC_HAND, IsWindow, IsWindowVisible, KillTimer, LoadCursorW, MA_NOACTIVATE,
                 RegisterClassW, SW_HIDE, SW_SHOWNOACTIVATE, SetTimer, ShowWindow, ULW_ALPHA,
                 UpdateLayeredWindow, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_TIMER,
                 WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
@@ -52,7 +53,7 @@ const WHEEL_CLICK: i32 = 120;
 /// Width and height of the cover that the page sends.
 const COVER: i32 = 64;
 
-/// What the user chose on the Options page. panel.js has the starting values and sends them at once.
+/// What the user chose on the Settings page. panel.js has the starting values and sends them at once.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Options {
     song: bool,
@@ -62,6 +63,8 @@ struct Options {
     /// Logical pixels per second.
     speed: u32,
     volume_step: i32,
+    /// The song above the buttons, instead of taking turns with them.
+    stacked: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -78,6 +81,8 @@ thread_local! {
     static WINDOW: Cell<HWND> = const { Cell::new(HWND(std::ptr::null_mut())) };
     static PLAYING: Cell<bool> = const { Cell::new(false) };
     static VOLUME: Cell<i32> = const { Cell::new(0) };
+    /// Whether someone is listening together with the user.
+    static TOGETHER: Cell<bool> = const { Cell::new(false) };
     static SHOW_VOLUME: Cell<bool> = const { Cell::new(false) };
     static OPTIONS: Cell<Options> = Cell::default();
     static COVER_PIXELS: RefCell<Vec<u32>> = const { RefCell::new(Vec::new()) };
@@ -107,6 +112,10 @@ pub fn init(on_action: impl Fn(Action) + 'static) {
 pub fn show() {
     // Without a taskbar to sit on there is no strip; the tray menu has the same buttons.
     let _ = try_show();
+}
+
+pub fn is_visible() -> bool {
+    unsafe { IsWindowVisible(WINDOW.get()).as_bool() }
 }
 
 fn try_show() -> Result<()> {
@@ -161,7 +170,9 @@ pub fn set_song(playing: bool, volume: i32, song: &str) {
     let song = song.encode_utf16().collect();
     let changed = SONG.with_borrow(|old| *old != song);
     SONG.set(song);
-    if changed && SCROLL.get().is_some() {
+    if !has_song() {
+        stop_scroll(WINDOW.get()); // DrawTextW crashes on an empty text
+    } else if changed && SCROLL.get().is_some() {
         SCROLL.set(Some(Instant::now())); // the new song comes in from the right
     }
     unsafe {
@@ -171,9 +182,19 @@ pub fn set_song(playing: bool, volume: i32, song: &str) {
     }
 }
 
+pub fn set_together(on: bool) {
+    if TOGETHER.replace(on) != on {
+        unsafe {
+            if IsWindow(Some(WINDOW.get())).as_bool() {
+                let _ = draw(WINDOW.get());
+            }
+        }
+    }
+}
+
 fn read_options(numbers: &str) -> Option<Options> {
     let numbers: Vec<u32> = numbers.split(',').map(|n| n.parse().ok()).collect::<Option<_>>()?;
-    let [song, cover, delay, speed, step] = numbers[..] else {
+    let [song, cover, delay, speed, step, stacked] = numbers[..] else {
         return None;
     };
     Some(Options {
@@ -182,6 +203,7 @@ fn read_options(numbers: &str) -> Option<Options> {
         delay: Duration::from_secs(delay.into()),
         speed: speed.clamp(20, 300),
         volume_step: step.clamp(1, 50) as i32,
+        stacked: stacked == 1,
     })
 }
 
@@ -197,6 +219,20 @@ pub fn set_cover(pixels: &str) {
     let pixels = pixels.as_bytes().chunks(6).map(|hex| u32::from_str_radix(str::from_utf8(hex).ok()?, 16).ok());
     let pixels = pixels.collect::<Option<Vec<_>>>().unwrap_or_default();
     COVER_PIXELS.set(if pixels.len() == (COVER * COVER) as usize { pixels } else { Vec::new() });
+}
+
+fn has_song() -> bool {
+    SONG.with_borrow(|song| !song.is_empty())
+}
+
+/// Whether the song shows above the buttons now.
+fn stacked() -> bool {
+    OPTIONS.get().stacked && has_song()
+}
+
+/// Height of the song's row while it is above the buttons.
+fn song_row(height: i32, scale: f32) -> i32 {
+    height / 2 + scale.round() as i32
 }
 
 /// Whether the mouse has been off the strip for long enough. Called every second.
@@ -237,7 +273,7 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
             WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
             WM_MOUSEMOVE => {
                 let button = button_at(window, l);
-                let stopped = stop_scroll(window);
+                let stopped = !stacked() && stop_scroll(window);
                 if HOVER.replace(button) != button || stopped {
                     let _ = TrackMouseEvent(&mut TRACKMOUSEEVENT {
                         cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
@@ -253,7 +289,7 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
                 let _ = draw(window);
             }
             // The buttons can't be seen while the song scrolls by, so a click then only brings them back.
-            WM_LBUTTONUP if stop_scroll(window) => _ = draw(window),
+            WM_LBUTTONUP if !stacked() && stop_scroll(window) => _ = draw(window),
             WM_LBUTTONUP => {
                 if let Some(action) = BUTTONS.get(button_at(window, l)) {
                     act(*action);
@@ -276,10 +312,10 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
                     SHOW_VOLUME.set(false);
                 }
                 if w.0 == EVERY_SECOND
-                    && mouse_away(window)
+                    && (mouse_away(window) && OPTIONS.get().song || stacked())
                     && SCROLL.get().is_none()
                     && PLAYING.get()
-                    && OPTIONS.get().song
+                    && has_song()
                 {
                     SCROLL.set(Some(Instant::now()));
                     SetTimer(Some(window), EVERY_FRAME, 30, None);
@@ -296,15 +332,21 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
     LRESULT(0)
 }
 
-/// The button at a mouse position, or NONE on the volume bar above them.
+/// The button at a mouse position, or NONE on the volume bar above them. The tab and a song above them open the panel.
 fn button_at(window: HWND, l: LPARAM) -> usize {
     let mut area = RECT::default();
     let _ = unsafe { GetClientRect(window, &mut area) };
     let (x, y) = ((l.0 & 0xFFFF) as i16 as i32, (l.0 >> 16) as i16 as i32);
-    if y < popup_height(unsafe { GetDpiForWindow(window) } as f32 / 96.0) {
+    let scale = unsafe { GetDpiForWindow(window) } as f32 / 96.0;
+    let top = popup_height(scale);
+    if y < top {
         return NONE;
     }
-    (x.max(0) as usize * BUTTONS.len() / area.right.max(1) as usize).min(BUTTONS.len() - 1)
+    let tab = tab_width(scale);
+    if x < tab || stacked() && y - top < song_row(area.bottom - top, scale) {
+        return BUTTONS.len() - 1;
+    }
+    ((x - tab) as usize * BUTTONS.len() / (area.right - tab).max(1) as usize).min(BUTTONS.len() - 1)
 }
 
 fn light_taskbar() -> bool {
@@ -329,6 +371,11 @@ fn popup_height(scale: f32) -> i32 {
     if SHOW_VOLUME.get() { ((POPUP.0 + POPUP.1) * scale).round() as i32 } else { 0 }
 }
 
+/// Width of the tab at the left end, which shows two people while the user listens together with someone.
+fn tab_width(scale: f32) -> i32 {
+    if TOGETHER.get() { (17.0 * scale).round() as i32 } else { 0 }
+}
+
 /// Distance from the middle of a pixel to the edge of a rounded box, negative inside.
 fn edge(x: i32, y: i32, width: i32, height: i32, radius: f32) -> f32 {
     let (half_w, half_h) = (width as f32 / 2.0, height as f32 / 2.0);
@@ -350,9 +397,15 @@ fn volume_pixel(x: i32, y: i32, width: i32, scale: f32, light: bool) -> u32 {
     ((alpha * 255.0) as u32) << 24 | grey * 0x010101
 }
 
-/// Opacity (0 to 255) of the rounded box at a pixel, before the icons are added.
+/// Opacity (0 to 255) of the rounded box at a pixel, before the icons are added. The tab is left of 0.
 fn box_alpha(x: i32, y: i32, width: i32, height: i32, scale: f32, hovered: bool) -> u8 {
-    let edge = edge(x, y, width, height, 10.0 * scale);
+    let mut edge = edge(x, y, width, height, 10.0 * scale);
+    let tab = tab_width(scale);
+    if tab > 0 {
+        // It reaches into the box, so that there is no line between them.
+        let (tab_height, inside) = ((26.0 * scale).round() as i32, (10.0 * scale) as i32);
+        edge = edge.min(self::edge(x + tab, y - (height - tab_height) / 2, tab + inside, tab_height, 4.0 * scale));
+    }
     let inside = (0.5 - edge).clamp(0.0, 1.0);
     let border = inside * (edge + 0.5 + scale).clamp(0.0, 1.0);
     let fill = if hovered { 46.0 } else { 16.0 };
@@ -381,6 +434,8 @@ unsafe fn draw(window: HWND) -> Result<()> {
             return Ok(());
         }
         let top = popup_height(scale); // the buttons start below the volume bar
+        let tab = tab_width(scale);
+        let full_width = tab + width;
 
         let screen = GetDC(None);
         let dc = CreateCompatibleDC(Some(screen));
@@ -390,7 +445,7 @@ unsafe fn draw(window: HWND) -> Result<()> {
             &BITMAPINFO {
                 bmiHeader: BITMAPINFOHEADER {
                     biSize: size_of::<BITMAPINFOHEADER>() as u32,
-                    biWidth: width,
+                    biWidth: full_width,
                     biHeight: -(top + height), // top row first
                     biPlanes: 1,
                     biBitCount: 32,
@@ -408,13 +463,16 @@ unsafe fn draw(window: HWND) -> Result<()> {
             let old_bitmap = SelectObject(dc, bitmap.into());
             let scroll = SCROLL.get();
             let cover = COVER_PIXELS.with_borrow(|pixels| pixels.clone());
-            let show_cover = scroll.is_some() && OPTIONS.get().cover && !cover.is_empty();
-            // The cover's place: `gap` from the left, top and bottom of the box.
-            let gap = px(5.0);
-            let side = height - 2 * gap;
-            let song_left = if show_cover { gap + side } else { 0 };
-            let font = CreateFontW(
-                -px(if scroll.is_some() { 14.0 } else { 16.0 }),
+            let stacked = stacked();
+            let show_song = stacked || scroll.is_some();
+            let show_cover = show_song && OPTIONS.get().cover && !cover.is_empty();
+            let song_height = if stacked { song_row(height, scale) } else { height };
+            // The cover's place in the box. Above the buttons it has to stay clear of the round corner.
+            let (cover_left, cover_top) = if stacked { (px(8.0), px(3.0)) } else { (px(5.0), px(5.0)) };
+            let side = if stacked { song_height - px(4.0) } else { height - 2 * cover_top };
+            let song_left = if show_cover { cover_left + side } else { 0 };
+            let make_font = |size: f32, name: PCWSTR| CreateFontW(
+                -px(size),
                 0,
                 0,
                 0,
@@ -427,23 +485,30 @@ unsafe fn draw(window: HWND) -> Result<()> {
                 Default::default(),
                 ANTIALIASED_QUALITY,
                 0,
-                if scroll.is_some() { w!("Segoe UI") } else { w!("Segoe MDL2 Assets") },
+                name,
             );
-            let old_font = SelectObject(dc, font.into());
+            let song_font = make_font(if stacked { 12.0 } else { 14.0 }, w!("Segoe UI"));
+            let icon_font = make_font(if stacked { 11.0 } else { 16.0 }, w!("Segoe MDL2 Assets"));
+            let sign_font = make_font(11.0, w!("Segoe MDL2 Assets"));
+            let old_font = SelectObject(dc, song_font.into());
 
+            let _ = SetViewportOrgEx(dc, tab, 0, None); // the tab is left of 0
             // White on black: each pixel's brightness then becomes its opacity.
             SetBkMode(dc, TRANSPARENT);
             SetTextColor(dc, COLORREF(0xFFFFFF));
-            if let Some(start) = scroll {
+            if show_song {
                 let mut song = SONG.with_borrow(|song| song.clone());
                 let mut area = RECT::default();
                 DrawTextW(dc, &mut song, &mut area, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
                 let length = area.right;
-                let left = width - px(start.elapsed().as_secs_f32() * OPTIONS.get().speed as f32);
-                area = RECT { left, top, right: left + length, bottom: top + height };
+                let left = match scroll {
+                    Some(start) => width - px(start.elapsed().as_secs_f32() * OPTIONS.get().speed as f32),
+                    None => song_left + px(8.0), // paused: it stands still
+                };
+                area = RECT { left, top, right: left + length, bottom: top + song_height };
                 DrawTextW(dc, &mut song, &mut area, DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-                if area.right < song_left {
-                    if PLAYING.get() && OPTIONS.get().song {
+                if scroll.is_some() && area.right < song_left {
+                    if PLAYING.get() && (stacked || OPTIONS.get().song) {
                         SCROLL.set(Some(Instant::now())); // once more
                     } else {
                         stop_scroll(window);
@@ -463,38 +528,50 @@ unsafe fn draw(window: HWND) -> Result<()> {
                         ..Default::default()
                     };
                     let pixels = Some(cover.as_ptr().cast());
-                    StretchDIBits(dc, gap, top + gap, side, side, 0, 0, COVER, COVER, pixels, &format, DIB_RGB_COLORS, SRCCOPY);
+                    StretchDIBits(dc, cover_left, top + cover_top, side, side, 0, 0, COVER, COVER, pixels, &format, DIB_RGB_COLORS, SRCCOPY);
                 }
-            } else {
+            }
+            if stacked || !show_song {
+                SelectObject(dc, icon_font.into());
+                let icons_top = if stacked { top + song_height } else { top };
                 let middle = if PLAYING.get() { 0xE769 } else { 0xE768 };
                 for (i, icon) in [0xE892u16, middle, 0xE893, 0xE8A7].into_iter().enumerate() {
                     let left = i as i32 * button;
-                    let mut area = RECT { left, top, right: left + button, bottom: top + height };
+                    let mut area = RECT { left, top: icons_top, right: left + button, bottom: top + height };
                     DrawTextW(dc, &mut [icon], &mut area, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
                 }
             }
+            if tab > 0 {
+                let _ = PatBlt(dc, -tab, top, tab, height, BLACKNESS); // the song scrolls on below it
+                SelectObject(dc, sign_font.into());
+                let mut area = RECT { left: -tab, top, right: px(1.0), bottom: top + height };
+                DrawTextW(dc, &mut [0xE716], &mut area, DT_CENTER | DT_VCENTER | DT_SINGLELINE); // two people
+            }
+            let _ = SetViewportOrgEx(dc, 0, 0, None);
             let _ = GdiFlush();
 
             let light = light_taskbar();
             let ink = if light { 0 } else { 0x010101 };
             let pixels =
-                std::slice::from_raw_parts_mut(pixels.cast::<u32>(), (width * (top + height)) as usize);
+                std::slice::from_raw_parts_mut(pixels.cast::<u32>(), (full_width * (top + height)) as usize);
             for (i, pixel) in pixels.iter_mut().enumerate() {
-                let (x, y) = (i as i32 % width, i as i32 / width - top);
+                let (x, y) = (i as i32 % full_width - tab, i as i32 / full_width - top);
                 if y < 0 {
                     let y = y + top;
                     let in_box = y < px(POPUP.0);
                     *pixel = if in_box { volume_pixel(x, y, width, scale, light) } else { 0 };
                     continue;
                 }
-                let hovered = scroll.is_none() && HOVER.get() == (x / button) as usize;
-                if show_cover && edge(x - gap, y - gap, side, side, 5.0 * scale) < 0.0 {
+                let in_song = show_song && x >= 0 && y < song_height;
+                let hovered = !in_song && x >= 0 && HOVER.get() == (x / button) as usize;
+                if show_cover && edge(x - cover_left, y - cover_top, side, side, cover_top as f32) < 0.0 {
                     *pixel |= 0xFF00_0000;
                     continue;
                 }
                 // The song fades out towards both ends.
-                let from_end = (x - song_left).min(width - 1 - x);
-                let fade = if scroll.is_some() { (from_end * 255 / px(14.0)).clamp(0, 255) as u32 } else { 255 };
+                let from_left = if scroll.is_some() || x < song_left { x - song_left } else { width };
+                let from_end = from_left.min(width - 1 - x);
+                let fade = if in_song { (from_end * 255 / px(14.0)).clamp(0, 255) as u32 } else { 255 };
                 let icon = ((*pixel & 0xFF) * fade / 255) as u8;
                 let alpha = icon.max(box_alpha(x, y, width, height, scale, hovered)) as u32;
                 *pixel = alpha << 24 | alpha * ink;
@@ -504,11 +581,11 @@ unsafe fn draw(window: HWND) -> Result<()> {
                 window,
                 Some(screen),
                 Some(&POINT {
-                    x: tray_area.left - width - px(8.0),
+                    x: tray_area.left - full_width - px(8.0),
                     y: bar_area.top + px(5.0) - top,
                 }),
                 Some(&SIZE {
-                    cx: width,
+                    cx: full_width,
                     cy: top + height,
                 }),
                 Some(dc),
@@ -524,7 +601,9 @@ unsafe fn draw(window: HWND) -> Result<()> {
             );
             SelectObject(dc, old_font);
             SelectObject(dc, old_bitmap);
-            let _ = DeleteObject(font.into());
+            let _ = DeleteObject(song_font.into());
+            let _ = DeleteObject(icon_font.into());
+            let _ = DeleteObject(sign_font.into());
             let _ = DeleteObject(bitmap.into());
             result
         });
@@ -540,13 +619,23 @@ mod tests {
 
     #[test]
     fn reads_options() {
-        let options = read_options("1,0,5,60,5").unwrap();
-        assert!(options.song && !options.cover);
+        let options = read_options("1,0,5,60,5,1").unwrap();
+        assert!(options.song && !options.cover && options.stacked);
         assert_eq!((options.delay.as_secs(), options.speed, options.volume_step), (5, 60, 5));
-        assert_eq!(read_options("1,1,5,0,0").unwrap().speed, 20); // 0 would never finish scrolling
-        for bad in ["", "1,1,5", "1,1,-5,60,5", "1,1,5,60,5,9", "a,b,c,d,e"] {
+        assert_eq!(read_options("1,1,5,0,0,0").unwrap().speed, 20); // 0 would never finish scrolling
+        for bad in ["", "1,1,5,60,5", "1,1,-5,60,5,0", "1,1,5,60,5,0,9", "a,b,c,d,e,f"] {
             assert_eq!(read_options(bad), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn stops_scrolling_without_a_song() {
+        set_song(true, 50, "Song");
+        SCROLL.set(Some(Instant::now()));
+        set_song(true, 50, "Other");
+        assert!(SCROLL.get().is_some());
+        set_song(false, 50, "");
+        assert!(SCROLL.get().is_none());
     }
 
     #[test]

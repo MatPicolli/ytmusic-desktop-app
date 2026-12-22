@@ -1,19 +1,29 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod startup;
 mod strip;
 
-use std::cell::Cell;
+use std::{cell::Cell, time::Duration};
 use strip::Action;
 use tauri::{
-    AppHandle, Manager, PhysicalPosition, PhysicalSize, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
+    AppHandle, Manager, PhysicalPosition, PhysicalSize, Theme, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     webview::NewWindowResponse,
+    window::{Effect, EffectsBuilder},
+};
+use windows::Win32::{
+    Foundation::{HWND, LPARAM, LRESULT, WPARAM},
+    UI::{
+        Shell::{DefSubclassProc, SetWindowSubclass},
+        WindowsAndMessaging::{DefWindowProcW, SC_KEYMENU, WM_NCACTIVATE, WM_SYSCOMMAND},
+    },
 };
 
 // An almost empty page on YouTube Music's own address. panel.js draws the interface on it.
 const HOME: &str = "https://music.youtube.com/robots.txt";
-const PANEL: &str = include_str!("panel.js");
+// The braces keep the scripts' names off the page.
+const PANEL: &str = concat!("{ const VERSION = '", env!("CARGO_PKG_VERSION"), "';\n", include_str!("room.js"), include_str!("panel.js"), "}");
 const NAME: &str = "YouTube Music";
 const TRAY: &str = "tray";
 
@@ -76,6 +86,58 @@ fn hide(window: &WebviewWindow) {
     let _ = window.hide();
     set_background(window, true);
     strip::show();
+}
+
+/// Forgets every login on this PC and starts the page again. The settings stay.
+fn sign_out(window: &WebviewWindow) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_2;
+    use windows::core::Interface;
+    let _ = window.with_webview(|webview| unsafe {
+        let Ok(core) = webview.controller().CoreWebView2() else { return };
+        let cookies = core.cast::<ICoreWebView2_2>().and_then(|core| core.CookieManager());
+        if cookies.and_then(|cookies| cookies.DeleteAllCookies()).is_ok() {
+            let _ = core.Reload();
+        }
+    });
+}
+
+/// Blurs what is behind the window. Windows then cuts the corners, and has only one small size for them: clipping
+/// the window to a rounder shape doesn't clip the blur, and brings out an old title bar.
+fn set_glass(window: &WebviewWindow, on: bool, dark: bool) {
+    use windows::Win32::Graphics::Dwm::{
+        DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND, DwmSetWindowAttribute,
+    };
+    let corners = if on { DWMWCP_ROUND } else { DWMWCP_DONOTROUND };
+    let size = size_of_val(&corners) as u32;
+    let Ok(handle) = window.hwnd() else { return };
+    let _ = unsafe { DwmSetWindowAttribute(handle, DWMWA_WINDOW_CORNER_PREFERENCE, (&raw const corners).cast(), size) };
+    let _ = window.set_theme(Some(if dark { Theme::Dark } else { Theme::Light })); // the blur is tinted to match
+    let _ = window.set_effects(on.then(|| EffectsBuilder::new().effect(Effect::Acrylic).build()));
+    // The blur starts when the frame becomes active, which it may be already.
+    for active in [0, 1] {
+        unsafe { DefWindowProcW(handle, WM_NCACTIVATE, WPARAM(active), LPARAM(0)) };
+    }
+}
+
+/// Sees the window's messages first.
+unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM, _: usize, _: usize) -> LRESULT {
+    let w = match message {
+        // Windows stops the blur when the window loses the focus, unless its frame is drawn as active.
+        WM_NCACTIVATE => WPARAM(1),
+        // The Alt key opens the window's menu. There is none to see, but the page freezes until another key is pressed.
+        WM_SYSCOMMAND if w.0 as u32 & 0xFFF0 == SC_KEYMENU => return LRESULT(0),
+        _ => w,
+    };
+    unsafe { DefSubclassProc(window, message, w, l) }
+}
+
+/// `wanted` is "1" or "0" to change it, or empty to only tell the page how it is now.
+fn set_startup(app: &AppHandle, wanted: &str) {
+    let name = app.config().product_name.as_deref().unwrap_or(NAME);
+    if !wanted.is_empty() {
+        startup::set(name, wanted == "1");
+    }
+    run(app, &format!("panel.startup({})", startup::is_on(name)));
 }
 
 /// Bottom right corner, above the taskbar. Done on every show, unless detached, because the screen may have changed.
@@ -175,8 +237,10 @@ fn run(app: &AppHandle, script: &str) {
 fn main() {
     tauri::Builder::default()
         // Must be the first plugin: a second launch exits here and shows the running window.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            with_main(app, show)
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if !args.iter().any(|arg| arg == startup::HIDDEN) {
+                with_main(app, show)
+            }
         }))
         .setup(|app| {
             // The login persists in %LOCALAPPDATA%\<identifier>. Keep the default user agent:
@@ -190,6 +254,7 @@ fn main() {
                 _ => with_main(&handle, show),
             });
 
+            let hidden = std::env::args().any(|arg| arg == startup::HIDDEN);
             let handle = app.handle().clone();
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(HOME.parse()?))
                 .title(NAME)
@@ -203,6 +268,7 @@ fn main() {
                 .always_on_top(true)
                 .skip_taskbar(true)
                 .visible(false)
+                .focused(!hidden)
                 .initialization_script(PANEL)
                 .additional_browser_args(BROWSER_ARGS)
                 .on_navigation(move |url| {
@@ -210,12 +276,25 @@ fn main() {
                     if url.scheme() == "ytmtray" {
                         match url.path().split_once(',') {
                             Some(("hide", _)) => with_main(&handle, hide),
+                            Some(("wake", _)) => with_main(&handle, |window| set_background(window, false)),
+                            Some(("sleep", _)) => with_main(&handle, |window| {
+                                if !window.is_visible().unwrap_or(true) {
+                                    set_background(window, true);
+                                }
+                            }),
                             Some(("detach", place)) => with_main(&handle, |window| detach(window, place)),
                             Some(("attach", _)) => {
                                 DETACHED.set(false);
                                 with_main(&handle, anchor);
                             }
                             Some(("drag", _)) => with_main(&handle, drag),
+                            Some(("glass", look)) => {
+                                // Two digits: whether it is on, and whether the theme is dark.
+                                with_main(&handle, |window| set_glass(window, look.starts_with('1'), look.ends_with('1')));
+                            }
+                            Some(("signout", _)) => with_main(&handle, sign_out),
+                            Some(("startup", wanted)) => set_startup(&handle, wanted),
+                            Some(("together", on)) => strip::set_together(on == "1"),
                             Some(("options", numbers)) => strip::set_options(numbers),
                             Some(("cover", pixels)) => strip::set_cover(pixels),
                             _ => {}
@@ -248,7 +327,28 @@ fn main() {
                     NewWindowResponse::Deny
                 })
                 .build()?;
-            show(&window);
+            let _ = unsafe { SetWindowSubclass(window.hwnd()?, Some(on_message), 1, 0) };
+            if hidden {
+                // The page itself stays awake until it is loaded: a hidden one doesn't try again while there is no network.
+                strip::show();
+                // When Windows starts the app, the taskbar may not be there yet.
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    for _ in 0..12 {
+                        std::thread::sleep(Duration::from_secs(5));
+                        let app = handle.clone();
+                        let _ = handle.run_on_main_thread(move || {
+                            with_main(&app, |window| {
+                                if !window.is_visible().unwrap_or(true) && !strip::is_visible() {
+                                    strip::show();
+                                }
+                            });
+                        });
+                    }
+                });
+            } else {
+                show(&window);
+            }
 
             let menu = Menu::with_items(
                 app,

@@ -8,17 +8,21 @@ A small, light YouTube Music player that lives in the Windows system tray. Built
 
 ![The mini-player on the taskbar: buttons with the volume bar, then the song scrolling by](docs/mini-player.png)
 
-The songs and covers in these pictures are made up.
+The songs and covers in these pictures are made up. They show version 0.2.
 
 ## What it does
 
 - Opens as a small panel in the bottom right corner of the screen. The pin at the top detaches it, so you can drag it anywhere.
 - Shows your playlists and your saved songs, albums and artists. No home feed, no suggestions.
+- Creates, renames and deletes playlists, and adds songs to them or takes them out. New playlists are private.
 - Searches for songs as you type, also without signing in.
 - Adds songs to the queue with **+ Add**. They play right after the current song.
+- Changes the order of the queue and of your own playlists: hold a song and drag it, or press Alt with an arrow key.
+- Starts a radio of similar songs from any song (the button with the three dots, or a right click).
+- Shows the lyrics, when YouTube Music has them.
 - Lists the last 100 songs you played in the app (the clock button).
 - Shows the album cover round or as a full square, and enlarges covers under the mouse.
-- Has a dark theme, shuffle, repeat, a queue, volume, like and dislike. Like and dislike change your real account.
+- Has a dark theme, a translucent window, shuffle, repeat, a queue, volume, like and dislike. Like and dislike change your real account.
 
 ### Mini-player
 
@@ -28,7 +32,18 @@ Close the panel and the music goes on, with a mini-player on the taskbar:
 - The mouse wheel changes the volume and shows a volume bar.
 - A few seconds after the mouse leaves it, the song scrolls across it with its cover, until the mouse is back on it.
 
-How soon the song shows, how fast it scrolls and more can be changed on the Options page (the button with the sliders).
+How soon the song shows, how fast it scrolls and more can be changed in Settings (the button with the sliders). That is also where you can make the song always show above the buttons, start the app with Windows, and sign out.
+
+### Listen together
+
+Two people can hear the same songs at the same time. Both need the same version of the app; signing in is optional.
+
+1. One opens **Listen together** (the button with the two people) and creates a code.
+2. The other types that code in the same place.
+
+The queue belongs to the one who made the code, but both can play, pause, skip, jump within a song, and add songs. Each sees the name of the other's account, or "Guest". Volume stays separate. While you are together, a small tab with two people sticks out of the left side of the mini-player.
+
+The two apps talk through public [Nostr](https://github.com/nostr-protocol/nips) relays: nos.lol, relay.primal.net and relay.nostr.net. Songs and names are encrypted with a key made from the code. The relays can see both IP addresses and when messages are sent.
 
 ## Memory use
 
@@ -47,11 +62,11 @@ You sign in on Google's own page. The app never sees your password, and the logi
 
 ## Limits
 
-- Your library and search come from YouTube Music's private, undocumented API. A change on YouTube's side can break them.
+- Your library, search, radio and lyrics come from YouTube Music's private, undocumented API. A change on YouTube's side can break them.
 - That API, and playing music with the player hidden, may not fit YouTube's Terms of Service. Use it at your own risk.
 - Ads are not blocked. Without YouTube Premium they may play, and there is no video to skip them from.
-- A search shows the first 20 songs.
-- There is no radio and no sign-out button yet.
+- Listening together depends on free public servers that promise nothing. An advertisement on one side puts the two out of step until it ends.
+- With an account that has more than one channel, the app always uses the main one.
 
 ## Building
 
@@ -71,5 +86,7 @@ To update, run the installer of the newer version. It asks nothing: it closes th
 
 - `src/main.rs`: the window, the tray icon, and which pages may load.
 - `src/panel.js`: the whole interface, the library requests and playback.
+- `src/room.js`: the encrypted connection for listening together.
 - `src/strip.rs`: the mini-player on the taskbar.
+- `src/startup.rs`: starting with Windows.
 - `installer-hooks.nsh`: makes the installer replace an older version without asking.

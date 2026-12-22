@@ -33,18 +33,28 @@
     pin: icon('M9 4h6l-1 6 3 3H7l3-3zM12 13v7', LINE),
     options: icon('M4 8h8M17 8h3M4 16h3M12 16h8M14.500 5.500v5M9.500 13.500v5', LINE),
     square: icon('M4 4h16v16H4zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', LINE),
+    lyrics: icon('M5 5h14v11H11l-4 4v-4H5zM8.500 9h7M8.500 12h4', LINE),
+    together: icon('M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19a6 6 0 0 1 12 0M16 5.200a3 3 0 0 1 0 5.600M18 13.500a6 6 0 0 1 3 5.500', LINE),
+    more: icon('M5 12h.01M12 12h.01M19 12h.01', 'class="line dots"'),
     repeat: icon('M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5', LINE),
   }
   // Saved under these names. The ones with a range are numbers, the others are on or off.
-  const OPTIONS = {
-    trayDark: ['Dark theme', 0],
-    trayZoom: ['Enlarge covers under the mouse', 1],
-    traySong: ['Mini-player: show the song while the mouse is elsewhere', 1],
-    trayCover: ['Mini-player: show its cover too', 1],
-    trayRest: ['Seconds until it shows after the mouse leaves', 5, 1, 600],
-    traySpeed: ['Scrolling speed', 60, 20, 300],
-    trayStep: ['Volume change per wheel click', 5, 1, 50],
+  const SETTINGS = {
+    Appearance: {
+      trayDark: ['Dark theme', 0],
+      trayGlass: ['Translucent window', 0],
+      trayZoom: ['Enlarge covers under the mouse', 1],
+    },
+    'Mini-player': {
+      trayStack: ['Always show the song, above the buttons', 0],
+      traySong: ['Show the song while the mouse is elsewhere', 1],
+      trayCover: ['Show its cover too', 1],
+      trayRest: ['Seconds until it shows after the mouse leaves', 5, 1, 600],
+      traySpeed: ['Scrolling speed', 60, 20, 300],
+      trayStep: ['Volume change per wheel click', 5, 1, 50],
+    },
   }
+  const OPTIONS = Object.assign({}, ...Object.values(SETTINGS))
   const option = name => Number(localStorage[name] ?? OPTIONS[name][1])
 
   const button = (id, label, cls = '') => `<button type="button" id="${id}" class="${cls}" aria-label="${label}" title="${label}">${ICONS[id] ?? ''}</button>`
@@ -54,16 +64,19 @@
   :root { color-scheme: light; --bg: light-dark(#fff, #1c1c1e); --ink: light-dark(#1c1c1e, #f2f2f7); --accent: light-dark(#b45309, #f59e42);
     --tint: light-dark(#0000000f, #ffffff17); --line: light-dark(#0002, #fff3) }
   :root.dark { color-scheme: dark }
+  /* Windows blurs what is behind the window, up to its own, smaller corners. */
+  :root.glass { --window: light-dark(#ffffff80, #1c1c1e80); --tint: light-dark(#00000014, #ffffff1f); --round: 8px }
   * { box-sizing: border-box; margin: 0 }
   html, body { height: 100%; overflow: hidden }
   /* Any background here keeps the body's one inside its rounded corners. */
   html { background: linear-gradient(transparent, transparent) }
-  body { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 28px; color: var(--ink); user-select: none;
-    font: 14px "Segoe UI Variable Text", "Segoe UI", sans-serif; background: var(--bg) }
+  body { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--round, 34px); color: var(--ink); user-select: none;
+    font: 14px "Segoe UI Variable Text", "Segoe UI", sans-serif; background: var(--window, var(--bg)) }
   button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; place-items: center; min-width: 36px; height: 36px; border-radius: 18px }
   button:hover { background: var(--tint) }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
   svg { width: 22px; height: 22px; fill: currentColor }
+  svg.dots { stroke-width: 3.2 !important }
   svg.line { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
   header { display: flex; align-items: center; gap: 8px; padding: 22px 22px 8px }
   .detached header { cursor: move }
@@ -92,6 +105,11 @@
   /* YouTube's player makes the sound. It stays behind the cover, at the smallest size YouTube supports. */
   #cover iframe { position: absolute; width: 200px; height: 200px; border: 0; visibility: hidden }
   #cover img { width: 100%; height: 100%; object-fit: cover }
+  /* In place of the cover, which holds the player and has to stay on the page. */
+  #disc:has(#words:not([hidden])) :is(#cover, #ring) { opacity: 0 }
+  #words { position: absolute; inset: 0; z-index: 1; overflow-y: auto; padding: 8px 4px; font-size: 15px; line-height: 1.7;
+    white-space: pre-line; text-align: center; scrollbar-width: thin; scrollbar-color: var(--line) transparent; user-select: text }
+  #words small { display: block; margin-top: 16px; opacity: .7 }
   .controls { display: flex; align-items: center; justify-content: space-between; width: 100% }
   #play { width: 68px; height: 68px; border-radius: 50%; background: var(--ink); color: var(--bg) }
   #play:hover { opacity: .85 }
@@ -107,7 +125,7 @@
   nav { display: flex; align-items: center; gap: 6px; padding: 4px 8px 10px }
   nav button { padding: 0 11px; height: 30px; font-size: 13px; background: var(--tint) }
   nav button[aria-pressed=true] { background: var(--ink); color: var(--bg) }
-  #list { flex: 1; overflow-y: auto; padding-bottom: 14px; scrollbar-width: thin; scrollbar-color: var(--line) transparent }
+  #list { flex: 1; overflow-y: auto; overflow-anchor: none; padding-bottom: 14px; scrollbar-width: thin; scrollbar-color: var(--line) transparent }
   .row { width: 100%; height: 56px; display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; padding: 0 10px; border-radius: 12px;
     place-items: center start; content-visibility: auto; contain-intrinsic-height: 56px }
   .row img, .row i { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; background: var(--tint) }
@@ -116,13 +134,28 @@
   .row:has(img:hover) { content-visibility: visible; position: relative; z-index: 1 }
   .item { display: flex; align-items: center } .item .row { flex: 1; min-width: 0 }
   .add { flex: none; height: 28px; padding: 0 9px; font-size: 12px; background: var(--tint) }
+  .more { flex: none; min-width: 28px; height: 28px }
+  .dragged { border-radius: 12px; background: var(--tint); outline: 2px solid var(--accent); outline-offset: -2px }
+  .dragging * { cursor: grabbing } .dragging .row img { pointer-events: none /* or it would enlarge on the way */ }
   .row div { min-width: 0; width: 100%; display: grid } .row b { font-weight: 500 } .row small { opacity: .7 }
   .row[aria-current=true] b { color: var(--accent) }
+  .group { display: flow-root; margin: 0 8px 16px; border-radius: 14px; background: var(--tint) } .group h3 { padding: 12px 14px 2px; font-size: 13px; font-weight: 600; opacity: .7 }
+  .group > :not(h3) { padding: 0 14px } .group .option input[type=number] { background: var(--bg) }
+  .group button, #ask button { height: 32px; padding: 0 14px; background: var(--bg) } .option span { min-width: 0; overflow: hidden; text-overflow: ellipsis }
+  .group p { padding-block: 6px; line-height: 1.5; user-select: text } .group > button { margin: 6px 14px 14px; padding: 0 16px } .group .field { margin: 6px 14px 4px; width: calc(100% - 28px); background: var(--bg) }
+  .group .code { font-size: 24px; font-weight: 600; letter-spacing: 1.5px; text-align: center }
   .option { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; padding: 0 10px }
   .option input { flex: none; accent-color: var(--accent) } .option input[type=checkbox] { width: 20px; height: 20px }
   .option input[type=number] { width: 72px; height: 32px; padding: 0 8px; border: 0; border-radius: 10px; background: var(--tint); font: inherit; color: inherit }
   .note { padding: 40px 24px; text-align: center; line-height: 1.5 }
   .note button { margin: 18px auto 0; padding: 0 20px; background: var(--ink); color: var(--bg); font-weight: 600 }
+  #menu, #ask { border: 1px solid var(--line); border-radius: 14px; background: var(--bg); color: inherit; box-shadow: 0 6px 24px #0004 }
+  #menu { inset: auto; margin: 0; padding: 6px; max-width: 280px; max-height: 320px; overflow-y: auto; scrollbar-width: thin }
+  #menu button { width: 100%; padding: 0 12px; display: block; line-height: 36px; border-radius: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  #ask { margin: auto; width: 290px; padding: 20px } #ask::backdrop { background: #0006; border-radius: var(--round, 34px) }
+  #ask p { line-height: 1.5; overflow-wrap: anywhere } #ask div { display: flex; justify-content: end; gap: 8px; margin-top: 18px }
+  #ask button { background: var(--tint) } #ask #yes, .strong { background: var(--ink) !important; color: var(--bg) }
+  .field { width: 100%; height: 38px; margin-top: 14px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--tint); font: inherit; color: inherit; user-select: text }
   #toast { position: absolute; z-index: 2; pointer-events: none; left: 20px; right: 20px; bottom: 20px; padding: 12px 16px; border-radius: 12px; background: var(--ink); color: var(--bg); text-align: center }
   [hidden] { display: none !important }
 </style></head>
@@ -135,12 +168,16 @@
       <div id="cover"><img id="art" alt=""></div>
       <svg id="ring" viewBox="0 0 320 320" role="slider" tabindex="0" aria-label="Position in song" aria-valuemin="0">
         <path class="track"/><path class="played" pathLength="1" stroke-dasharray="1 2"/><path class="hit"/><circle r="8"/></svg>
+      <div id="words" tabindex="0" aria-label="Lyrics" hidden></div>
     </div>
     <div class="controls">${button('dislike', 'Dislike', 'soft')}${button('previous', 'Previous')}${button('play', 'Play')}${button('next', 'Next')}${button('like', 'Like', 'soft')}</div>
     <input id="level" type="range" min="0" max="100" aria-label="Volume" hidden>
-    <div class="controls">${button('shuffle', 'Shuffle', 'soft')}${button('queue', 'Queue', 'soft')}${button('square', 'Square cover', 'soft')}${button('volume', 'Volume', 'soft')}${button('repeat', 'Repeat', 'soft')}</div>
+    <div class="controls">${button('shuffle', 'Shuffle', 'soft')}${button('queue', 'Queue', 'soft')}${button('lyrics', 'Lyrics', 'soft')}${button('more', 'More', 'soft')}${button('square', 'Square cover', 'soft')}${button('volume', 'Volume', 'soft')}${button('repeat', 'Repeat', 'soft')}</div>
   </main>
-  <main id="browse"><form id="find"><input id="query" type="search" placeholder="Search songs" aria-label="Search songs" autocomplete="off">${button('recent', 'Recently played', 'soft')}${button('options', 'Options', 'soft')}</form><nav id="tabs"></nav><div id="list"></div></main>
+  <main id="browse"><form id="find"><input id="query" type="search" placeholder="Search songs" aria-label="Search songs" autocomplete="off">${button('together', 'Listen together', 'soft')}${button('recent', 'Recently played', 'soft')}${button('options', 'Settings', 'soft')}</form><nav id="tabs"></nav><div id="list"></div></main>
+  <div id="menu" popover></div>
+  <dialog id="ask" aria-labelledby="question"><form method="dialog"><p id="question"></p><input id="answer" class="field" maxlength="150" pattern="[^<>]*" title="Without < or >" autocomplete="off" aria-labelledby="question">
+    <div><button type="button" id="no">Cancel</button><button id="yes" value="yes"></button></div></form></dialog>
   <p id="toast" role="status" hidden></p>
 </body>`
 
@@ -185,20 +222,21 @@
 
   const ONLY_SONGS = 'EgWKAQIIAWoKEAkQBRAKEAMQBA==' // the "Songs" filter of the site's own search
 
-  /** Calls `onPage(items, header)` for each page of a playlist, album or library tab, or once for `{ query }`. */
+  /** Calls `onPage(items, header, editable)` for each page of a playlist, album, library tab or `{ query }`, and waits for it. */
   async function browse(source, onPage) {
     let page = source.query ? await api('search', { query: source.query, params: ONLY_SONGS }) : await api('browse', { browseId: source })
     const header = find(page, 'musicResponsiveHeaderRenderer')[0]
+    // The user's own playlist. The songs can't be moved while it is sorted by something else.
+    const editable = find(page, 'musicEditablePlaylistDetailHeaderRenderer').length > 0 && { sortable: find(page, 'contentsReorderable').length > 0 }
     // Only the list itself: what follows it on the page is YouTube's suggestions.
     let box = ['musicPlaylistShelfRenderer', 'musicShelfRenderer', 'gridRenderer'].map(key => find(page, key)[0]).find(Boolean)
-    if (!box) onPage([], header)
+    if (!box) await onPage([], header, editable)
     while (box) {
-      onPage([...find(box, 'musicResponsiveListItemRenderer'), ...find(box, 'musicTwoRowItemRenderer')], header)
+      await onPage([...find(box, 'musicResponsiveListItemRenderer'), ...find(box, 'musicTwoRowItemRenderer')], header, editable)
       const token = find(find(box, 'continuationItemRenderer'), 'token')[0]
       const older = encodeURIComponent(find(box, 'nextContinuationData')[0]?.continuation ?? '')
-      // shortcut: a search shows its first 20 songs, page through it if that turns out too few.
-      if (source.query || (!token && !older)) break
-      page = token ? await api('browse', { continuation: token }) : await api('browse', {}, `&ctoken=${older}&continuation=${older}&type=next`)
+      if (!token && !older) break
+      page = token ? await api('browse', { continuation: token }) : await api(source.query ? 'search' : 'browse', {}, `&ctoken=${older}&continuation=${older}&type=next`)
       box = page.onResponseReceivedActions ?? page.continuationContents
     }
   }
@@ -208,6 +246,7 @@
     const details = column(1).split(' • ') // search results put "artist • album • length" in one column
     return {
       id: item.playlistItemData?.videoId,
+      setId: item.playlistItemData?.playlistSetVideoId, // its place in a playlist
       title: column(0),
       artist: details[0] || text(header?.straplineTextOne),
       length: text(item.fixedColumns?.[0]?.musicResponsiveListItemFixedColumnRenderer.text) || (details[1] ? details.at(-1) : ''),
@@ -221,6 +260,46 @@
     sub: text(item.subtitle) || text(item.flexColumns?.[1]?.musicResponsiveListItemFlexColumnRenderer.text),
     thumb: thumb(item.thumbnailRenderer ?? item.thumbnail),
   })
+
+  /** Songs like the one with this `id`, or the ones after them for a `token` from the page before. */
+  async function radioPage(id, token) {
+    const page = await api('next', token ? { continuation: token } : { videoId: id, playlistId: `RDAMVM${id}`, isAudioOnly: true })
+    const panel = find(page, 'playlistPanelRenderer')[0] ?? find(page, 'playlistPanelContinuation')[0]
+    // Some entries hold a song and its video: the first is the one to play.
+    const songs = (panel?.contents ?? []).map(entry => find(entry, 'playlistPanelVideoRenderer')[0]).filter(song => song?.videoId && !song.unplayableText)
+    return {
+      token: find(panel?.continuations, 'continuation')[0],
+      tracks: songs.map(song => ({
+        id: song.videoId,
+        title: text(song.title),
+        artist: text(song.shortBylineText),
+        length: text(song.lengthText),
+        thumb: thumb(song.thumbnail),
+        // Here it is what a click on the menu would change it to: "no longer liked" means that it is liked now.
+        like: find(song.menu, 'likeEndpoint')[0]?.status === 'INDIFFERENT' ? 'LIKE' : 'INDIFFERENT',
+      })),
+    }
+  }
+
+  /** The words of a song and where they are from, or nothing when there are none. */
+  async function lyricsOf(id) {
+    const page = find(await api('next', { videoId: id }), 'browseId').find(id => id.startsWith('MPLY'))
+    const shelf = page && find(await api('browse', { browseId: page }), 'musicDescriptionShelfRenderer')[0]
+    return shelf && [text(shelf.description), text(shelf.footer)]
+  }
+
+  let lastEdit = Promise.resolve()
+  /** Changes one of the user's playlists. One at a time, because a move depends on the ones before it. */
+  function editPlaylist(id, ...actions) {
+    lastEdit = lastEdit.catch(() => {}).then(async () => {
+      const answer = await api('browse/edit_playlist', { playlistId: id.replace(/^VL/, ''), actions })
+      if (answer.status === 'STATUS_SUCCEEDED') return
+      // It offers to add a song a second time when it is already there.
+      const twice = find(answer, 'dedupeOption').length > 0
+      throw new Error(twice ? 'The song is already in this playlist.' : text(find(answer, 'responseText')[0]) || "YouTube Music didn't accept the change.")
+    })
+    return lastEdit
+  }
 
   function shuffled(items) {
     const out = [...items]
@@ -248,19 +327,22 @@
     let list = [], queue = [], at = -1, from = ''
     let handMade // the list, when "+ Add" started it instead of a playlist or a search
     let last // the last song of the list that played, which is not always the current one
+    let more // loads songs to go on with, while a radio plays
     let ranOut = false // the queue ended, or gave up after too many songs that can't be played
     const likes = {} // what was pressed here, by song: the same song can be in several lists
     let shuffle = false, repeat = 'off', failures = 0
     let frame, ready = false, state = -1, time = 0, duration = 0
     let holdUntil = 0 // the player's own position is ignored until then, so it can't move the dot being dragged
+    let timeAt = 0 // when `time` was right
     let volume = Number(localStorage.trayVolume ?? 60)
     const current = () => queue[at]
 
     const post = message => frame?.contentWindow?.postMessage(JSON.stringify({ id: 1, channel: 'widget', ...message }), 'https://www.youtube.com')
     const player = (func, ...args) => post({ event: 'command', func, args })
 
-    function load(id) {
-      if (ready) return player('loadVideoById', id)
+    function load(id, start = 0) {
+      if (document.hidden && !frame?.played) tellApp('wake') // a new player doesn't start on a page that is hidden
+      if (ready) return player('loadVideoById', id, start)
       // A new frame each time until one answers: a reused one can answer for the page it is leaving.
       frame?.remove()
       const mine = frame = document.createElement('iframe')
@@ -268,7 +350,7 @@
       frame.title = 'YouTube player'
       const greet = setInterval(() => ready || frame !== mine ? clearInterval(greet) : post({ event: 'listening' }), 250)
       $('cover').prepend(frame)
-      frame.src = `https://www.youtube.com/embed/${id}?enablejsapi=1&autoplay=1&controls=0&playsinline=1&rel=0&origin=${location.origin}`
+      frame.src = `https://www.youtube.com/embed/${id}?enablejsapi=1&autoplay=1&controls=0&playsinline=1&rel=0&start=${Math.round(start)}&origin=${location.origin}`
     }
 
     addEventListener('message', event => {
@@ -283,18 +365,26 @@
       if (data.event === 'onError') return failed()
       const info = data.info
       if (!info || typeof info !== 'object') return
-      if (Date.now() > holdUntil) time = info.currentTime ?? time
+      if (Date.now() > holdUntil && info.currentTime !== undefined) {
+        time = info.currentTime
+        timeAt = info.currentTimeLastUpdated_ * 1000 || Date.now()
+      }
       duration = info.duration ?? duration
       if (info.playerState !== undefined && info.playerState !== state) {
+        pressedElsewhere(info.playerState)
         state = info.playerState
         if (state === 1) {
           failures = 0
           ranOut = false
           remember(current())
+          frame.played = true
+          tellApp('sleep')
         }
         if (state === 0 && holdUntil !== Infinity) ended() // not while the dot is held: letting go seeks back
         if (state >= 0) report(isPlaying() ? 'playing' : 'paused') // -1 is the short gap between songs
+        share()
       }
+      keepUp()
       drawProgress()
     })
 
@@ -323,18 +413,27 @@
       status = now
       document.title = `${status} ${volume} ${[current()?.title, current()?.artist].filter(Boolean).join(' – ')}`
     }
-    function play(index) {
+    function play(index, start = 0) {
       at = index
       current().added = ranOut = false
       if (list.includes(current())) last = current()
-      time = duration = 0
+      time = start
+      timeAt = Date.now()
+      duration = 0
       state = -1
-      load(current().id)
+      load(current().id, start)
       report()
+      share()
       sendCover(current())
       drawTrack()
+      refill()
     }
-    function playFrom(tracks, index, name) {
+    const refill = () => { if (at > queue.length - 4) more?.() }
+    let started = 0 // counts what the user started, so a slow radio doesn't replace something newer
+    /** `keep`: the song is already playing and goes on. */
+    function playFrom(tracks, index, name, keep) {
+      if (tellHost('play', tracks[index])) return show('player')
+      started++
       const waiting = addedSongs()
       list = tracks
       from = name
@@ -342,23 +441,63 @@
       at = shuffle ? 0 : index
       queue.splice(at + 1, 0, ...waiting)
       failures = 0
-      play(at)
+      more = undefined
+      if (keep) last = current()
+      else play(at)
       show('player')
+      drawTrack()
+    }
+    async function startRadio(track) {
+      if (tellHost('radio', track)) return
+      const mine = ++started
+      try {
+        const known = new Set([track.id])
+        const unknown = songs => songs.filter(song => !known.has(song.id) && known.add(song.id))
+        let { tracks, token } = await radioPage(track.id)
+        if (mine !== started) return
+        tracks = [{ ...track, added: false }, ...unknown(tracks)]
+        if (tracks.length < 2) return toast(`There is no radio for "${track.title}"`)
+        playFrom(tracks, 0, `Radio: ${track.title}`, current()?.id === track.id && isPlaying())
+        let loading = false
+        more = async () => {
+          if (loading) return
+          loading = true
+          try {
+            let page = await radioPage(tracks.at(-1).id, token), fresh = unknown(page.tracks)
+            // Radios repeat themselves more and more: go on with one that starts at the last song.
+            if (!fresh.length) {
+              page = await radioPage(tracks.at(-1).id)
+              fresh = unknown(page.tracks)
+            }
+            token = page.token
+            tracks.push(...fresh)
+            if (list === tracks) queue.push(...(shuffle ? shuffled(fresh) : fresh))
+          } catch {} // the next song tries again
+          loading = false
+        }
+      } catch (error) {
+        toast(`Couldn't start the radio. ${error.message}`)
+      }
     }
     /** Songs from "+ Add" that have not played yet. */
     const addedSongs = () => queue.slice(at + 1).filter(track => track.added)
     /** Added songs play right after the current one, in the order they were added. */
     function add(track) {
+      if (tellHost('add', track)) return toast(`Added "${track.title}" to the queue`)
       const copy = { ...track, added: true } // the same song can be in the queue twice
+      if (!current() || ranOut) started++ // it plays at once
       if (!current()) {
         list = handMade = [copy]
         queue = [copy]
+        more = undefined
         from = 'Queue'
         play(0)
         return show('browse') // brings out the button that leads to the player
       }
       if (list === handMade) list.push(copy)
-      queue.splice(Math.max(at, queue.findLastIndex(other => other.added)) + 1, 0, copy)
+      let place = at + 1
+      while (queue[place]?.added) place++
+      queue.splice(place, 0, copy)
       if (ranOut) next()
       else toast(`Added "${track.title}" to the queue`)
     }
@@ -374,6 +513,7 @@
         queue = [...list.slice(0, place + 1), ...extra, ...waiting, ...list.slice(place + 1)]
         at = place + extra.length
       }
+      refill()
     }
     const isPlaying = () => state === 1 || state === 3
     function toggle() {
@@ -390,19 +530,25 @@
       return true
     }
     function previous() {
-      if (time > 4 || at < 1) player('seekTo', 0, true)
-      else play(at - 1)
+      if (time > 4 || at < 1) {
+        time = 0
+        seek()
+      } else play(at - 1)
     }
     function ended() {
+      if (isGuest()) return // the host goes on, and this side follows
       if (repeat === 'one') play(at)
       else ranOut = !next()
     }
     function failed() {
       toast(`"${current().title}" can't be played outside YouTube Music`)
+      if (isGuest()) return
       // Stop after a few in a row, so a lost connection doesn't run through the whole playlist.
       if (++failures >= 5 || !next()) {
         ranOut = true
+        tellApp('sleep')
         report('paused')
+        share()
       }
     }
     const likeOf = track => likes[track.id] ?? track.like
@@ -437,10 +583,16 @@
     }
 
     // The tray menu and the taskbar strip call these.
+    const pressed = {
+      toggle: () => tellHost('toggle', !isPlaying()) || toggle(),
+      next: () => tellHost('next') || next(),
+      previous: () => tellHost('previous') || previous(),
+    }
     window.panel = {
-      toggle, next, previous,
+      ...pressed,
       louder: points => setVolume(volume + points),
       moved: (x, y) => { localStorage.trayPlace = `${x},${y}` },
+      startup: on => { startup.checked = on },
     }
 
     // ---------- player view ----------
@@ -488,6 +640,7 @@
     function drawTrack() {
       const track = current()
       if (!track) return
+      $('swap').style.visibility = ''
       $('title').textContent = track.title
       $('artist').textContent = track.artist
       if ($('art').dataset.id !== track.id) {
@@ -498,18 +651,39 @@
       if (document.body.classList.contains('playing')) $('heading').textContent = from
       $('list').querySelectorAll('[data-id]').forEach(markCurrent)
       drawProgress()
+      drawLyrics()
     }
-    /** In the Queue view the place counts, because the same song can be there twice. */
-    const markCurrent = row => row.setAttribute('aria-current', row.dataset.at ? Number(row.dataset.at) === at : row.dataset.id === current()?.id)
+    /** In the Queue view the entry counts, because the same song can be there twice. */
+    const markCurrent = row => row.setAttribute('aria-current', row.entry ? row.entry === current() : row.dataset.id === current()?.id)
+    async function drawLyrics() {
+      const box = $('words'), id = current()?.id
+      if (box.hidden || document.hidden || !id || box.dataset.id === id) return
+      box.dataset.id = id
+      box.textContent = 'Loading…'
+      box.scrollTop = 0
+      let words, failed, source = document.createElement('small')
+      try {
+        [words = 'There are no lyrics for this song.', source.textContent = ''] = await lyricsOf(id) ?? []
+      } catch (error) {
+        words = `Couldn't load the lyrics. ${error.message}`
+        failed = true
+      }
+      if (box.dataset.id !== id) return
+      box.replaceChildren(words, source)
+      if (failed) delete box.dataset.id // tries again next time
+    }
     const press = (id, on) => {
       $(id).classList.toggle('on', on)
       $(id).setAttribute('aria-pressed', on)
     }
 
-    const moveDot = f => { time = f * duration; drawProgress() }
+    const moveDot = f => { time = f * duration; timeAt = Date.now(); drawProgress() }
     const seek = () => {
       player('seekTo', time, true)
+      timeAt = Date.now()
       holdUntil = Date.now() + 700 // it still reports the old position for a moment
+      if (tellHost('seek', time)) room.settled = Date.now() + 3000 // until the host's answer
+      else share()
     }
     $('ring').onpointerdown = event => {
       if (!duration) return
@@ -524,27 +698,39 @@
       }
       move(event)
     }
+    let keySeek
     $('ring').onkeydown = event => {
       const step = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[event.key]
       if (!step || !duration) return
       event.preventDefault()
       moveDot(Math.min(1, Math.max(0, (time + step) / duration)))
-      seek()
+      // Once, after the last of the repeats while the key is held.
+      holdUntil = Date.now() + 700
+      clearTimeout(keySeek)
+      keySeek = setTimeout(seek, 200)
     }
 
     $('times').onclick = () => {
       localStorage.trayCountdown = localStorage.trayCountdown === '1' ? 0 : 1
       drawProgress()
     }
-    $('play').onclick = toggle
-    $('next').onclick = next
-    $('previous').onclick = previous
+    $('play').onclick = pressed.toggle
+    $('next').onclick = pressed.next
+    $('previous').onclick = pressed.previous
     $('like').onclick = () => rate('LIKE')
     $('dislike').onclick = () => rate('DISLIKE')
+    $('lyrics').onclick = () => {
+      $('words').hidden = !$('words').hidden
+      press('lyrics', !$('words').hidden)
+      drawLyrics()
+    }
+    $('more').onclick = () => { if (current()) songMenu($('more'), current()) }
     $('volume').onclick = () => { $('level').hidden = !$('level').hidden }
     $('level').value = volume
     $('level').oninput = () => setVolume(Number($('level').value))
+    const hostOnly = () => toast(`${room.partner.name} has the queue, so only they can change this`)
     $('shuffle').onclick = () => {
+      if (isGuest()) return hostOnly()
       setShuffle(!shuffle)
       press('shuffle', shuffle)
     }
@@ -555,25 +741,69 @@
     function applyOptions() {
       document.documentElement.classList.toggle('dark', option('trayDark') === 1)
       document.documentElement.classList.toggle('zoom', option('trayZoom') === 1)
-      tellApp('options', ['traySong', 'trayCover', 'trayRest', 'traySpeed', 'trayStep'].map(option))
+      document.documentElement.classList.toggle('glass', option('trayGlass') === 1)
+      tellApp('glass', `${option('trayGlass')}${option('trayDark')}`)
+      tellApp('options', ['traySong', 'trayCover', 'trayRest', 'traySpeed', 'trayStep', 'trayStack'].map(option))
     }
+    function optionRow(name) {
+      const [label, , min, max] = OPTIONS[name], input = document.createElement('input')
+      if (max) Object.assign(input, { type: 'number', min, max, value: option(name) })
+      else Object.assign(input, { type: 'checkbox', checked: option(name) === 1 })
+      input.onchange = () => {
+        if (max) input.value = Math.min(max, Math.max(min, Math.round(input.value)))
+        localStorage[name] = max ? input.value : Number(input.checked)
+        applyOptions()
+      }
+      return line(label, input)
+    }
+    /** A line of a group: a text with something at its right end. */
+    function line(label, end) {
+      const element = document.createElement(end instanceof HTMLInputElement ? 'label' : 'div'), name = document.createElement('span')
+      element.className = 'option'
+      name.textContent = label
+      element.append(name, end ?? '')
+      return element
+    }
+    function group(title, ...lines) {
+      const element = document.createElement('section'), heading = document.createElement('h3')
+      element.className = 'group'
+      heading.textContent = title
+      element.append(heading, ...lines)
+      return element
+    }
+    function textButton(label, action, cls = '') {
+      const element = document.createElement('button')
+      Object.assign(element, { type: 'button', textContent: label, onclick: action, className: cls })
+      return element
+    }
+    async function signOut() {
+      if (!await ask('Sign out on this PC? The music stops and the list of recently played songs is cleared. Your settings stay.', 'Sign out')) return
+      delete localStorage.trayRecent
+      tellApp('signout')
+    }
+    let accountName
+    async function myName() {
+      if (!loginKey()) return 'Guest'
+      try { accountName ??= text(find(await api('account/account_menu', {}), 'accountName')[0]) } catch {}
+      return accountName || 'Guest'
+    }
+    const startup = document.createElement('input')
+    startup.type = 'checkbox'
+    startup.onchange = () => tellApp('startup', Number(startup.checked))
     $('options').onclick = () => {
       viewing = {}
-      show('browse', 'Options')
+      show('browse', 'Settings')
       backTo(() => library())
-      $('list').replaceChildren(...Object.entries(OPTIONS).map(([name, [label, , min, max]]) => {
-        const element = document.createElement('label'), input = document.createElement('input')
-        element.className = 'option'
-        if (max) Object.assign(input, { type: 'number', min, max, value: option(name) })
-        else Object.assign(input, { type: 'checkbox', checked: option(name) === 1 })
-        input.onchange = () => {
-          if (max) input.value = Math.min(max, Math.max(min, Math.round(input.value)))
-          localStorage[name] = max ? input.value : Number(input.checked)
-          applyOptions()
-        }
-        element.append(label, input)
-        return element
-      }))
+      const account = loginKey() ? line('Signed in', textButton('Sign out', signOut))
+        : line('Not signed in', textButton('Sign in', () => { location.href = SIGN_IN }))
+      if (loginKey()) myName().then(name => { if (accountName) account.firstChild.textContent = `Signed in as ${name}` })
+      $('list').replaceChildren(
+        group('Account', account),
+        ...Object.entries(SETTINGS).map(([title, options]) => group(title, ...Object.keys(options).map(optionRow))),
+        group('Windows', line('Start with Windows, in the tray', startup)),
+        group('About', line('YTM Tray', VERSION)),
+      )
+      tellApp('startup') // the app answers how it is now
     }
     applyOptions()
 
@@ -596,6 +826,7 @@
     drawShape()
     report()
     $('repeat').onclick = () => {
+      if (isGuest()) return hostOnly()
       repeat = { off: 'all', all: 'one', one: 'off' }[repeat]
       press('repeat', repeat !== 'off')
       $('repeat').classList.toggle('one', repeat === 'one')
@@ -606,18 +837,309 @@
       viewing = {}
       show('browse', 'Queue')
       backTo(() => show('player'))
-      $('list').replaceChildren(...queue.map((track, i) => {
-        const element = trackRow(track, () => { play(i); show('player') })
-        element.dataset.at = i
-        markCurrent(element)
-        return element
+      $('list').replaceChildren(...queue.map(track => {
+        const item = songItem(track, () => {
+          started++
+          if (queue.includes(track) && !tellHost('play', track)) play(queue.indexOf(track))
+          show('player')
+        })
+        item.firstChild.entry = track
+        markCurrent(item.firstChild)
+        return item
       }))
+      sorting = (track, before) => {
+        if (!queue.includes(track)) return // it was replaced in the meantime
+        const now = current()
+        moveAfter(queue, track, before)
+        at = queue.indexOf(now)
+        refill()
+      }
+    }
+
+    // ---------- menus and questions ----------
+
+    /** `entries` are pairs of a label and what it does. */
+    function openMenu(anchor, entries) {
+      const menu = $('menu'), box = anchor.getBoundingClientRect()
+      menu.replaceChildren(...entries.map(([label, action]) => textButton(label, () => { menu.hidePopover(); action() })))
+      menu.showPopover()
+      menu.scrollTop = 0
+      menu.style.left = `${Math.max(12, Math.min(box.right, innerWidth - 12) - menu.offsetWidth)}px`
+      menu.style.top = `${Math.max(12, Math.min(box.bottom + 4, innerHeight - 12 - menu.offsetHeight))}px`
+      menu.firstChild.focus()
+    }
+    /** `remove` is the entry that takes the song out of the list it is in, if it can. */
+    function songMenu(anchor, track, remove) {
+      const entries = [['Start radio', () => startRadio(track)]]
+      if (loginKey()) entries.push(['Add to playlist…', () => choosePlaylist(anchor, track)])
+      if (remove) entries.push(remove)
+      openMenu(anchor, entries)
+    }
+    /** Returns whether the user agreed or, when it asks for a text that starts as `value`, that text. */
+    function ask(question, yes, value) {
+      const asksText = value !== undefined
+      $('question').textContent = question
+      $('yes').textContent = yes
+      Object.assign($('answer'), { hidden: !asksText, required: asksText, value: value ?? '' })
+      $('ask').returnValue = ''
+      $('ask').showModal()
+      $('answer').select()
+      return new Promise(answered => {
+        $('ask').onclose = () => answered($('ask').returnValue === 'yes' && (!asksText || $('answer').value.trim()))
+      })
+    }
+    $('no').onclick = () => $('ask').close()
+    /** Runs `work` and returns whether it went well. Says so if not. */
+    async function attempt(work) {
+      try {
+        await work()
+        return true
+      } catch (error) {
+        toast(error.message)
+        return false
+      }
+    }
+
+    // ---------- listening together ----------
+    // Whoever made the code is the host: the queue is theirs, and the guest's player follows. What the guest presses
+    // is sent to the host, who does it for both.
+
+    let room // the connection, with: host (this side made the code), code, partner, and for a guest the last state
+    const me = localStorage.trayMe ??= hex(random(8)) // the same after a restart, so the place in the room is kept
+    const isGuest = () => Boolean(room && !room.host && room.partner)
+    /** Returns whether this side is a guest, and the host does it. */
+    function tellHost(what, value) {
+      if (!isGuest()) return false
+      const mine = room, asked = steady()
+      mine.send({ from: me, type: 'do', what, value })
+      // This always gets an answer, so silence means that the host is gone. A short break in the network may cost one or two.
+      const check = tries => {
+        if (room !== mine || mine.seen >= asked) return
+        if (!tries) return partnerLeft(`No answer from ${mine.partner.name}`)
+        askTime()
+        setTimeout(check, 8000, tries - 1)
+      }
+      setTimeout(check, 3000, 3) // the answer to the command itself is usually enough
+      return true
+    }
+    /** A clock that doesn't jump when the time of the PC is corrected, for the times that both sides compare. */
+    const steady = () => performance.timeOrigin + performance.now()
+    const askTime = () => room.send({ from: me, type: 'ping', sent: steady() })
+    /** A guest's player was paused or started by something else than this panel, like the keyboard's media keys. */
+    function pressedElsewhere(now) {
+      const last = isGuest() && room.last
+      if (!last?.track || Date.now() < holdUntil || Date.now() - room.ordered < 1000) return
+      const paused = now === 2 && state === 1 && last.playing && time < duration - 2
+      const resumed = (now === 1 || now === 3) && state === 2 && !last.playing
+      if (!paused && !resumed) return
+      Object.assign(last, { playing: !paused, running: false, at: time })
+      room.settled = Date.now() + 3000 // until the host's answer
+      tellHost('toggle', !paused)
+    }
+
+    function share() {
+      if (!room?.host || !room.partner) return
+      const { id, title, artist, length, thumb } = current() ?? {}
+      const running = state === 1
+      const now = Date.now(), at = time + (running ? (now - timeAt) / 1000 : 0)
+      room.send({ from: me, type: 'state', track: id && { id, title, artist, length, thumb }, playing: !ranOut && state !== 2 && state !== 0, running, at, now: steady() })
+    }
+
+    /** Brings a guest's player to where the host's is. */
+    function keepUp() {
+      const last = isGuest() && room.last
+      if (!last || !current() || last.track?.id !== current().id || state === -1 || state === 3 || state === 5) return
+      const wanted = last.at + (last.running ? (steady() + room.clock.ahead - last.now) / 1000 : 0)
+      if (state === 0 && wanted > duration - 2) return // the next song is about to come
+      if (last.playing !== isPlaying()) {
+        room.ordered = Date.now()
+        player(last.playing ? 'playVideo' : 'pauseVideo')
+      }
+      if (Date.now() < room.settled || Date.now() < holdUntil || room.clock.took === Infinity) return
+      const mine = time + (state === 1 ? (Date.now() - timeAt) / 1000 : 0)
+      if (Math.abs(wanted - mine) < 0.5) return
+      time = wanted
+      timeAt = Date.now()
+      player('seekTo', time, true)
+      holdUntil = Date.now() + 700
+      // Each jump can be heard: a slow connection must not cause one after the other.
+      room.settled = Date.now() + room.patience
+      room.patience *= 2
+    }
+    function follow(message) {
+      if (message.now <= room.last?.now) return // overtaken on the way
+      const old = room.last, { track } = message
+      room.last = message
+      if (!track) {
+        if (isPlaying()) player('pauseVideo')
+        return
+      }
+      // The host jumped within the song: go there at once.
+      if (old && Math.abs(message.at - old.at - (old.running ? (message.now - old.now) / 1000 : 0)) > 1) {
+        room.patience = 4000
+        room.settled = 0
+      }
+      if (track.id !== current()?.id) {
+        room.patience = 4000
+        room.settled = 0
+        list = queue = [track]
+        more = undefined
+        from = `With ${room.partner.name}`
+        play(0, message.at)
+      }
+      keepUp()
+    }
+
+    /** Only what a song needs, because it comes from someone else's PC. Nothing if it is not a song. */
+    function safeTrack(track) {
+      if (!/^[\w-]{11}$/.test(track?.id)) return
+      const short = value => String(value ?? '').slice(0, 300)
+      const thumb = /^https:\/\/[\w.-]+\.(googleusercontent|ytimg|ggpht)\.com\//.test(track.thumb) ? short(track.thumb) : undefined
+      return { id: track.id, title: short(track.title), artist: short(track.artist), length: short(track.length), thumb, like: 'INDIFFERENT' }
+    }
+    const COMMANDS = {
+      next, previous,
+      toggle: wanted => { if (wanted !== isPlaying()) toggle() },
+      seek: value => {
+        if (!duration) return
+        time = Math.min(duration, Math.max(0, Number(value) || 0))
+        seek()
+      },
+      play: value => {
+        const track = safeTrack(value)
+        if (!track) return
+        if (!current()) return playFrom([track], 0, 'Queue')
+        queue.splice(at + 1, 0, track)
+        play(at + 1)
+      },
+      add: value => { if (safeTrack(value)) add(safeTrack(value)) },
+      radio: value => { if (safeTrack(value)) startRadio(safeTrack(value)) },
+    }
+
+    function onRoomMessage(message) {
+      const { from: sender, type } = message ?? {}
+      if (!room || typeof sender !== 'string' || sender === me || (message.to && message.to !== me)) return
+      const isPartner = room.partner?.id === sender
+      if (isPartner) room.seen = steady()
+      const name = String(message.name ?? '').slice(0, 60) || 'Guest'
+      if (room.host && type === 'hello') {
+        const answer = { from: me, to: sender }
+        if (message.version !== VERSION) return room.send({ ...answer, type: 'refused', why: `The other person has version ${VERSION} of the app. Both need the same one.` })
+        if (room.partner && !isPartner) return room.send({ ...answer, type: 'refused', why: 'Two people are already listening with this code.' })
+        if (!isPartner) toast(`${name} is listening with you`)
+        room.partner = { id: sender, name }
+        room.seen = steady()
+        room.send({ ...answer, type: 'welcome', name: room.name })
+        share()
+      } else if (!room.host && !room.partner && type === 'welcome') {
+        room.partner = { id: sender, name }
+        room.seen = steady()
+        askTime()
+        toast(`You are listening with ${name}`)
+      } else if (!room.host && !room.partner && type === 'refused') {
+        leaveRoom()
+        toast(String(message.why).slice(0, 200))
+      } else if (!isPartner) return
+      else if (type === 'bye') return partnerLeft()
+      else if (type === 'ping') return room.send({ from: me, type: 'pong', sent: message.sent, now: steady() })
+      else if (type === 'pong') {
+        // How far the host's clock is ahead. The quickest answer tells it best.
+        const took = steady() - message.sent
+        room.answers++
+        room.clock.took++ // an old answer counts for less, because the clocks of two PCs drift apart
+        if (took >= 0 && took <= room.clock.took) room.clock = { took, ahead: message.now + took / 2 - steady() }
+        return keepUp()
+      } else if (room.host && type === 'do' && Object.hasOwn(COMMANDS, message.what)) return void COMMANDS[message.what](message.value)
+      else if (!room.host && type === 'state' && [message.at, message.now].every(Number.isFinite)) {
+        return follow({ ...message, track: safeTrack(message.track) })
+      } else return
+      drawRoom()
+    }
+    function partnerLeft(why = `${room.partner.name} left`) {
+      toast(why)
+      if (room.host) room.partner = undefined
+      else leaveRoom()
+      drawRoom()
+    }
+    async function enterRoom(host, code) {
+      leaveRoom()
+      const mine = room = { host, code, clock: { took: Infinity, ahead: 0 }, answers: 0, patience: 4000, settled: 0, told: 0, send() {}, close() {}, isOnline: () => false }
+      drawRoom()
+      mine.name = await myName()
+      const hello = () => {
+        if (room === mine && !host && !mine.partner) mine.send({ from: me, type: 'hello', name: mine.name, version: VERSION })
+      }
+      const connection = await joinRoom(code, message => { if (room === mine) onRoomMessage(message) }, () => { hello(); drawRoom() })
+      if (room !== mine) return connection.close() // left while it was connecting
+      Object.assign(mine, connection)
+      let ticks = 0
+      const tick = () => {
+        ticks++
+        const seldom = steady() - mine.told > 25000 // by the clock: this runs once a minute while the panel is closed and silent
+        if (seldom) mine.told = steady()
+        if (mine.partner && steady() - mine.seen > 150000) partnerLeft(`No answer from ${mine.partner.name}`)
+        // Asks for the time a few times at the start, to get a quick answer.
+        else if (isGuest() && (seldom || mine.answers < 5)) askTime()
+        else if (!mine.partner && (seldom || ticks < 60)) hello()
+        else if (seldom) share()
+      }
+      mine.timer = setInterval(tick, 5000)
+      drawRoom()
+    }
+    function leaveRoom() {
+      if (!room) return
+      const left = room
+      room = undefined
+      clearInterval(left.timer)
+      left.send({ from: me, type: 'bye' })
+      setTimeout(() => left.close(), 2000) // a relay may drop what was sent right before closing
+      drawRoom()
+    }
+
+    const inGroups = code => `${code.slice(0, 5)}-${code.slice(5)}`
+    function drawRoom() {
+      press('together', Boolean(room?.partner))
+      tellApp('together', Number(Boolean(room?.partner))) // for a sign on the mini-player
+      if (heading !== 'Listen together') return
+      const words = (value, cls = '') => Object.assign(document.createElement('p'), { textContent: value, className: cls })
+      const leave = label => textButton(label, leaveRoom)
+      if (!room) {
+        const field = Object.assign(document.createElement('input'), { className: 'field', placeholder: 'XXXXX-XXXXX', maxLength: 20, autocomplete: 'off' })
+        field.setAttribute('aria-label', 'Code from the other person')
+        const join = () => {
+          const code = readCode(field.value)
+          if (code) enterRoom(false, code)
+          else toast("That doesn't look like a code. It has 10 letters and digits.")
+        }
+        field.onkeydown = event => { if (event.key === 'Enter') join() }
+        const about = words('')
+        myName().then(name => { about.textContent = `The other person sees you as "${name}". Songs and names are sent encrypted, through public relay servers that can see your IP address.` })
+        $('list').replaceChildren(
+          group('Start', words(`Make a code and send it to the other person. Both need version ${VERSION} of the app.`), textButton('Create a code', () => enterRoom(true, newCode()), 'strong')),
+          group('Join', words('Type the code you got.'), field, textButton('Join', join, 'strong')),
+          group('Privacy', about),
+        )
+      } else if (room.partner) {
+        const how = room.host ? 'The queue is yours. They can play, pause, skip and add songs too.' : 'The queue is theirs. You can play, pause, skip and add songs too.'
+        $('list').replaceChildren(group(`Listening with ${room.partner.name}`, words(how), leave('Leave')))
+      } else {
+        const status = !room.isOnline() ? 'Connecting…' : room.host ? 'Waiting for the other person…' : 'Looking for the other person… If this takes long, check the code, and that the clock is right on both PCs.'
+        const copy = textButton('Copy', () => navigator.clipboard.writeText(inGroups(room.code)).then(() => toast('Copied'), () => toast("Couldn't copy the code")))
+        $('list').replaceChildren(group('Your code', words(inGroups(room.code), 'code'), ...(room.host ? [copy] : []), words(status), leave('Cancel')))
+      }
+    }
+    $('together').onclick = () => {
+      viewing = {}
+      show('browse', 'Listen together')
+      backTo(() => library())
+      drawRoom()
     }
 
     // ---------- library view ----------
 
     const TABS = { Playlists: 'FEmusic_liked_playlists', Songs: 'FEmusic_liked_videos', Albums: 'FEmusic_liked_albums', Artists: 'FEmusic_library_corpus_track_artists' }
     let viewing // marks the list on screen, so a slow answer for an older one is not drawn over it
+    let sorting // what to do when a row of the list on screen was dragged, if it can be: gets the song and the one above it
     let heading = 'Library'
     let searchSoon
 
@@ -673,32 +1195,46 @@
       back.onclick = action
       $('tabs').replaceChildren(back)
       $('list').scrollTop = 0
+      sorting = undefined
     }
 
-    /** Draws a list page by page. `add` turns a page of raw items into rows. */
+    /** Draws a list page by page. `add` turns a page of raw items into rows. Returns whether all of it is on screen. */
     async function fill(id, empty, add, keepOld = false) {
       const mine = viewing = {}
       if (!keepOld) note('Loading…')
       let drawn = 0
       try {
-        await browse(id, (items, header) => {
-          const rows = add(items, header)
-          if (viewing !== mine) return
+        await browse(id, (items, header, editable) => {
+          const rows = add(items, header, editable)
+          if (viewing !== mine) return id.query && new Promise(() => {}) // a search has no end, so stop there
           if (!drawn && rows.length) $('list').replaceChildren()
           drawn += rows.length
           $('list').append(...rows)
+          if (id.query) return nearEnd(mine)
         })
         if (viewing === mine && !drawn) note(empty)
+        return viewing === mine
       } catch (error) {
         if (viewing !== mine) return
         if (error === SIGNED_OUT) return askSignIn(error.message)
         if (drawn) toast(`Couldn't load the whole list. ${error.message}`)
-        else note(`Couldn't load this. ${error.message}`, 'Try again', () => fill(id, empty, add))
+        else return new Promise(done => note(`Couldn't load this. ${error.message}`, 'Try again', () => done(fill(id, empty, add))))
       }
     }
 
-    function trackPages(name) {
-      const tracks = []
+    /** Waits until the user has scrolled close to the end of the list. */
+    const nearEnd = mine => new Promise(reached => {
+      const box = $('list')
+      box.onscroll = () => {
+        if (viewing === mine && box.clientHeight && box.scrollTop + box.clientHeight > box.scrollHeight - 300) {
+          box.onscroll = null
+          reached()
+        }
+      }
+      box.onscroll()
+    })
+
+    function trackPages(name, tracks = []) {
       return (items, header) => {
         const fresh = items.map(item => toTrack(item, header)).filter(track => track.id)
         const offset = tracks.length
@@ -709,22 +1245,147 @@
     }
     /** Rows for the songs of a list from `offset` on. Clicking one plays the list from there. */
     function songRows(tracks, offset, name) {
-      return tracks.slice(offset).map((track, i) => {
-        const item = document.createElement('div'), plus = document.createElement('button')
-        item.className = 'item'
-        plus.className = 'add'
-        plus.textContent = '+ Add'
+      return tracks.slice(offset).map(track => {
+        const plus = textButton('+ Add', () => add(track), 'add')
         plus.title = 'Add to the queue'
         plus.setAttribute('aria-label', `Add ${track.title} to the queue`)
-        plus.onclick = () => add(track)
-        item.append(trackRow(track, () => playFrom(tracks, offset + i, name)), plus)
+        const item = songItem(track, () => playFrom(tracks, tracks.indexOf(track), name), plus, tracks.playlist && ['Remove from this playlist', async () => {
+          const change = { action: 'ACTION_REMOVE_VIDEO', setVideoId: track.setId, removedVideoId: track.id }
+          if (!await attempt(() => editPlaylist(tracks.playlist, change))) return
+          if (last === track) last = tracks[tracks.indexOf(track) - 1] // the list goes on from there
+          tracks.splice(tracks.indexOf(track), 1)
+          item.remove()
+        }])
         return item
       })
     }
-    function open(id, name, back) {
+    function songItem(track, action, plus, remove) {
+      const item = document.createElement('div'), more = document.createElement('button')
+      item.className = 'item'
+      item.track = track
+      Object.assign(more, { type: 'button', className: 'more soft', title: 'More', innerHTML: ICONS.more })
+      more.setAttribute('aria-label', `More for ${track.title}`)
+      more.onclick = item.oncontextmenu = () => songMenu(more, track, remove)
+      item.append(trackRow(track, action), plus ?? '', more)
+      return item
+    }
+    /** Draws a list again after a change, unless the user went to another one, and without leaving the player. */
+    function redraw(mine, draw) {
+      if (viewing !== mine) return
+      const playing = document.body.classList.contains('playing')
+      draw()
+      if (playing) show('player')
+    }
+    async function open(id, name, back) {
       show('browse', name)
       backTo(back)
-      return fill(id, 'Nothing playable in here.', trackPages(name))
+      const tracks = [], addPage = trackPages(name, tracks), tabs = $('tabs').firstChild
+      const complete = await fill(id, 'Nothing playable in here.', (items, header, editable) => {
+        if (editable && !tracks.playlist) {
+          tracks.playlist = id
+          tracks.sortable = editable.sortable
+          if (tabs.isConnected) $('tabs').append(textButton('Rename', rename), textButton('Delete', remove))
+        }
+        return addPage(items, header)
+      })
+      // Only once all songs are there: "after the last one" would mean another place before.
+      if (complete && tracks.sortable && tracks.every(track => track.setId)) sorting = (track, before) => {
+        moveAfter(tracks, track, before)
+        const next = tracks[tracks.indexOf(track) + 1]
+        const change = { action: 'ACTION_MOVE_VIDEO_BEFORE', setVideoId: track.setId, movedSetVideoIdSuccessor: next?.setId }, mine = viewing
+        attempt(() => editPlaylist(id, change)).then(done => { if (!done) redraw(mine, () => open(id, name, back)) })
+      }
+
+      async function rename() {
+        const mine = viewing, title = await ask('New name of the playlist', 'Rename', name)
+        if (!title || title === name) return
+        if (await attempt(() => editPlaylist(id, { action: 'ACTION_SET_PLAYLIST_NAME', playlistName: title }))) redraw(mine, () => open(id, title, back))
+      }
+      async function remove() {
+        const mine = viewing
+        if (!await ask(`Delete the playlist "${name}" from your account? This can't be undone.`, 'Delete')) return
+        if (await attempt(() => api('playlist/delete', { playlistId: id.replace(/^VL/, '') }))) redraw(mine, back)
+      }
+    }
+
+    async function newPlaylist(track) {
+      const mine = viewing, title = await ask('Name of the new playlist', 'Create', '')
+      if (!title) return
+      const body = { title, privacyStatus: 'PRIVATE', videoIds: track && [track.id] }
+      const create = async () => {
+        if (!(await api('playlist/create', body)).playlistId) throw new Error("YouTube Music didn't create the playlist.")
+      }
+      if (!await attempt(create)) return
+      toast(track ? `Added "${track.title}" to "${title}"` : `Created "${title}"`)
+      if (!track) redraw(mine, () => library())
+    }
+
+    async function choosePlaylist(anchor, track) {
+      await attempt(async () => {
+        const answer = await api('playlist/get_add_to_playlist', { videoIds: [track.id], excludeWatchLater: true })
+        if (!anchor.checkVisibility()) return // the user went somewhere else
+        openMenu(anchor, [['New playlist…', () => newPlaylist(track)], ...find(answer, 'playlistAddToOptionRenderer').map(list => {
+          const name = text(list.title), change = { action: 'ACTION_ADD_VIDEO', addedVideoId: track.id }
+          return [name, async () => {
+            if (await attempt(() => editPlaylist(list.playlistId, change))) toast(`Added "${track.title}" to "${name}"`)
+          }]
+        })])
+      })
+    }
+
+    // ---------- changing the order by dragging ----------
+
+    function moveAfter(tracks, track, before) {
+      tracks.splice(tracks.indexOf(track), 1)
+      tracks.splice(tracks.indexOf(before) + 1, 0, track)
+    }
+    const ROW = 56
+    $('list').ondragstart = event => event.preventDefault() // the browser's own dragging of pictures
+    $('list').onpointerdown = event => {
+      const box = $('list'), item = event.target.closest('.item')
+      // A finger scrolls the list instead.
+      if (!sorting || !item || event.pointerType !== 'mouse' || event.button || event.target.closest('.add, .more')) return
+      const dropped = sorting, start = item.previousElementSibling
+      let y = event.clientY, scroll
+      const place = () => {
+        const { top } = box.getBoundingClientRect(), rows = [...box.children]
+        const to = Math.min(rows.length - 1, Math.max(0, Math.floor((y - top + box.scrollTop) / ROW))), from = rows.indexOf(item)
+        if (from >= 0 && to !== from) rows[to][to > from ? 'after' : 'before'](item)
+      }
+      box.onpointermove = move => {
+        if (!move.buttons) return box.onpointerup() // let go outside the list
+        if (!scroll && Math.abs(move.clientY - event.clientY) < 6) return // still a click
+        y = move.clientY
+        if (!scroll) {
+          box.setPointerCapture(event.pointerId) // also keeps the row from being clicked
+          item.classList.add('dragged')
+          box.classList.add('dragging')
+          scroll = setInterval(() => {
+            const { top, bottom } = box.getBoundingClientRect()
+            box.scrollTop += y < top + 30 ? -8 : y > bottom - 30 ? 8 : 0
+            place()
+          }, 16)
+        }
+        place()
+      }
+      box.onpointerup = box.onpointercancel = () => {
+        box.onpointermove = box.onpointerup = box.onpointercancel = null
+        clearInterval(scroll)
+        item.classList.remove('dragged')
+        box.classList.remove('dragging')
+        if (item.isConnected && item.previousElementSibling !== start) dropped(item.track, item.previousElementSibling?.track)
+      }
+    }
+    // The same with the keyboard: Alt and an arrow.
+    $('list').onkeydown = event => {
+      const item = event.target.closest('.item'), up = event.key === 'ArrowUp'
+      if (!sorting || !item || !event.altKey || !(up || event.key === 'ArrowDown')) return
+      event.preventDefault()
+      const other = up ? item.previousElementSibling : item.nextElementSibling
+      if (!other) return
+      other[up ? 'before' : 'after'](item)
+      event.target.focus()
+      sorting(item.track, item.previousElementSibling?.track)
     }
 
     const askSignIn = message => note(message, 'Sign in with Google', () => { location.href = SIGN_IN })
@@ -733,6 +1394,7 @@
       show('browse', 'Library')
       if (!loginKey()) {
         $('tabs').replaceChildren()
+        sorting = undefined
         viewing = {}
         return askSignIn('Sign in to see your playlists and saved music.')
       }
@@ -743,6 +1405,13 @@
         chip.onclick = () => library(name)
         return chip
       }))
+      sorting = undefined
+      if (tab === 'Playlists') {
+        const plus = textButton('+', () => newPlaylist())
+        plus.title = 'New playlist'
+        plus.setAttribute('aria-label', 'New playlist')
+        $('tabs').append(plus)
+      }
       const empty = `No saved ${tab.toLowerCase()} yet.`
       if (tab === 'Songs') return fill(TABS.Songs, empty, trackPages('Saved songs'))
       return fill(TABS[tab], empty, items => items.map(toCard).filter(card => card.id)
@@ -784,17 +1453,25 @@
 
     $('swap').onclick = () => {
       if (!document.body.classList.contains('playing')) return show('player')
-      if (['Queue', 'Options', 'Recently played'].includes(heading)) return library()
+      if (['Queue', 'Settings', 'Recently played', 'Listen together'].includes(heading)) return library()
       show('browse')
     }
     const close = () => tellApp('hide')
     $('close').onclick = close
-    addEventListener('keydown', event => { if (event.key === 'Escape' && event.target !== $('query')) close() })
-    document.addEventListener('visibilitychange', drawProgress)
+    addEventListener('keydown', event => {
+      if (event.key === 'Escape' && event.target !== $('query') && !document.querySelector(':popover-open, dialog[open]')) close()
+    })
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && frame && !frame.played && !ranOut) tellApp('wake') // closed before the first song started: see load()
+      drawProgress()
+      drawLyrics()
+    })
     document.addEventListener('contextmenu', event => event.preventDefault())
 
     window.panel.open = open
     library()
+    drawRoom()
+    tellApp('sleep') // if the app started in the tray
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start)
