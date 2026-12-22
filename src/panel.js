@@ -29,25 +29,45 @@
     shuffle: icon('M3 7h4l9 10h5M3 17h4l3-3.300M13 10.300L16 7h5M18 4l3 3-3 3M18 14l3 3-3 3', LINE),
     queue: icon('M4 6h1M4 12h1M4 18h1M9 6h11M9 12h11M9 18h11', LINE),
     volume: icon('M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11', LINE),
+    recent: icon('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3.500 2', LINE),
+    pin: icon('M9 4h6l-1 6 3 3H7l3-3zM12 13v7', LINE),
+    options: icon('M4 8h8M17 8h3M4 16h3M12 16h8M14.500 5.500v5M9.500 13.500v5', LINE),
+    square: icon('M4 4h16v16H4zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', LINE),
     repeat: icon('M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5', LINE),
   }
-  const button = (id, label, cls = '') => `<button id="${id}" class="${cls}" aria-label="${label}" title="${label}">${ICONS[id] ?? ''}</button>`
+  // Saved under these names. The ones with a range are numbers, the others are on or off.
+  const OPTIONS = {
+    trayDark: ['Dark theme', 0],
+    trayZoom: ['Enlarge covers under the mouse', 1],
+    traySong: ['Mini-player: show the song while the mouse rests', 1],
+    trayCover: ['Mini-player: show its cover too', 1],
+    trayRest: ['Seconds the mouse must rest', 5, 1, 600],
+    trayPause: ['Seconds until the song shows again', 20, 0, 3600],
+    traySpeed: ['Scrolling speed', 60, 20, 300],
+    trayStep: ['Volume change per wheel click', 5, 1, 50],
+  }
+  const option = name => Number(localStorage[name] ?? OPTIONS[name][1])
+
+  const button = (id, label, cls = '') => `<button type="button" id="${id}" class="${cls}" aria-label="${label}" title="${label}">${ICONS[id] ?? ''}</button>`
 
   const PAGE = `
 <head><title>YouTube Music</title><style>
-  :root { --accent: #b45309; color-scheme: light }
+  :root { color-scheme: light; --bg: light-dark(#fff, #1c1c1e); --ink: light-dark(#1c1c1e, #f2f2f7); --accent: light-dark(#b45309, #f59e42);
+    --tint: light-dark(#0000000f, #ffffff17); --line: light-dark(#0002, #fff3) }
+  :root.dark { color-scheme: dark }
   * { box-sizing: border-box; margin: 0 }
   html, body { height: 100%; overflow: hidden }
   /* Any background here keeps the body's one inside its rounded corners. */
   html { background: linear-gradient(transparent, transparent) }
-  body { display: flex; flex-direction: column; border: 1px solid #0002; border-radius: 28px; color: #1c1c1e; user-select: none;
-    font: 14px "Segoe UI Variable Text", "Segoe UI", sans-serif; background: #fff }
+  body { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 28px; color: var(--ink); user-select: none;
+    font: 14px "Segoe UI Variable Text", "Segoe UI", sans-serif; background: var(--bg) }
   button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; place-items: center; min-width: 36px; height: 36px; border-radius: 18px }
-  button:hover { background: #0000000f }
+  button:hover { background: var(--tint) }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
   svg { width: 22px; height: 22px; fill: currentColor }
   svg.line { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
   header { display: flex; align-items: center; gap: 8px; padding: 22px 22px 8px }
+  .detached header { cursor: move }
   header h1 { flex: 1; font-size: 15px; font-weight: 600; text-align: center }
   h1, h2, .artist, .row b, .row small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   main { flex: 1; min-height: 0; display: none; flex-direction: column }
@@ -60,17 +80,21 @@
   #times { font-size: 13px; opacity: .9; font-variant-numeric: tabular-nums }
   #times span { color: var(--accent) }
   #disc { position: relative; width: 304px; height: 304px; flex: none }
-  #ring { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-width: 4; stroke-linecap: round; touch-action: none; cursor: pointer; outline: none }
-  #ring .track { stroke: #0000001f } #ring .played { stroke: var(--accent) } #ring circle { fill: var(--accent) }
+  #ring { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-width: 4; stroke-linecap: round; touch-action: none; cursor: pointer; outline: none; pointer-events: none }
+  #ring * { pointer-events: auto } /* only the ring itself, so the cover below it notices the mouse */
+  #ring .track { stroke: var(--line) } #ring .played { stroke: var(--accent) } #ring circle { fill: var(--accent) }
   #ring .hit { stroke: transparent; stroke-width: 26 }
-  #ring:focus-visible circle { stroke: #1c1c1e }
-  #cover { position: absolute; inset: 24px; overflow: hidden; border-radius: 50%; background: #0000000f }
+  #ring:focus-visible circle { stroke: var(--ink) }
+  #cover { position: absolute; inset: 24px; overflow: hidden; border-radius: 50%; background: var(--tint); transition: scale .15s }
+  #disc.square #cover { border-radius: 14px }
+  #disc.square #cover img { object-fit: contain } /* covers of music videos are wide */
+  .zoom #cover:hover { scale: 1.12 } /* up to the ring */
   /* YouTube's player makes the sound. It stays behind the cover, at the smallest size YouTube supports. */
   #cover iframe { position: absolute; width: 200px; height: 200px; border: 0; visibility: hidden }
   #cover img { width: 100%; height: 100%; object-fit: cover }
   .controls { display: flex; align-items: center; justify-content: space-between; width: 100% }
-  #play { width: 68px; height: 68px; border-radius: 50%; background: #1c1c1e; color: #fff }
-  #play:hover { background: #3a3a3c }
+  #play { width: 68px; height: 68px; border-radius: 50%; background: var(--ink); color: var(--bg) }
+  #play:hover { opacity: .85 }
   #play svg { width: 32px; height: 32px }
   #previous svg, #next svg { width: 28px; height: 28px }
   .soft { opacity: .65 } .on { color: var(--accent); opacity: 1 }
@@ -78,23 +102,32 @@
   input[type=range] { width: 100%; accent-color: var(--accent) }
 
   #browse { padding: 0 12px }
-  #query { width: calc(100% - 16px); margin: 4px 8px 6px; height: 38px; padding: 0 16px; border: 0; border-radius: 19px; background: #0000000d; font: inherit; color: inherit }
+  #find { display: flex; gap: 6px; margin: 4px 8px 6px }
+  #query { flex: 1; min-width: 0; height: 38px; padding: 0 16px; border: 0; border-radius: 19px; background: var(--tint); font: inherit; color: inherit }
   nav { display: flex; align-items: center; gap: 6px; padding: 4px 8px 10px }
-  nav button { padding: 0 11px; height: 30px; font-size: 13px; background: #0000000d }
-  nav button[aria-pressed=true] { background: #1c1c1e; color: #fff }
-  #list { flex: 1; overflow-y: auto; padding-bottom: 14px; scrollbar-width: thin; scrollbar-color: #0003 transparent }
+  nav button { padding: 0 11px; height: 30px; font-size: 13px; background: var(--tint) }
+  nav button[aria-pressed=true] { background: var(--ink); color: var(--bg) }
+  #list { flex: 1; overflow-y: auto; padding-bottom: 14px; scrollbar-width: thin; scrollbar-color: var(--line) transparent }
   .row { width: 100%; height: 56px; display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; padding: 0 10px; border-radius: 12px;
     place-items: center start; content-visibility: auto; contain-intrinsic-height: 56px }
-  .row img, .row i { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; background: #0000000f }
+  .row img, .row i { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; background: var(--tint) }
+  .row img { transform-origin: left; transition: scale .15s } .zoom .row img:hover { scale: 2 }
+  #list > :first-child img { transform-origin: left top } /* the list cuts off what sticks out above it */
+  .row:has(img:hover) { content-visibility: visible; position: relative; z-index: 1 }
+  .item { display: flex; align-items: center } .item .row { flex: 1; min-width: 0 }
+  .add { flex: none; height: 28px; padding: 0 9px; font-size: 12px; background: var(--tint) }
   .row div { min-width: 0; width: 100%; display: grid } .row b { font-weight: 500 } .row small { opacity: .7 }
   .row[aria-current=true] b { color: var(--accent) }
+  .option { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; padding: 0 10px }
+  .option input { flex: none; accent-color: var(--accent) } .option input[type=checkbox] { width: 20px; height: 20px }
+  .option input[type=number] { width: 72px; height: 32px; padding: 0 8px; border: 0; border-radius: 10px; background: var(--tint); font: inherit; color: inherit }
   .note { padding: 40px 24px; text-align: center; line-height: 1.5 }
-  .note button { margin: 18px auto 0; padding: 0 20px; background: #1c1c1e; color: #fff; font-weight: 600 }
-  #toast { position: absolute; left: 20px; right: 20px; bottom: 20px; padding: 12px 16px; border-radius: 12px; background: #1c1c1e; color: #fff; text-align: center }
+  .note button { margin: 18px auto 0; padding: 0 20px; background: var(--ink); color: var(--bg); font-weight: 600 }
+  #toast { position: absolute; z-index: 2; pointer-events: none; left: 20px; right: 20px; bottom: 20px; padding: 12px 16px; border-radius: 12px; background: var(--ink); color: var(--bg); text-align: center }
   [hidden] { display: none !important }
 </style></head>
 <body>
-  <header>${button('close', 'Close to tray')}<h1 id="heading">Library</h1>${button('swap', 'Library')}</header>
+  <header>${button('close', 'Close to tray')}<h1 id="heading">Library</h1>${button('pin', 'Detach, to move the window freely', 'soft')}${button('swap', 'Library')}</header>
   <main id="player">
     <div class="names"><h2 id="title"></h2><p class="artist" id="artist"></p></div>
     <p id="times"></p>
@@ -105,9 +138,9 @@
     </div>
     <div class="controls">${button('dislike', 'Dislike', 'soft')}${button('previous', 'Previous')}${button('play', 'Play')}${button('next', 'Next')}${button('like', 'Like', 'soft')}</div>
     <input id="level" type="range" min="0" max="100" aria-label="Volume" hidden>
-    <div class="controls">${button('shuffle', 'Shuffle', 'soft')}${button('queue', 'Queue', 'soft')}${button('volume', 'Volume', 'soft')}${button('repeat', 'Repeat', 'soft')}</div>
+    <div class="controls">${button('shuffle', 'Shuffle', 'soft')}${button('queue', 'Queue', 'soft')}${button('square', 'Square cover', 'soft')}${button('volume', 'Volume', 'soft')}${button('repeat', 'Repeat', 'soft')}</div>
   </main>
-  <main id="browse"><form id="find"><input id="query" type="search" placeholder="Search songs" aria-label="Search songs" autocomplete="off"></form><nav id="tabs"></nav><div id="list"></div></main>
+  <main id="browse"><form id="find"><input id="query" type="search" placeholder="Search songs" aria-label="Search songs" autocomplete="off">${button('recent', 'Recently played', 'soft')}${button('options', 'Options', 'soft')}</form><nav id="tabs"></nav><div id="list"></div></main>
   <p id="toast" role="status" hidden></p>
 </body>`
 
@@ -200,16 +233,10 @@
 
   const clock = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
-  // The ring runs clockwise from 33 degrees right of the top to 33 degrees left of it.
-  const GAP = 33, SWEEP = 360 - 2 * GAP
-  const ringPoint = f => {
-    const a = (GAP + f * SWEEP) * Math.PI / 180
-    return [160 + 150 * Math.sin(a), 160 - 150 * Math.cos(a)]
-  }
-  const ringFraction = (dx, dy) => {
-    const a = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360
-    return Math.min(1, Math.max(0, (a - GAP) / SWEEP))
-  }
+  // Both run clockwise, from right of the top to left of it.
+  const ROUND = 'M241.7 34.200A150 150 0 1 1 78.300 34.200'
+  const SQUARE = 'M220 10H290A20 20 0 0 1 310 30V290A20 20 0 0 1 290 310H30A20 20 0 0 1 10 290V30A20 20 0 0 1 30 10H100'
+  const STEPS = 720 // about one per pixel
 
   function start() {
     document.documentElement.innerHTML = PAGE
@@ -219,6 +246,10 @@
     // ---------- playback ----------
 
     let list = [], queue = [], at = -1, from = ''
+    let handMade // the list, when "+ Add" started it instead of a playlist or a search
+    let last // the last song of the list that played, which is not always the current one
+    let ranOut = false // the queue ended, or gave up after too many songs that can't be played
+    const likes = {} // what was pressed here, by song: the same song can be in several lists
     let shuffle = false, repeat = 'off', failures = 0
     let frame, ready = false, state = -1, time = 0, duration = 0
     let holdUntil = 0 // the player's own position is ignored until then, so it can't move the dot being dragged
@@ -256,28 +287,93 @@
       duration = info.duration ?? duration
       if (info.playerState !== undefined && info.playerState !== state) {
         state = info.playerState
-        if (state === 1) failures = 0
+        if (state === 1) {
+          failures = 0
+          ranOut = false
+          remember(current())
+        }
         if (state === 0 && holdUntil !== Infinity) ended() // not while the dot is held: letting go seeks back
-        // The app reads this for the taskbar buttons. -1 is the short gap between songs.
-        if (state >= 0) document.title = isPlaying() ? 'playing' : 'paused'
+        if (state >= 0) report(isPlaying() ? 'playing' : 'paused') // -1 is the short gap between songs
       }
       drawProgress()
     })
 
+    /** The app reads the page title, for the taskbar strip and the tray icon. */
+    let status = 'paused'
+    /** The page has no access to the app. The app reads this address and stays on the page. */
+    const tellApp = (what, value = '') => { location.href = `ytmtray:${what},${value}` }
+    /** The cover for the taskbar strip: 64 by 64 pixels, 6 hex digits each. Empty when it can't be loaded. */
+    async function sendCover(track) {
+      let pixels = ''
+      try {
+        const image = new Image(), pen = new OffscreenCanvas(64, 64).getContext('2d')
+        image.crossOrigin = 'anonymous'
+        // Not decode(): that can wait for as long as the panel is closed.
+        await new Promise((loaded, failed) => {
+          Object.assign(image, { onload: loaded, onerror: failed, src: sized(track.thumb, 120) })
+        })
+        const side = Math.min(image.naturalWidth, image.naturalHeight)
+        pen.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, 64, 64)
+        const data = pen.getImageData(0, 0, 64, 64).data
+        for (let i = 0; i < data.length; i += 4) pixels += (data[i] << 16 | data[i + 1] << 8 | data[i + 2]).toString(16).padStart(6, '0')
+      } catch {}
+      if (track === current()) tellApp('cover', pixels)
+    }
+    function report(now = status) {
+      status = now
+      document.title = `${status} ${volume} ${[current()?.title, current()?.artist].filter(Boolean).join(' – ')}`
+    }
     function play(index) {
       at = index
+      current().added = ranOut = false
+      if (list.includes(current())) last = current()
       time = duration = 0
       state = -1
       load(current().id)
+      report()
+      sendCover(current())
       drawTrack()
     }
     function playFrom(tracks, index, name) {
+      const waiting = addedSongs()
       list = tracks
       from = name
-      queue = shuffle ? [tracks[index], ...shuffled(tracks.filter((_, i) => i !== index))] : tracks
+      queue = shuffle ? [tracks[index], ...shuffled(tracks.filter((_, i) => i !== index))] : [...tracks]
+      at = shuffle ? 0 : index
+      queue.splice(at + 1, 0, ...waiting)
       failures = 0
-      play(shuffle ? 0 : index)
+      play(at)
       show('player')
+    }
+    /** Songs from "+ Add" that have not played yet. */
+    const addedSongs = () => queue.slice(at + 1).filter(track => track.added)
+    /** Added songs play right after the current one, in the order they were added. */
+    function add(track) {
+      const copy = { ...track, added: true } // the same song can be in the queue twice
+      if (!current()) {
+        list = handMade = [copy]
+        queue = [copy]
+        from = 'Queue'
+        play(0)
+        return show('browse') // brings out the button that leads to the player
+      }
+      if (list === handMade) list.push(copy)
+      queue.splice(Math.max(at, queue.findLastIndex(other => other.added)) + 1, 0, copy)
+      if (ranOut) next()
+      else toast(`Added "${track.title}" to the queue`)
+    }
+    function setShuffle(on) {
+      shuffle = on
+      const track = current(), waiting = addedSongs().filter(other => !list.includes(other))
+      if (on) {
+        queue = [track, ...waiting, ...shuffled(list.filter(other => other !== track))]
+        at = 0
+      } else {
+        // An added song is not in the list: go on after the last song that was.
+        const place = list.indexOf(last), extra = list.includes(track) ? [] : [track]
+        queue = [...list.slice(0, place + 1), ...extra, ...waiting, ...list.slice(place + 1)]
+        at = place + extra.length
+      }
     }
     const isPlaying = () => state === 1 || state === 3
     function toggle() {
@@ -299,39 +395,78 @@
     }
     function ended() {
       if (repeat === 'one') play(at)
-      else next()
+      else ranOut = !next()
     }
     function failed() {
       toast(`"${current().title}" can't be played outside YouTube Music`)
       // Stop after a few in a row, so a lost connection doesn't run through the whole playlist.
-      if (++failures >= 5 || !next()) document.title = 'paused'
+      if (++failures >= 5 || !next()) {
+        ranOut = true
+        report('paused')
+      }
     }
+    const likeOf = track => likes[track.id] ?? track.like
     async function rate(wanted) {
-      const track = current(), before = track.like
-      track.like = before === wanted ? 'INDIFFERENT' : wanted
+      const track = current(), before = likeOf(track)
+      likes[track.id] = before === wanted ? 'INDIFFERENT' : wanted
       drawTrack()
-      const path = { LIKE: 'like/like', DISLIKE: 'like/dislike', INDIFFERENT: 'like/removelike' }[track.like]
+      const path = { LIKE: 'like/like', DISLIKE: 'like/dislike', INDIFFERENT: 'like/removelike' }[likeOf(track)]
       try {
         await api(path, { target: { videoId: track.id } })
       } catch (error) {
-        track.like = before
+        likes[track.id] = before
         drawTrack()
         toast(error.message)
       }
+      localStorage.trayRecent = JSON.stringify(recentSongs().map(song => ({ ...song, like: likeOf(song) })))
     }
 
-    // The tray menu calls these.
-    window.panel = { toggle, next, previous }
+    const recentSongs = () => JSON.parse(localStorage.trayRecent ?? '[]')
+    /** Keeps the last 100 songs played in this app, newest first and each one once. */
+    function remember(track) {
+      const { id, title, artist, length, thumb } = track
+      const older = recentSongs().filter(other => other.id !== id)
+      localStorage.trayRecent = JSON.stringify([{ id, title, artist, length, thumb, like: likeOf(track) }, ...older].slice(0, 100))
+    }
+
+    function setVolume(level) {
+      localStorage.trayVolume = volume = Math.min(100, Math.max(0, level))
+      $('level').value = volume
+      player('setVolume', volume)
+      report()
+    }
+
+    // The tray menu and the taskbar strip call these.
+    window.panel = {
+      toggle, next, previous,
+      louder: points => setVolume(volume + points),
+      moved: (x, y) => { localStorage.trayPlace = `${x},${y}` },
+    }
 
     // ---------- player view ----------
 
-    const [startX, startY] = ringPoint(0), [endX, endY] = ringPoint(1)
-    for (const path of $('ring').querySelectorAll('path')) path.setAttribute('d', `M${startX} ${startY}A150 150 0 1 1 ${endX} ${endY}`)
+    let ringPoints
+    function drawShape() {
+      const square = localStorage.traySquare === '1', track = $('ring').querySelector('.track')
+      press('square', square)
+      $('disc').classList.toggle('square', square)
+      for (const path of $('ring').querySelectorAll('path')) path.setAttribute('d', square ? SQUARE : ROUND)
+      const length = track.getTotalLength()
+      ringPoints = Array.from({ length: STEPS + 1 }, (_, i) => track.getPointAtLength(length * i / STEPS))
+      drawProgress()
+    }
+    /** How far into the song the point of the ring nearest to the mouse is, from 0 to 1. */
+    function ringFraction(event) {
+      const box = $('ring').getBoundingClientRect()
+      const x = (event.clientX - box.x) / box.width * 320, y = (event.clientY - box.y) / box.height * 320
+      const distances = ringPoints.map(point => Math.hypot(point.x - x, point.y - y))
+      return distances.indexOf(Math.min(...distances)) / STEPS
+    }
 
     function drawProgress() {
       if (document.hidden) return
       const f = duration ? Math.min(1, time / duration) : 0
-      const [x, y] = ringPoint(f)
+      const { x, y } = ringPoints[Math.round(f * STEPS)]
       $('ring').querySelector('.played').setAttribute('stroke-dashoffset', 1 - f)
       $('ring').querySelector('circle').setAttribute('cx', x)
       $('ring').querySelector('circle').setAttribute('cy', y)
@@ -359,11 +494,13 @@
         $('art').dataset.id = track.id
         $('art').src = sized(track.thumb, 544) ?? ''
       }
-      for (const [id, status] of [['like', 'LIKE'], ['dislike', 'DISLIKE']]) press(id, track.like === status)
+      for (const [id, status] of [['like', 'LIKE'], ['dislike', 'DISLIKE']]) press(id, likeOf(track) === status)
       if (document.body.classList.contains('playing')) $('heading').textContent = from
-      for (const row of $('list').children) row.setAttribute('aria-current', row.dataset.id === track.id)
+      $('list').querySelectorAll('[data-id]').forEach(markCurrent)
       drawProgress()
     }
+    /** In the Queue view the place counts, because the same song can be there twice. */
+    const markCurrent = row => row.setAttribute('aria-current', row.dataset.at ? Number(row.dataset.at) === at : row.dataset.id === current()?.id)
     const press = (id, on) => {
       $(id).classList.toggle('on', on)
       $(id).setAttribute('aria-pressed', on)
@@ -376,8 +513,7 @@
     }
     $('ring').onpointerdown = event => {
       if (!duration) return
-      const box = $('ring').getBoundingClientRect()
-      const move = e => moveDot(ringFraction(e.clientX - box.x - box.width / 2, e.clientY - box.y - box.height / 2))
+      const move = e => moveDot(ringFraction(e))
       $('ring').setPointerCapture(event.pointerId)
       holdUntil = Infinity
       $('ring').onpointermove = move
@@ -403,17 +539,58 @@
     $('dislike').onclick = () => rate('DISLIKE')
     $('volume').onclick = () => { $('level').hidden = !$('level').hidden }
     $('level').value = volume
-    $('level').oninput = () => {
-      localStorage.trayVolume = volume = Number($('level').value)
-      player('setVolume', volume)
-    }
+    $('level').oninput = () => setVolume(Number($('level').value))
     $('shuffle').onclick = () => {
-      shuffle = !shuffle
+      setShuffle(!shuffle)
       press('shuffle', shuffle)
-      const track = current()
-      queue = shuffle ? [track, ...shuffled(list.filter(other => other !== track))] : list
-      at = queue.indexOf(track)
     }
+    $('square').onclick = () => {
+      localStorage.traySquare = localStorage.traySquare === '1' ? 0 : 1
+      drawShape()
+    }
+    function applyOptions() {
+      document.documentElement.classList.toggle('dark', option('trayDark') === 1)
+      document.documentElement.classList.toggle('zoom', option('trayZoom') === 1)
+      tellApp('options', ['traySong', 'trayCover', 'trayRest', 'trayPause', 'traySpeed', 'trayStep'].map(option))
+    }
+    $('options').onclick = () => {
+      viewing = {}
+      show('browse', 'Options')
+      backTo(() => library())
+      $('list').replaceChildren(...Object.entries(OPTIONS).map(([name, [label, , min, max]]) => {
+        const element = document.createElement('label'), input = document.createElement('input')
+        element.className = 'option'
+        if (max) Object.assign(input, { type: 'number', min, max, value: option(name) })
+        else Object.assign(input, { type: 'checkbox', checked: option(name) === 1 })
+        input.onchange = () => {
+          if (max) input.value = Math.min(max, Math.max(min, Math.round(input.value)))
+          localStorage[name] = max ? input.value : Number(input.checked)
+          applyOptions()
+        }
+        element.append(label, input)
+        return element
+      }))
+    }
+    applyOptions()
+
+    /** `place` is where the detached window was, or empty to leave it where it is. */
+    function applyPin(place = '') {
+      const detached = localStorage.trayPin === '1'
+      press('pin', detached)
+      document.documentElement.classList.toggle('detached', detached)
+      tellApp(detached ? 'detach' : 'attach', place)
+    }
+    $('pin').onclick = () => {
+      localStorage.trayPin = localStorage.trayPin === '1' ? 0 : 1
+      delete localStorage.trayPlace // from the last time it was detached
+      applyPin()
+    }
+    document.querySelector('header').onpointerdown = event => {
+      if (event.button === 0 && localStorage.trayPin === '1' && !event.target.closest('button')) tellApp('drag')
+    }
+    applyPin(localStorage.trayPlace)
+    drawShape()
+    report()
     $('repeat').onclick = () => {
       repeat = { off: 'all', all: 'one', one: 'off' }[repeat]
       press('repeat', repeat !== 'off')
@@ -425,7 +602,12 @@
       viewing = {}
       show('browse', 'Queue')
       backTo(() => show('player'))
-      $('list').replaceChildren(...queue.map((track, i) => trackRow(track, () => { play(i); show('player') })))
+      $('list').replaceChildren(...queue.map((track, i) => {
+        const element = trackRow(track, () => { play(i); show('player') })
+        element.dataset.at = i
+        markCurrent(element)
+        return element
+      }))
     }
 
     // ---------- library view ----------
@@ -433,8 +615,10 @@
     const TABS = { Playlists: 'FEmusic_liked_playlists', Songs: 'FEmusic_liked_videos', Albums: 'FEmusic_liked_albums', Artists: 'FEmusic_library_corpus_track_artists' }
     let viewing // marks the list on screen, so a slow answer for an older one is not drawn over it
     let heading = 'Library'
+    let searchSoon
 
     function show(view, name = heading) {
+      clearTimeout(searchSoon) // the user went somewhere else
       const playing = view === 'player'
       if (!playing) heading = name
       document.body.classList.toggle('playing', playing)
@@ -462,7 +646,7 @@
     function trackRow(track, action) {
       const element = row(track, track.artist, track.length, action)
       element.dataset.id = track.id
-      element.setAttribute('aria-current', track.id === current()?.id)
+      markCurrent(element)
       return element
     }
     function note(message, label, action) {
@@ -484,12 +668,13 @@
       back.setAttribute('aria-label', 'Back')
       back.onclick = action
       $('tabs').replaceChildren(back)
+      $('list').scrollTop = 0
     }
 
     /** Draws a list page by page. `add` turns a page of raw items into rows. */
-    async function fill(id, empty, add) {
+    async function fill(id, empty, add, keepOld = false) {
       const mine = viewing = {}
-      note('Loading…')
+      if (!keepOld) note('Loading…')
       let drawn = 0
       try {
         await browse(id, (items, header) => {
@@ -514,9 +699,23 @@
         const fresh = items.map(item => toTrack(item, header)).filter(track => track.id)
         const offset = tracks.length
         tracks.push(...fresh)
-        if (list === tracks && queue !== list) queue.push(...shuffled(fresh))
-        return fresh.map((track, i) => trackRow(track, () => playFrom(tracks, offset + i, name)))
+        if (list === tracks) queue.push(...(shuffle ? shuffled(fresh) : fresh))
+        return songRows(tracks, offset, name)
       }
+    }
+    /** Rows for the songs of a list from `offset` on. Clicking one plays the list from there. */
+    function songRows(tracks, offset, name) {
+      return tracks.slice(offset).map((track, i) => {
+        const item = document.createElement('div'), plus = document.createElement('button')
+        item.className = 'item'
+        plus.className = 'add'
+        plus.textContent = '+ Add'
+        plus.title = 'Add to the queue'
+        plus.setAttribute('aria-label', `Add ${track.title} to the queue`)
+        plus.onclick = () => add(track)
+        item.append(trackRow(track, () => playFrom(tracks, offset + i, name)), plus)
+        return item
+      })
     }
     function open(id, name, back) {
       show('browse', name)
@@ -546,13 +745,29 @@
         .map(card => row(card, card.sub, '', () => open(card.id, card.title, () => library(tab)))))
     }
 
-    $('find').onsubmit = event => {
-      event.preventDefault()
+    function search() {
       const query = $('query').value.trim()
-      if (!query) return
+      if (!query) return library()
+      const keepOld = heading === 'Search' // until the new results arrive, so typing doesn't make the list flicker
       show('browse', 'Search')
       backTo(() => library())
-      fill({ query }, 'No songs found.', trackPages(`Search: ${query}`))
+      fill({ query }, 'No songs found.', trackPages(`Search: ${query}`), keepOld)
+    }
+    $('find').onsubmit = event => {
+      event.preventDefault()
+      search()
+    }
+    $('query').oninput = () => {
+      clearTimeout(searchSoon)
+      searchSoon = setTimeout(search, 350)
+    }
+    $('recent').onclick = () => {
+      viewing = {}
+      show('browse', 'Recently played')
+      backTo(() => library())
+      const songs = recentSongs()
+      if (songs.length) $('list').replaceChildren(...songRows(songs, 0, 'Recently played'))
+      else note('Songs you play here will show up in this list.')
     }
 
     let hideToast
@@ -565,10 +780,10 @@
 
     $('swap').onclick = () => {
       if (!document.body.classList.contains('playing')) return show('player')
-      if (heading === 'Queue') return library()
+      if (['Queue', 'Options', 'Recently played'].includes(heading)) return library()
       show('browse')
     }
-    const close = () => { location.href = 'ytmtray:hide' }
+    const close = () => tellApp('hide')
     $('close').onclick = close
     addEventListener('keydown', event => { if (event.key === 'Escape' && event.target !== $('query')) close() })
     document.addEventListener('visibilitychange', drawProgress)

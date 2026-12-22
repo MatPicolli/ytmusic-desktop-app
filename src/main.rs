@@ -3,6 +3,7 @@
 mod strip;
 
 use std::cell::Cell;
+use strip::Action;
 use tauri::{
     AppHandle, Manager, PhysicalPosition, PhysicalSize, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
     menu::{Menu, MenuItem, PredefinedMenuItem},
@@ -13,6 +14,8 @@ use tauri::{
 // An almost empty page on YouTube Music's own address. panel.js draws the interface on it.
 const HOME: &str = "https://music.youtube.com/robots.txt";
 const PANEL: &str = include_str!("panel.js");
+const NAME: &str = "YouTube Music";
+const TRAY: &str = "tray";
 
 // Setting any argument drops wry's own, so the first two repeat them. Without the GPU the app reserves
 // about 160 MB less, and a panel this simple doesn't need it. If Google ever refuses sign-in, try removing it.
@@ -75,7 +78,7 @@ fn hide(window: &WebviewWindow) {
     strip::show();
 }
 
-/// Bottom right corner, above the taskbar. Done on every show because the screen may have changed.
+/// Bottom right corner, above the taskbar. Done on every show, unless detached, because the screen may have changed.
 fn anchor(window: &WebviewWindow) {
     let Ok(Some(monitor)) = window.primary_monitor() else {
         return;
@@ -84,16 +87,48 @@ fn anchor(window: &WebviewWindow) {
     let margin = (MARGIN * scale) as i32;
     let width = (SIZE.0 * scale) as i32;
     let height = ((SIZE.1 * scale) as i32).min(area.size.height as i32 - 2 * margin);
-    let _ = window.set_size(PhysicalSize::new(width, height));
-    let _ = window.set_position(PhysicalPosition::new(
+    let place = PhysicalPosition::new(
         area.position.x + area.size.width as i32 - width - margin,
         area.position.y + area.size.height as i32 - height - margin,
-    ));
+    );
+    // Move first: coming from a monitor with another scale, Windows resizes the window and may shift it.
+    let _ = window.set_position(place);
+    let _ = window.set_size(PhysicalSize::new(width, height));
+    let _ = window.set_position(place);
+}
+
+/// Whether the bar that the window is dragged by would be on a screen, with the window at this place.
+fn reachable(window: &WebviewWindow, place: PhysicalPosition<i32>) -> bool {
+    let width = window.outer_size().map_or(0, |size| size.width as i32);
+    let (x, y) = (place.x + width / 2, place.y + 20);
+    window.available_monitors().unwrap_or_default().iter().any(|monitor| {
+        let (at, size) = (monitor.position(), monitor.size());
+        (at.x..at.x + size.width as i32).contains(&x) && (at.y..at.y + size.height as i32).contains(&y)
+    })
+}
+
+/// `place` is "x,y", or empty to leave the window where it is.
+fn detach(window: &WebviewWindow, place: &str) {
+    DETACHED.set(true);
+    let place = place.split_once(',').and_then(|(x, y)| Some(PhysicalPosition::new(x.parse().ok()?, y.parse().ok()?)));
+    if let Some(place) = place.filter(|place| reachable(window, *place)) {
+        let _ = window.set_position(place);
+    }
+}
+
+fn drag(window: &WebviewWindow) {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
+    // Only while a button is still down, or the window would stick to the mouse. The right one: some people swap them.
+    if [VK_LBUTTON, VK_RBUTTON].iter().any(|key| unsafe { GetAsyncKeyState(key.0.into()) } < 0) {
+        let _ = window.start_dragging();
+    }
 }
 
 fn show(window: &WebviewWindow) {
     strip::hide();
-    anchor(window);
+    if !DETACHED.get() || !window.outer_position().is_ok_and(|place| reachable(window, place)) {
+        anchor(window);
+    }
     set_background(window, false);
     let _ = window.show();
     let _ = window.unminimize();
@@ -117,6 +152,20 @@ fn toggle(window: &WebviewWindow) {
 thread_local! {
     /// Whether a song has been opened. Until then the strip's buttons open the panel instead.
     static HAS_SONG: Cell<bool> = const { Cell::new(false) };
+    /// Whether the window stays where the user puts it, instead of in the corner.
+    static DETACHED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Reads the page title that panel.js sets, "playing 60 Song – Artist": whether it plays, the volume, the song.
+fn read_title(title: &str) -> Option<(bool, i32, &str)> {
+    let (state, rest) = title.split_once(' ')?;
+    let (volume, song) = rest.split_once(' ').unwrap_or((rest, ""));
+    let playing = match state {
+        "playing" => true,
+        "paused" => false,
+        _ => return None,
+    };
+    Some((playing, volume.parse().ok()?, song))
 }
 
 fn run(app: &AppHandle, script: &str) {
@@ -133,18 +182,17 @@ fn main() {
             // The login persists in %LOCALAPPDATA%\<identifier>. Keep the default user agent:
             // Google refuses sign-in from browsers that pretend to be another one.
             let handle = app.handle().clone();
-            strip::init(move |button| {
-                if HAS_SONG.get() {
-                    let script = ["panel.previous()", "panel.toggle()", "panel.next()"][button];
-                    run(&handle, script);
-                } else {
-                    with_main(&handle, show);
-                }
+            strip::init(move |action| match action {
+                Action::Volume(points) => run(&handle, &format!("panel.louder({points})")),
+                Action::Previous if HAS_SONG.get() => run(&handle, "panel.previous()"),
+                Action::Toggle if HAS_SONG.get() => run(&handle, "panel.toggle()"),
+                Action::Next if HAS_SONG.get() => run(&handle, "panel.next()"),
+                _ => with_main(&handle, show),
             });
 
             let handle = app.handle().clone();
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(HOME.parse()?))
-                .title("YouTube Music")
+                .title(NAME)
                 .inner_size(SIZE.0, SIZE.1)
                 .decorations(false)
                 .transparent(true)
@@ -158,9 +206,20 @@ fn main() {
                 .initialization_script(PANEL)
                 .additional_browser_args(BROWSER_ARGS)
                 .on_navigation(move |url| {
-                    // The page has no access to the app, so its close button asks through this address.
-                    if url.as_str() == "ytmtray:hide" {
-                        with_main(&handle, hide);
+                    // The page has no access to the app, so it asks through addresses like "ytmtray:hide,".
+                    if url.scheme() == "ytmtray" {
+                        match url.path().split_once(',') {
+                            Some(("hide", _)) => with_main(&handle, hide),
+                            Some(("detach", place)) => with_main(&handle, |window| detach(window, place)),
+                            Some(("attach", _)) => {
+                                DETACHED.set(false);
+                                with_main(&handle, anchor);
+                            }
+                            Some(("drag", _)) => with_main(&handle, drag),
+                            Some(("options", numbers)) => strip::set_options(numbers),
+                            Some(("cover", pixels)) => strip::set_cover(pixels),
+                            _ => {}
+                        }
                         return false;
                     }
                     let stays = stays_in_app(url);
@@ -170,10 +229,15 @@ fn main() {
                     stays
                 })
                 // The page has no access to the app, so it reports playback through its title.
-                .on_document_title_changed(|_, title| {
-                    let playing = title == "playing";
-                    HAS_SONG.set(playing || title == "paused");
-                    strip::set_playing(playing);
+                .on_document_title_changed(|window, title| {
+                    let (playing, volume, song) = read_title(&title).unwrap_or_default();
+                    HAS_SONG.set(!song.is_empty());
+                    strip::set_song(playing, volume, song);
+                    if let Some(tray) = window.app_handle().tray_by_id(TRAY) {
+                        // Windows has room for 127 characters.
+                        let short: String = song.chars().take(100).collect();
+                        let _ = tray.set_tooltip(Some(if short.is_empty() { NAME } else { &short }));
+                    }
                 })
                 .on_new_window(|url, _features| {
                     let host = url.host_str().unwrap_or_default();
@@ -198,9 +262,9 @@ fn main() {
                 ],
             )?;
 
-            TrayIconBuilder::new()
+            TrayIconBuilder::with_id(TRAY)
                 .icon(app.default_window_icon().ok_or("missing app icon")?.clone())
-                .tooltip("YouTube Music")
+                .tooltip(NAME)
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
@@ -225,11 +289,16 @@ fn main() {
                 .build(app)?;
             Ok(())
         })
-        .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
+        .on_window_event(|window, event| match event {
+            WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
                 with_main(window.app_handle(), hide);
             }
+            // The page remembers it for the next start.
+            WindowEvent::Moved(place) if DETACHED.get() => {
+                run(window.app_handle(), &format!("panel.moved({}, {})", place.x, place.y));
+            }
+            _ => {}
         })
         .run(tauri::generate_context!())
         .expect("error while running YTM Tray");
@@ -238,6 +307,16 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_the_page_title() {
+        assert_eq!(read_title("playing 60 Creep – Radiohead"), Some((true, 60, "Creep – Radiohead")));
+        assert_eq!(read_title("paused 0 7 rings – Ariana Grande"), Some((false, 0, "7 rings – Ariana Grande")));
+        assert_eq!(read_title("paused 60"), Some((false, 60, ""))); // no song yet
+        for other in ["", "YouTube Music", "playing", "playing Creep – Radiohead"] {
+            assert_eq!(read_title(other), None, "{other}");
+        }
+    }
 
     #[test]
     fn only_youtube_and_google_stay_in_the_app() {
