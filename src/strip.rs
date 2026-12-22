@@ -1,6 +1,6 @@
 //! Previous / Play / Next / Open on the taskbar, left of the tray, while the panel is closed.
 //! A right click opens the panel too, and the mouse wheel changes the volume and pops up a bar that shows it.
-//! Once the mouse has rested, the song scrolls across it with its cover, over and over, until the mouse is on it.
+//! While the mouse is elsewhere, the song scrolls across it with its cover, over and over.
 //! A plain Win32 window: a second webview would cost far more memory. Main thread only.
 // shortcut: Windows 11 has no official way to add to the taskbar, so this floats over it. It can cover
 // app buttons on a very full taskbar.
@@ -57,8 +57,8 @@ const COVER: i32 = 64;
 struct Options {
     song: bool,
     cover: bool,
-    /// How long the mouse must rest before the song scrolls by.
-    rest: Duration,
+    /// How long after the mouse left the song starts to scroll by.
+    delay: Duration,
     /// Logical pixels per second.
     speed: u32,
     volume_step: i32,
@@ -85,7 +85,6 @@ thread_local! {
     /// When the song last started to scroll by, or None while the buttons show.
     static SCROLL: Cell<Option<Instant>> = const { Cell::new(None) };
     static NEXT_SCROLL: Cell<Instant> = Cell::new(Instant::now());
-    static MOUSE: Cell<POINT> = const { Cell::new(POINT { x: 0, y: 0 }) };
     static HOVER: Cell<usize> = const { Cell::new(NONE) };
     /// Wheel movement too small to count yet: touchpads send it in small pieces.
     static WHEEL: Cell<i32> = const { Cell::new(0) };
@@ -136,6 +135,7 @@ fn try_show() -> Result<()> {
         }
         draw(window)?;
         let _ = ShowWindow(window, SW_SHOWNOACTIVATE);
+        NEXT_SCROLL.set(Instant::now() + OPTIONS.get().delay); // the buttons first
         // Follows the tray as icons come and go.
         SetTimer(Some(window), EVERY_SECOND, 1000, None);
     }
@@ -173,13 +173,13 @@ pub fn set_song(playing: bool, volume: i32, song: &str) {
 
 fn read_options(numbers: &str) -> Option<Options> {
     let numbers: Vec<u32> = numbers.split(',').map(|n| n.parse().ok()).collect::<Option<_>>()?;
-    let [song, cover, rest, speed, step] = numbers[..] else {
+    let [song, cover, delay, speed, step] = numbers[..] else {
         return None;
     };
     Some(Options {
         song: song == 1,
         cover: cover == 1,
-        rest: Duration::from_secs(rest.into()),
+        delay: Duration::from_secs(delay.into()),
         speed: speed.clamp(20, 300),
         volume_step: step.clamp(1, 50) as i32,
     })
@@ -188,7 +188,7 @@ fn read_options(numbers: &str) -> Option<Options> {
 pub fn set_options(numbers: &str) {
     if let Some(options) = read_options(numbers) {
         OPTIONS.set(options);
-        NEXT_SCROLL.set(Instant::now() + options.rest);
+        NEXT_SCROLL.set(Instant::now() + options.delay);
     }
 }
 
@@ -199,16 +199,16 @@ pub fn set_cover(pixels: &str) {
     COVER_PIXELS.set(if pixels.len() == (COVER * COVER) as usize { pixels } else { Vec::new() });
 }
 
-/// Whether the mouse has rested long enough, anywhere but on the strip. Called every second.
-fn mouse_rested(window: HWND) -> bool {
+/// Whether the mouse has been off the strip for long enough. Called every second.
+fn mouse_away(window: HWND) -> bool {
     let (mut mouse, mut area) = (POINT::default(), RECT::default());
     unsafe {
         let _ = GetCursorPos(&mut mouse);
         let _ = GetWindowRect(window, &mut area);
     }
     let on_strip = (area.left..area.right).contains(&mouse.x) && (area.top..area.bottom).contains(&mouse.y);
-    if MOUSE.replace(mouse) != mouse || on_strip {
-        NEXT_SCROLL.set(Instant::now() + OPTIONS.get().rest);
+    if on_strip {
+        NEXT_SCROLL.set(Instant::now() + OPTIONS.get().delay);
     }
     Instant::now() >= NEXT_SCROLL.get()
 }
@@ -218,7 +218,7 @@ fn stop_scroll(window: HWND) -> bool {
     let was_scrolling = SCROLL.take().is_some();
     if was_scrolling {
         let _ = unsafe { KillTimer(Some(window), EVERY_FRAME) };
-        NEXT_SCROLL.set(Instant::now() + OPTIONS.get().rest);
+        NEXT_SCROLL.set(Instant::now() + OPTIONS.get().delay);
     }
     was_scrolling
 }
@@ -276,7 +276,7 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
                     SHOW_VOLUME.set(false);
                 }
                 if w.0 == EVERY_SECOND
-                    && mouse_rested(window)
+                    && mouse_away(window)
                     && SCROLL.get().is_none()
                     && PLAYING.get()
                     && OPTIONS.get().song
@@ -542,7 +542,7 @@ mod tests {
     fn reads_options() {
         let options = read_options("1,0,5,60,5").unwrap();
         assert!(options.song && !options.cover);
-        assert_eq!((options.rest.as_secs(), options.speed, options.volume_step), (5, 60, 5));
+        assert_eq!((options.delay.as_secs(), options.speed, options.volume_step), (5, 60, 5));
         assert_eq!(read_options("1,1,5,0,0").unwrap().speed, 20); // 0 would never finish scrolling
         for bad in ["", "1,1,5", "1,1,-5,60,5", "1,1,5,60,5,9", "a,b,c,d,e"] {
             assert_eq!(read_options(bad), None, "{bad}");

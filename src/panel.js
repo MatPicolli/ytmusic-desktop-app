@@ -39,9 +39,9 @@
   const OPTIONS = {
     trayDark: ['Dark theme', 0],
     trayZoom: ['Enlarge covers under the mouse', 1],
-    traySong: ['Mini-player: show the song while the mouse rests', 1],
+    traySong: ['Mini-player: show the song while the mouse is elsewhere', 1],
     trayCover: ['Mini-player: show its cover too', 1],
-    trayRest: ['Seconds the mouse must rest', 5, 1, 600],
+    trayRest: ['Seconds until it shows after the mouse leaves', 5, 1, 600],
     traySpeed: ['Scrolling speed', 60, 20, 300],
     trayStep: ['Volume change per wheel click', 5, 1, 50],
   }
@@ -77,7 +77,8 @@
   h2 { font-size: 21px; font-weight: 600; line-height: 1.4 }
   .artist { font-size: 15px; opacity: .7 }
   #times { font-size: 13px; opacity: .9; font-variant-numeric: tabular-nums }
-  #times span { color: var(--accent) }
+  #times { display: block; padding: 0 12px; line-height: 36px; white-space: nowrap }
+  #times span { color: var(--accent); pointer-events: none /* it is replaced all the time, which would lose clicks */ }
   #disc { position: relative; width: 304px; height: 304px; flex: none }
   #ring { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-width: 4; stroke-linecap: round; touch-action: none; cursor: pointer; outline: none; pointer-events: none }
   #ring * { pointer-events: auto } /* only the ring itself, so the cover below it notices the mouse */
@@ -110,7 +111,7 @@
   .row { width: 100%; height: 56px; display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; padding: 0 10px; border-radius: 12px;
     place-items: center start; content-visibility: auto; contain-intrinsic-height: 56px }
   .row img, .row i { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; background: var(--tint) }
-  .row img { transform-origin: left; transition: scale .15s } .zoom .row img:hover { scale: 2 }
+  .row img { transform-origin: left; transition: scale .15s; z-index: 1 /* above the names when enlarged */ } .zoom .row img:hover { scale: 2 }
   #list > :first-child img { transform-origin: left top } /* the list cuts off what sticks out above it */
   .row:has(img:hover) { content-visibility: visible; position: relative; z-index: 1 }
   .item { display: flex; align-items: center } .item .row { flex: 1; min-width: 0 }
@@ -129,7 +130,7 @@
   <header>${button('close', 'Close to tray')}<h1 id="heading">Library</h1>${button('pin', 'Detach, to move the window freely', 'soft')}${button('swap', 'Library')}</header>
   <main id="player">
     <div class="names"><h2 id="title"></h2><p class="artist" id="artist"></p></div>
-    <p id="times"></p>
+    <button type="button" id="times" title="Switch between total and remaining time"></button>
     <div id="disc">
       <div id="cover"><img id="art" alt=""></div>
       <svg id="ring" viewBox="0 0 320 320" role="slider" tabindex="0" aria-label="Position in song" aria-valuemin="0">
@@ -472,9 +473,9 @@
       $('ring').setAttribute('aria-valuemax', Math.round(duration))
       $('ring').setAttribute('aria-valuenow', Math.round(time))
       $('ring').setAttribute('aria-valuetext', `${clock(time)} of ${clock(duration)}`)
-      const left = document.createElement('span')
-      left.textContent = clock(Math.max(0, duration - time))
-      $('times').replaceChildren(clock(time), '  |  ', left)
+      const countdown = localStorage.trayCountdown === '1', other = document.createElement('span')
+      other.textContent = clock(countdown ? Math.max(0, duration - time) : duration)
+      $('times').replaceChildren(clock(time), countdown ? '  |  ' : '  /  ', other)
       const label = isPlaying() ? 'Pause' : 'Play'
       if ($('play').title !== label || !$('play').dataset.drawn) {
         $('play').dataset.drawn = true
@@ -531,6 +532,10 @@
       seek()
     }
 
+    $('times').onclick = () => {
+      localStorage.trayCountdown = localStorage.trayCountdown === '1' ? 0 : 1
+      drawProgress()
+    }
     $('play').onclick = toggle
     $('next').onclick = next
     $('previous').onclick = previous
