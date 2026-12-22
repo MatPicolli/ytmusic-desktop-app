@@ -2,6 +2,7 @@
 //! A right click opens the panel too, and the mouse wheel changes the volume and pops up a bar that shows it.
 //! While the mouse is elsewhere, the song scrolls across it with its cover, over and over. Or, if the user wants, it
 //! does so all the time, above smaller buttons.
+//! It goes away while the taskbar can't be seen, for example behind a full-screen app.
 //! A plain Win32 window: a second webview would cost far more memory. Main thread only.
 // shortcut: Windows 11 has no official way to add to the taskbar, so this floats over it. It can cover
 // app buttons on a very full taskbar.
@@ -16,7 +17,7 @@ use windows::{
         Graphics::Gdi::{
             AC_SRC_ALPHA, AC_SRC_OVER, ANTIALIASED_QUALITY, BI_RGB, BLACKNESS, BITMAPINFO, BITMAPINFOHEADER,
             BLENDFUNCTION, CreateCompatibleDC, CreateDIBSection, CreateFontW, DEFAULT_CHARSET,
-            DIB_RGB_COLORS, DT_CALCRECT, DT_CENTER, DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, DeleteDC, DeleteObject,
+            DIB_RGB_COLORS, DT_CALCRECT, DT_CENTER, DT_END_ELLIPSIS, DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, DeleteDC, DeleteObject,
             DrawTextW, GdiFlush, GetDC, HALFTONE, PatBlt, ReleaseDC, SRCCOPY, SelectObject, SetBkMode, SetStretchBltMode, SetTextColor, SetViewportOrgEx, StretchDIBits,
             TRANSPARENT,
         },
@@ -30,10 +31,10 @@ use windows::{
             Input::KeyboardAndMouse::{TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent},
             WindowsAndMessaging::{
                 CreateWindowExW, DefWindowProcW, DestroyWindow, FindWindowExW, FindWindowW,
-                GW_OWNER, GetClientRect, GetCursorPos, GetWindow, GetWindowRect, IDC_HAND, IsWindow, IsWindowVisible, KillTimer, LoadCursorW, MA_NOACTIVATE,
-                RegisterClassW, SW_HIDE, SW_SHOWNOACTIVATE, SetTimer, ShowWindow, ULW_ALPHA,
+                GA_ROOT, GW_OWNER, GetAncestor, GetClientRect, GetCursorPos, GetWindow, GetWindowRect, HWND_TOPMOST, IDC_HAND, IsWindow, IsWindowVisible, KillTimer, LoadCursorW, MA_NOACTIVATE,
+                RegisterClassW, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SetTimer, SetWindowPos, ShowWindow, ULW_ALPHA,
                 UpdateLayeredWindow, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_TIMER,
-                WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
+                WNDCLASSW, WS_EX_LAYERED, WindowFromPoint, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
             },
         },
     },
@@ -46,8 +47,12 @@ const NONE: usize = usize::MAX;
 const EVERY_SECOND: usize = 1;
 const EVERY_FRAME: usize = 2;
 const HIDE_VOLUME: usize = 3;
-/// Height of the volume bar's box, and the gap below it.
-const POPUP: (f32, f32) = (24.0, 11.0);
+const SHOW_TIP: usize = 4;
+const FOLLOW_TASKBAR: usize = 5;
+/// The box that pops up above the buttons: its height with the volume bar, with a song, and the gap below it.
+const VOLUME_BOX: f32 = 24.0;
+const TIP_BOX: f32 = 42.0;
+const GAP: f32 = 11.0;
 const BUTTONS: [Action; 4] = [Action::Previous, Action::Toggle, Action::Next, Action::Open];
 const WHEEL_CLICK: i32 = 120;
 /// Width and height of the cover that the page sends.
@@ -65,6 +70,9 @@ struct Options {
     volume_step: i32,
     /// The song above the buttons, instead of taking turns with them.
     stacked: bool,
+    /// Whether resting the mouse on an arrow shows the song it leads to, and for how many milliseconds.
+    tips: bool,
+    tip_delay: u32,
 }
 
 #[derive(Clone, Copy)]
@@ -84,12 +92,17 @@ thread_local! {
     /// Whether someone is listening together with the user.
     static TOGETHER: Cell<bool> = const { Cell::new(false) };
     static SHOW_VOLUME: Cell<bool> = const { Cell::new(false) };
+    /// Whether the mouse has been on an arrow for long enough.
+    static TIP: Cell<bool> = const { Cell::new(false) };
+    /// Title and artist of the previous and of the next song. Empty if there is none.
+    static AROUND: RefCell<[[Vec<u16>; 2]; 2]> = RefCell::default();
     static OPTIONS: Cell<Options> = Cell::default();
     static COVER_PIXELS: RefCell<Vec<u32>> = const { RefCell::new(Vec::new()) };
     static SONG: RefCell<Vec<u16>> = const { RefCell::new(Vec::new()) };
     /// When the song last started to scroll by, or None while the buttons show.
     static SCROLL: Cell<Option<Instant>> = const { Cell::new(None) };
     static NEXT_SCROLL: Cell<Instant> = Cell::new(Instant::now());
+    static TASKBAR_AREA: Cell<RECT> = Cell::default();
     static HOVER: Cell<usize> = const { Cell::new(NONE) };
     /// Wheel movement too small to count yet: touchpads send it in small pieces.
     static WHEEL: Cell<i32> = const { Cell::new(0) };
@@ -142,13 +155,56 @@ fn try_show() -> Result<()> {
             )?;
             WINDOW.set(window);
         }
-        draw(window)?;
-        let _ = ShowWindow(window, SW_SHOWNOACTIVATE);
-        NEXT_SCROLL.set(Instant::now() + OPTIONS.get().delay); // the buttons first
-        // Follows the tray as icons come and go.
+        follow_taskbar(window);
+        SetTimer(Some(window), FOLLOW_TASKBAR, 250, None);
+        // Also moves along as tray icons come and go.
         SetTimer(Some(window), EVERY_SECOND, 1000, None);
     }
     Ok(())
+}
+
+/// Windows leaves the strip on top when something covers the taskbar, and may put it behind when the taskbar comes
+/// back, so it has to come and go by itself.
+fn follow_taskbar(window: HWND) {
+    let shown = is_visible();
+    let taskbar = unsafe { FindWindowW(w!("Shell_TrayWnd"), None) }.unwrap_or_default();
+    let (mut bar, mut strip) = (RECT::default(), RECT::default());
+    let taskbar_at = |x, y| unsafe { GetAncestor(WindowFromPoint(POINT { x, y }), GA_ROOT) } == taskbar;
+    let _ = unsafe { GetWindowRect(taskbar, &mut bar) };
+    // Full-screen apps cover the taskbar, and it slides off the screen if Windows is set to hide it.
+    // In several places, because a menu or the strip itself can be over one of them.
+    if !(1..8).any(|i| taskbar_at(bar.left + (bar.right - bar.left) * i / 8, (bar.top + bar.bottom) / 2)) {
+        if shown {
+            conceal(window);
+        }
+        return;
+    }
+    let moved = TASKBAR_AREA.replace(bar) != bar;
+    if (moved || !shown) && unsafe { draw(window) }.is_err() {
+        return;
+    }
+    unsafe {
+        if !shown {
+            let _ = ShowWindow(window, SW_SHOWNOACTIVATE);
+            NEXT_SCROLL.set(Instant::now() + OPTIONS.get().delay); // the buttons first
+        }
+        let _ = GetWindowRect(window, &mut strip);
+        if taskbar_at((strip.left + strip.right) / 2, strip.bottom - 5) {
+            let only_order = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+            let _ = SetWindowPos(window, Some(HWND_TOPMOST), 0, 0, 0, 0, only_order);
+        }
+    }
+}
+
+fn conceal(window: HWND) {
+    unsafe {
+        let _ = KillTimer(Some(window), HIDE_VOLUME);
+        SHOW_VOLUME.set(false);
+        HOVER.set(NONE);
+        wait_for_tip(window);
+        stop_scroll(window);
+        let _ = ShowWindow(window, SW_HIDE);
+    }
 }
 
 pub fn hide() {
@@ -156,10 +212,8 @@ pub fn hide() {
     unsafe {
         if IsWindow(Some(window)).as_bool() {
             let _ = KillTimer(Some(window), EVERY_SECOND);
-            let _ = KillTimer(Some(window), HIDE_VOLUME);
-            SHOW_VOLUME.set(false);
-            stop_scroll(window);
-            let _ = ShowWindow(window, SW_HIDE);
+            let _ = KillTimer(Some(window), FOLLOW_TASKBAR);
+            conceal(window);
         }
     }
 }
@@ -171,10 +225,30 @@ pub fn set_song(playing: bool, volume: i32, song: &str) {
     let changed = SONG.with_borrow(|old| *old != song);
     SONG.set(song);
     if !has_song() {
+        AROUND.take(); // the page started again, for example after signing out
         stop_scroll(WINDOW.get()); // DrawTextW crashes on an empty text
     } else if changed && SCROLL.get().is_some() {
         SCROLL.set(Some(Instant::now())); // the new song comes in from the right
     }
+    redraw();
+}
+
+pub fn set_together(on: bool) {
+    if TOGETHER.replace(on) != on {
+        redraw();
+    }
+}
+
+/// Each song is its title and its artist in two lines, or empty.
+pub fn set_around(previous: &str, next: &str) {
+    AROUND.set([previous, next].map(|song| {
+        let (title, artist) = song.split_once('\n').unwrap_or((song, ""));
+        [title, artist].map(|words| words.encode_utf16().collect())
+    }));
+    redraw();
+}
+
+fn redraw() {
     unsafe {
         if IsWindow(Some(WINDOW.get())).as_bool() {
             let _ = draw(WINDOW.get());
@@ -182,19 +256,9 @@ pub fn set_song(playing: bool, volume: i32, song: &str) {
     }
 }
 
-pub fn set_together(on: bool) {
-    if TOGETHER.replace(on) != on {
-        unsafe {
-            if IsWindow(Some(WINDOW.get())).as_bool() {
-                let _ = draw(WINDOW.get());
-            }
-        }
-    }
-}
-
 fn read_options(numbers: &str) -> Option<Options> {
     let numbers: Vec<u32> = numbers.split(',').map(|n| n.parse().ok()).collect::<Option<_>>()?;
-    let [song, cover, delay, speed, step, stacked] = numbers[..] else {
+    let [song, cover, delay, speed, step, stacked, tips, tip_delay] = numbers[..] else {
         return None;
     };
     Some(Options {
@@ -204,6 +268,8 @@ fn read_options(numbers: &str) -> Option<Options> {
         speed: speed.clamp(20, 300),
         volume_step: step.clamp(1, 50) as i32,
         stacked: stacked == 1,
+        tips: tips == 1,
+        tip_delay,
     })
 }
 
@@ -259,6 +325,27 @@ fn stop_scroll(window: HWND) -> bool {
     was_scrolling
 }
 
+/// Starts over when the mouse comes to another button.
+fn wait_for_tip(window: HWND) {
+    TIP.set(false);
+    unsafe {
+        let _ = KillTimer(Some(window), SHOW_TIP);
+        if OPTIONS.get().tips && matches!(BUTTONS.get(HOVER.get()), Some(Action::Previous | Action::Next)) {
+            SetTimer(Some(window), SHOW_TIP, OPTIONS.get().tip_delay, None);
+        }
+    }
+}
+
+/// Title and artist of the song that the arrow under the mouse leads to, once it is time to show them.
+fn tip() -> Option<[Vec<u16>; 2]> {
+    let song = match BUTTONS.get(HOVER.get()) {
+        Some(Action::Previous) if TIP.get() => 0,
+        Some(Action::Next) if TIP.get() => 1,
+        _ => return None,
+    };
+    AROUND.with_borrow(|around| around[song].clone()).into()
+}
+
 fn act(action: Action) {
     ON_ACTION.with(|cell| {
         if let Some(on_action) = cell.get() {
@@ -274,7 +361,11 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
             WM_MOUSEMOVE => {
                 let button = button_at(window, l);
                 let stopped = !stacked() && stop_scroll(window);
-                if HOVER.replace(button) != button || stopped {
+                let moved = HOVER.replace(button) != button;
+                if moved {
+                    wait_for_tip(window);
+                }
+                if moved || stopped {
                     let _ = TrackMouseEvent(&mut TRACKMOUSEEVENT {
                         cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
                         dwFlags: TME_LEAVE,
@@ -286,6 +377,7 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
             }
             WM_MOUSELEAVE => {
                 HOVER.set(NONE);
+                wait_for_tip(window);
                 let _ = draw(window);
             }
             // The buttons can't be seen while the song scrolls by, so a click then only brings them back.
@@ -306,7 +398,13 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
                     let _ = draw(window);
                 }
             }
+            WM_TIMER if w.0 == FOLLOW_TASKBAR => follow_taskbar(window),
+            WM_TIMER if !is_visible() => {}
             WM_TIMER => {
+                if w.0 == SHOW_TIP {
+                    let _ = KillTimer(Some(window), SHOW_TIP);
+                    TIP.set(true);
+                }
                 if w.0 == HIDE_VOLUME {
                     let _ = KillTimer(Some(window), HIDE_VOLUME);
                     SHOW_VOLUME.set(false);
@@ -332,7 +430,7 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
     LRESULT(0)
 }
 
-/// The button at a mouse position, or NONE on the volume bar above them. The tab and a song above them open the panel.
+/// The button at a mouse position, or NONE on what popped up above them. The tab and a song above them open the panel.
 fn button_at(window: HWND, l: LPARAM) -> usize {
     let mut area = RECT::default();
     let _ = unsafe { GetClientRect(window, &mut area) };
@@ -365,10 +463,22 @@ fn light_taskbar() -> bool {
     value == 1
 }
 
-/// How much taller the window is while the volume bar shows.
-// shortcut: the bar is always above the buttons, so it can't be seen with the taskbar at the top of the screen.
+/// Height of the box above the buttons in logical pixels, or 0 while there is none.
+fn popup_box() -> f32 {
+    if SHOW_VOLUME.get() {
+        VOLUME_BOX
+    } else if tip().is_some_and(|[title, _]| !title.is_empty()) {
+        TIP_BOX
+    } else {
+        0.0
+    }
+}
+
+/// How much taller the window is while something pops up above the buttons.
+// shortcut: it is always above them, so it can't be seen with the taskbar at the top of the screen.
 fn popup_height(scale: f32) -> i32 {
-    if SHOW_VOLUME.get() { ((POPUP.0 + POPUP.1) * scale).round() as i32 } else { 0 }
+    let height = popup_box();
+    if height > 0.0 { ((height + GAP) * scale).round() as i32 } else { 0 }
 }
 
 /// Width of the tab at the left end, which shows two people while the user listens together with someone.
@@ -384,16 +494,21 @@ fn edge(x: i32, y: i32, width: i32, height: i32, radius: f32) -> f32 {
     dx.max(0.0).hypot(dy.max(0.0)) + dx.max(dy).min(0.0) - radius
 }
 
-/// A pixel of the volume bar and its box: opaque, because it floats over whatever is above the taskbar.
-fn volume_pixel(x: i32, y: i32, width: i32, scale: f32, light: bool) -> u32 {
-    let height = (POPUP.0 * scale).round() as i32;
-    let (margin, thick) = ((12.0 * scale) as i32, (4.0 * scale).round() as i32);
-    let length = width - 2 * margin;
-    let alpha = (0.5 - edge(x, y, width, height, height as f32 / 2.0)).clamp(0.0, 1.0);
-    let bar = (0.5 - edge(x - margin, y - (height - thick) / 2, length, thick, thick as f32 / 2.0)).clamp(0.0, 1.0);
+/// A pixel of the box above the buttons: opaque, because it floats over whatever is above the taskbar.
+/// `text` is how much of the pixel letters cover, up to 255. The volume bar has none and is drawn here.
+fn popup_pixel(x: i32, y: i32, width: i32, height: i32, scale: f32, light: bool, text: u32) -> u32 {
+    let alpha = (0.5 - edge(x, y, width, height, VOLUME_BOX * scale / 2.0)).clamp(0.0, 1.0);
     let [back, empty, full] = if light { [243.0, 200.0, 28.0] } else { [44.0, 90.0, 255.0] };
-    let ink = if x - margin < length * VOLUME.get() / 100 { full } else { empty };
-    let grey = ((back + (ink - back) * bar) * alpha) as u32;
+    let (mut ink, mut covered) = (full, text as f32 / 255.0);
+    if SHOW_VOLUME.get() {
+        let (margin, thick) = ((12.0 * scale) as i32, (4.0 * scale).round() as i32);
+        let length = width - 2 * margin;
+        covered = (0.5 - edge(x - margin, y - (height - thick) / 2, length, thick, thick as f32 / 2.0)).clamp(0.0, 1.0);
+        if x - margin >= length * VOLUME.get() / 100 {
+            ink = empty;
+        }
+    }
+    let grey = ((back + (ink - back) * covered) * alpha) as u32;
     ((alpha * 255.0) as u32) << 24 | grey * 0x010101
 }
 
@@ -433,7 +548,8 @@ unsafe fn draw(window: HWND) -> Result<()> {
         if height <= 0 {
             return Ok(());
         }
-        let top = popup_height(scale); // the buttons start below the volume bar
+        let top = popup_height(scale); // the buttons start below what popped up
+        let popup = px(popup_box());
         let tab = tab_width(scale);
         let full_width = tab + width;
 
@@ -490,6 +606,7 @@ unsafe fn draw(window: HWND) -> Result<()> {
             let song_font = make_font(if stacked { 12.0 } else { 14.0 }, w!("Segoe UI"));
             let icon_font = make_font(if stacked { 11.0 } else { 16.0 }, w!("Segoe MDL2 Assets"));
             let sign_font = make_font(11.0, w!("Segoe MDL2 Assets"));
+            let tip_font = make_font(12.0, w!("Segoe UI"));
             let old_font = SelectObject(dc, song_font.into());
 
             let _ = SetViewportOrgEx(dc, tab, 0, None); // the tab is left of 0
@@ -547,6 +664,16 @@ unsafe fn draw(window: HWND) -> Result<()> {
                 let mut area = RECT { left: -tab, top, right: px(1.0), bottom: top + height };
                 DrawTextW(dc, &mut [0xE716], &mut area, DT_CENTER | DT_VCENTER | DT_SINGLELINE); // two people
             }
+            if popup > 0 && !SHOW_VOLUME.get() {
+                SelectObject(dc, tip_font.into());
+                for (i, mut words) in tip().into_iter().flatten().enumerate().filter(|(_, words)| !words.is_empty()) {
+                    let line = |i: usize| px(5.0 + 16.0 * i as f32);
+                    let mut area = RECT { left: px(10.0), top: line(i), right: width - px(10.0), bottom: line(i + 1) };
+                    SetTextColor(dc, COLORREF(if i == 0 { 0xFFFFFF } else { 0xB0B0B0 })); // the artist is dimmer
+                    let format = DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS;
+                    DrawTextW(dc, &mut words, &mut area, format);
+                }
+            }
             let _ = SetViewportOrgEx(dc, 0, 0, None);
             let _ = GdiFlush();
 
@@ -558,8 +685,7 @@ unsafe fn draw(window: HWND) -> Result<()> {
                 let (x, y) = (i as i32 % full_width - tab, i as i32 / full_width - top);
                 if y < 0 {
                     let y = y + top;
-                    let in_box = y < px(POPUP.0);
-                    *pixel = if in_box { volume_pixel(x, y, width, scale, light) } else { 0 };
+                    *pixel = if y < popup { popup_pixel(x, y, width, popup, scale, light, *pixel & 0xFF) } else { 0 };
                     continue;
                 }
                 let in_song = show_song && x >= 0 && y < song_height;
@@ -604,6 +730,7 @@ unsafe fn draw(window: HWND) -> Result<()> {
             let _ = DeleteObject(song_font.into());
             let _ = DeleteObject(icon_font.into());
             let _ = DeleteObject(sign_font.into());
+            let _ = DeleteObject(tip_font.into());
             let _ = DeleteObject(bitmap.into());
             result
         });
@@ -619,11 +746,11 @@ mod tests {
 
     #[test]
     fn reads_options() {
-        let options = read_options("1,0,5,60,5,1").unwrap();
-        assert!(options.song && !options.cover && options.stacked);
-        assert_eq!((options.delay.as_secs(), options.speed, options.volume_step), (5, 60, 5));
-        assert_eq!(read_options("1,1,5,0,0,0").unwrap().speed, 20); // 0 would never finish scrolling
-        for bad in ["", "1,1,5,60,5", "1,1,-5,60,5,0", "1,1,5,60,5,0,9", "a,b,c,d,e,f"] {
+        let options = read_options("1,0,5,60,5,1,1,500").unwrap();
+        assert!(options.song && !options.cover && options.stacked && options.tips);
+        assert_eq!((options.delay.as_secs(), options.speed, options.volume_step, options.tip_delay), (5, 60, 5, 500));
+        assert_eq!(read_options("1,1,5,0,0,0,0,0").unwrap().speed, 20); // 0 would never finish scrolling
+        for bad in ["", "1,1,5,60,5,0,1", "1,1,-5,60,5,0,1,500", "1,1,5,60,5,0,1,500,9", "a,b,c,d,e,f,g,h"] {
             assert_eq!(read_options(bad), None, "{bad}");
         }
     }
@@ -636,6 +763,19 @@ mod tests {
         assert!(SCROLL.get().is_some());
         set_song(false, 50, "");
         assert!(SCROLL.get().is_none());
+    }
+
+    #[test]
+    fn shows_the_song_an_arrow_leads_to() {
+        set_around("", "Next one\nSomeone");
+        TIP.set(true);
+        let heights = [0, 1, 2, NONE].map(|button| {
+            HOVER.set(button);
+            popup_box()
+        });
+        assert_eq!(heights, [0.0, 0.0, TIP_BOX, 0.0]); // there is no previous song
+        HOVER.set(2);
+        assert_eq!(tip().unwrap().map(|words| String::from_utf16_lossy(&words)), ["Next one", "Someone"]);
     }
 
     #[test]

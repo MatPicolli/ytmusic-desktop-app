@@ -3,7 +3,10 @@
 mod startup;
 mod strip;
 
-use std::{cell::Cell, time::Duration};
+use std::{
+    cell::{Cell, OnceCell},
+    time::Duration,
+};
 use strip::Action;
 use tauri::{
     AppHandle, Manager, PhysicalPosition, PhysicalSize, Theme, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
@@ -15,8 +18,9 @@ use tauri::{
 use windows::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, WPARAM},
     UI::{
+        Input::KeyboardAndMouse::{HOT_KEY_MODIFIERS, MOD_NOREPEAT, RegisterHotKey, UnregisterHotKey},
         Shell::{DefSubclassProc, SetWindowSubclass},
-        WindowsAndMessaging::{DefWindowProcW, SC_KEYMENU, WM_NCACTIVATE, WM_SYSCOMMAND},
+        WindowsAndMessaging::{DefWindowProcW, IsWindowVisible, SC_KEYMENU, SetForegroundWindow, WM_HOTKEY, WM_NCACTIVATE, WM_SYSCOMMAND},
     },
 };
 
@@ -126,9 +130,34 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
         WM_NCACTIVATE => WPARAM(1),
         // The Alt key opens the window's menu. There is none to see, but the page freezes until another key is pressed.
         WM_SYSCOMMAND if w.0 as u32 & 0xFFF0 == SC_KEYMENU => return LRESULT(0),
+        WM_HOTKEY => {
+            // First of all: Windows only allows it until the next key or mouse move goes to another program.
+            if !unsafe { IsWindowVisible(window) }.as_bool() {
+                let _ = unsafe { SetForegroundWindow(window) };
+            }
+            APP.with(|app| if let Some(app) = app.get() { with_main(app, toggle) });
+            return LRESULT(0);
+        }
         _ => w,
     };
     unsafe { DefSubclassProc(window, message, w, l) }
+}
+
+/// Reads "modifiers,key": the sum of 1 for Alt, 2 for Ctrl and 4 for Shift, and Windows' number of the key.
+fn read_hotkey(keys: &str) -> Option<(HOT_KEY_MODIFIERS, u32)> {
+    let (modifiers, key) = keys.split_once(',')?;
+    let (modifiers, key) = (modifiers.parse().ok()?, key.parse().ok()?);
+    (modifiers < 8 && (1..255).contains(&key)).then_some((HOT_KEY_MODIFIERS(modifiers), key))
+}
+
+/// The keys that show and hide the panel from anywhere, or empty for none.
+fn set_hotkey(window: &WebviewWindow, keys: &str) {
+    let Ok(handle) = window.hwnd() else { return };
+    let _ = unsafe { UnregisterHotKey(Some(handle), 1) };
+    let Some((modifiers, key)) = read_hotkey(keys) else { return };
+    if unsafe { RegisterHotKey(Some(handle), 1, modifiers | MOD_NOREPEAT, key) }.is_err() {
+        let _ = window.eval("panel.hotkeyTaken()");
+    }
 }
 
 /// `wanted` is "1" or "0" to change it, or empty to only tell the page how it is now.
@@ -195,6 +224,8 @@ fn show(window: &WebviewWindow) {
     let _ = window.show();
     let _ = window.unminimize();
     let _ = window.set_focus();
+    // The page too: it doesn't take the focus if the window already had it while hidden.
+    let _ = AsRef::<tauri::Webview>::as_ref(window).set_focus();
 }
 
 fn with_main(app: &AppHandle, action: impl FnOnce(&WebviewWindow)) {
@@ -216,6 +247,8 @@ thread_local! {
     static HAS_SONG: Cell<bool> = const { Cell::new(false) };
     /// Whether the window stays where the user puts it, instead of in the corner.
     static DETACHED: Cell<bool> = const { Cell::new(false) };
+    /// For the hotkey, which arrives as a message to the window.
+    static APP: OnceCell<AppHandle> = const { OnceCell::new() };
 }
 
 /// Reads the page title that panel.js sets, "playing 60 Song – Artist": whether it plays, the volume, the song.
@@ -293,8 +326,15 @@ fn main() {
                                 with_main(&handle, |window| set_glass(window, look.starts_with('1'), look.ends_with('1')));
                             }
                             Some(("signout", _)) => with_main(&handle, sign_out),
+                            Some(("hotkey", keys)) => with_main(&handle, |window| set_hotkey(window, keys)),
                             Some(("startup", wanted)) => set_startup(&handle, wanted),
                             Some(("together", on)) => strip::set_together(on == "1"),
+                            Some(("around", _)) => {
+                                let songs: Vec<_> = url.query_pairs().map(|(_, song)| song).collect();
+                                if let [previous, next] = &songs[..] {
+                                    strip::set_around(previous, next);
+                                }
+                            }
                             Some(("options", numbers)) => strip::set_options(numbers),
                             Some(("cover", pixels)) => strip::set_cover(pixels),
                             _ => {}
@@ -327,6 +367,7 @@ fn main() {
                     NewWindowResponse::Deny
                 })
                 .build()?;
+            APP.with(|cell| _ = cell.set(app.handle().clone()));
             let _ = unsafe { SetWindowSubclass(window.hwnd()?, Some(on_message), 1, 0) };
             if hidden {
                 // The page itself stays awake until it is loaded: a hidden one doesn't try again while there is no network.
@@ -415,6 +456,14 @@ mod tests {
         assert_eq!(read_title("paused 60"), Some((false, 60, ""))); // no song yet
         for other in ["", "YouTube Music", "playing", "playing Creep – Radiohead"] {
             assert_eq!(read_title(other), None, "{other}");
+        }
+    }
+
+    #[test]
+    fn reads_the_hotkey() {
+        assert_eq!(read_hotkey("3,77"), Some((HOT_KEY_MODIFIERS(3), 77))); // Ctrl + Alt + M
+        for bad in ["", ",", "3", "8,77", "3,0", "3,255", "-1,77", "a,b"] {
+            assert_eq!(read_hotkey(bad), None, "{bad}");
         }
     }
 

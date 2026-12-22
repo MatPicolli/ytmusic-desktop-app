@@ -16,7 +16,10 @@ The songs and covers in these pictures are made up. They show version 0.2.
 - Shows your playlists and your saved songs, albums and artists. No home feed, no suggestions.
 - Creates, renames and deletes playlists, and adds songs to them or takes them out. New playlists are private.
 - Searches for songs as you type, also without signing in.
-- Adds songs to the queue with **+ Add**. They play right after the current song.
+- Plays a whole playlist or album with **Play all**.
+- Adds songs to the queue with **+ Add**. They play right after the current song. The **×** in the queue takes a song out again.
+- Shows which song comes next, or came before, when the mouse rests on the arrows.
+- Shows and hides with keys you choose, from any program. It starts switched off: turn it on in Settings.
 - Changes the order of the queue and of your own playlists: hold a song and drag it, or press Alt with an arrow key.
 - Starts a radio of similar songs from any song (the button with the three dots, or a right click).
 - Shows the lyrics, when YouTube Music has them.
@@ -28,9 +31,10 @@ The songs and covers in these pictures are made up. They show version 0.2.
 
 Close the panel and the music goes on, with a mini-player on the taskbar:
 
-- Buttons for previous, play, next and open. A right click anywhere on it opens the panel too.
+- Buttons for previous, play, next and open. Resting on previous or next shows that song. A right click anywhere on it opens the panel too.
 - The mouse wheel changes the volume and shows a volume bar.
 - A few seconds after the mouse leaves it, the song scrolls across it with its cover, until the mouse is back on it.
+- It goes away while the taskbar can't be seen, for example behind a full-screen game.
 
 How soon the song shows, how fast it scrolls and more can be changed in Settings (the button with the sliders). That is also where you can make the song always show above the buttons, start the app with Windows, and sign out.
 
@@ -41,7 +45,7 @@ Two people can hear the same songs at the same time. Both need the same version 
 1. One opens **Listen together** (the button with the two people) and creates a code.
 2. The other types that code in the same place.
 
-The queue belongs to the one who made the code, but both can play, pause, skip, jump within a song, and add songs. Each sees the name of the other's account, or "Guest". Volume stays separate. While you are together, a small tab with two people sticks out of the left side of the mini-player.
+Both can play, pause, skip, jump within a song, and add songs. Both also see the queue of the one who made the code, and can reorder it, take songs out and pick one. That person can switch this off with **Both see and change my queue**; the other one then sees only the current song. Shuffle and repeat always belong to the one who made the code. Each sees the name of the other's account, or "Guest". Volume stays separate. While you are together, a small tab with two people sticks out of the left side of the mini-player.
 
 The two apps talk through public [Nostr](https://github.com/nostr-protocol/nips) relays: nos.lol, relay.primal.net and relay.nostr.net. Songs and names are encrypted with a key made from the code. The relays can see both IP addresses and when messages are sent.
 
@@ -66,6 +70,7 @@ You sign in on Google's own page. The app never sees your password, and the logi
 - That API, and playing music with the player hidden, may not fit YouTube's Terms of Service. Use it at your own risk.
 - Ads are not blocked. Without YouTube Premium they may play, and there is no video to skip them from.
 - Listening together depends on free public servers that promise nothing. An advertisement on one side puts the two out of step until it ends.
+- Of a long shared queue, the other person sees the last 20 songs and about the next 80. If they press **Play all**, up to 100 songs are sent.
 - With an account that has more than one channel, the app always uses the main one.
 
 ## Building
