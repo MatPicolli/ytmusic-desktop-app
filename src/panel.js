@@ -42,7 +42,6 @@
     traySong: ['Mini-player: show the song while the mouse rests', 1],
     trayCover: ['Mini-player: show its cover too', 1],
     trayRest: ['Seconds the mouse must rest', 5, 1, 600],
-    trayPause: ['Seconds until the song shows again', 20, 0, 3600],
     traySpeed: ['Scrolling speed', 60, 20, 300],
     trayStep: ['Volume change per wheel click', 5, 1, 50],
   }
@@ -551,7 +550,7 @@
     function applyOptions() {
       document.documentElement.classList.toggle('dark', option('trayDark') === 1)
       document.documentElement.classList.toggle('zoom', option('trayZoom') === 1)
-      tellApp('options', ['traySong', 'trayCover', 'trayRest', 'trayPause', 'traySpeed', 'trayStep'].map(option))
+      tellApp('options', ['traySong', 'trayCover', 'trayRest', 'traySpeed', 'trayStep'].map(option))
     }
     $('options').onclick = () => {
       viewing = {}

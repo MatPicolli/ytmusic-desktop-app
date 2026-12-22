@@ -1,6 +1,6 @@
 //! Previous / Play / Next / Open on the taskbar, left of the tray, while the panel is closed.
 //! A right click opens the panel too, and the mouse wheel changes the volume and pops up a bar that shows it.
-//! While the mouse rests, the song and its cover show on it from time to time.
+//! Once the mouse has rested, the song scrolls across it with its cover, over and over, until the mouse is on it.
 //! A plain Win32 window: a second webview would cost far more memory. Main thread only.
 // shortcut: Windows 11 has no official way to add to the taskbar, so this floats over it. It can cover
 // app buttons on a very full taskbar.
@@ -57,9 +57,8 @@ const COVER: i32 = 64;
 struct Options {
     song: bool,
     cover: bool,
-    /// How long the mouse must rest before the song scrolls by, and the pause until it does so again.
+    /// How long the mouse must rest before the song scrolls by.
     rest: Duration,
-    pause: Duration,
     /// Logical pixels per second.
     speed: u32,
     volume_step: i32,
@@ -83,7 +82,7 @@ thread_local! {
     static OPTIONS: Cell<Options> = Cell::default();
     static COVER_PIXELS: RefCell<Vec<u32>> = const { RefCell::new(Vec::new()) };
     static SONG: RefCell<Vec<u16>> = const { RefCell::new(Vec::new()) };
-    /// When the song started to scroll by, or None while the buttons show.
+    /// When the song last started to scroll by, or None while the buttons show.
     static SCROLL: Cell<Option<Instant>> = const { Cell::new(None) };
     static NEXT_SCROLL: Cell<Instant> = Cell::new(Instant::now());
     static MOUSE: Cell<POINT> = const { Cell::new(POINT { x: 0, y: 0 }) };
@@ -159,7 +158,12 @@ pub fn hide() {
 pub fn set_song(playing: bool, volume: i32, song: &str) {
     PLAYING.set(playing);
     VOLUME.set(volume);
-    SONG.set(song.encode_utf16().collect());
+    let song = song.encode_utf16().collect();
+    let changed = SONG.with_borrow(|old| *old != song);
+    SONG.set(song);
+    if changed && SCROLL.get().is_some() {
+        SCROLL.set(Some(Instant::now())); // the new song comes in from the right
+    }
     unsafe {
         if IsWindow(Some(WINDOW.get())).as_bool() {
             let _ = draw(WINDOW.get());
@@ -169,14 +173,13 @@ pub fn set_song(playing: bool, volume: i32, song: &str) {
 
 fn read_options(numbers: &str) -> Option<Options> {
     let numbers: Vec<u32> = numbers.split(',').map(|n| n.parse().ok()).collect::<Option<_>>()?;
-    let [song, cover, rest, pause, speed, step] = numbers[..] else {
+    let [song, cover, rest, speed, step] = numbers[..] else {
         return None;
     };
     Some(Options {
         song: song == 1,
         cover: cover == 1,
         rest: Duration::from_secs(rest.into()),
-        pause: Duration::from_secs(pause.into()),
         speed: speed.clamp(20, 300),
         volume_step: step.clamp(1, 50) as i32,
     })
@@ -196,20 +199,18 @@ pub fn set_cover(pixels: &str) {
     COVER_PIXELS.set(if pixels.len() == (COVER * COVER) as usize { pixels } else { Vec::new() });
 }
 
-/// Whether the mouse moved since the last call. Windows also sends WM_MOUSEMOVE when it did not.
-fn mouse_moved() -> bool {
-    let mut mouse = POINT::default();
-    let _ = unsafe { GetCursorPos(&mut mouse) };
-    let moved = MOUSE.replace(mouse) != mouse;
-    if moved {
-        postpone_scroll();
+/// Whether the mouse has rested long enough, anywhere but on the strip. Called every second.
+fn mouse_rested(window: HWND) -> bool {
+    let (mut mouse, mut area) = (POINT::default(), RECT::default());
+    unsafe {
+        let _ = GetCursorPos(&mut mouse);
+        let _ = GetWindowRect(window, &mut area);
     }
-    moved
-}
-
-/// The mouse was used, so its rest starts over.
-fn postpone_scroll() {
-    NEXT_SCROLL.set(NEXT_SCROLL.get().max(Instant::now() + OPTIONS.get().rest));
+    let on_strip = (area.left..area.right).contains(&mouse.x) && (area.top..area.bottom).contains(&mouse.y);
+    if MOUSE.replace(mouse) != mouse || on_strip {
+        NEXT_SCROLL.set(Instant::now() + OPTIONS.get().rest);
+    }
+    Instant::now() >= NEXT_SCROLL.get()
 }
 
 /// Returns whether the song was scrolling by.
@@ -217,7 +218,7 @@ fn stop_scroll(window: HWND) -> bool {
     let was_scrolling = SCROLL.take().is_some();
     if was_scrolling {
         let _ = unsafe { KillTimer(Some(window), EVERY_FRAME) };
-        NEXT_SCROLL.set(Instant::now() + OPTIONS.get().pause);
+        NEXT_SCROLL.set(Instant::now() + OPTIONS.get().rest);
     }
     was_scrolling
 }
@@ -236,7 +237,7 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
             WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
             WM_MOUSEMOVE => {
                 let button = button_at(window, l);
-                let stopped = mouse_moved() && stop_scroll(window);
+                let stopped = stop_scroll(window);
                 if HOVER.replace(button) != button || stopped {
                     let _ = TrackMouseEvent(&mut TRACKMOUSEEVENT {
                         cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
@@ -252,19 +253,14 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
                 let _ = draw(window);
             }
             // The buttons can't be seen while the song scrolls by, so a click then only brings them back.
-            WM_LBUTTONUP if stop_scroll(window) => {
-                postpone_scroll();
-                let _ = draw(window);
-            }
+            WM_LBUTTONUP if stop_scroll(window) => _ = draw(window),
             WM_LBUTTONUP => {
-                postpone_scroll();
                 if let Some(action) = BUTTONS.get(button_at(window, l)) {
                     act(*action);
                 }
             }
             WM_RBUTTONUP => act(Action::Open),
             WM_MOUSEWHEEL => {
-                postpone_scroll();
                 let moved = WHEEL.get() + (w.0 >> 16) as i16 as i32 * OPTIONS.get().volume_step;
                 WHEEL.set(moved % WHEEL_CLICK);
                 if moved / WHEEL_CLICK != 0 {
@@ -280,11 +276,10 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
                     SHOW_VOLUME.set(false);
                 }
                 if w.0 == EVERY_SECOND
-                    && !mouse_moved()
+                    && mouse_rested(window)
                     && SCROLL.get().is_none()
                     && PLAYING.get()
                     && OPTIONS.get().song
-                    && Instant::now() >= NEXT_SCROLL.get()
                 {
                     SCROLL.set(Some(Instant::now()));
                     SetTimer(Some(window), EVERY_FRAME, 30, None);
@@ -292,7 +287,7 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
                 let scrolling = SCROLL.get().is_some();
                 let _ = draw(window);
                 if scrolling && SCROLL.get().is_none() {
-                    let _ = draw(window); // it just ended: show the buttons
+                    let _ = draw(window); // it just stopped: show the buttons
                 }
             }
             _ => return DefWindowProcW(window, message, w, l),
@@ -448,7 +443,11 @@ unsafe fn draw(window: HWND) -> Result<()> {
                 area = RECT { left, top, right: left + length, bottom: top + height };
                 DrawTextW(dc, &mut song, &mut area, DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
                 if area.right < song_left {
-                    stop_scroll(window);
+                    if PLAYING.get() && OPTIONS.get().song {
+                        SCROLL.set(Some(Instant::now())); // once more
+                    } else {
+                        stop_scroll(window);
+                    }
                 }
                 if show_cover {
                     SetStretchBltMode(dc, HALFTONE);
@@ -541,11 +540,11 @@ mod tests {
 
     #[test]
     fn reads_options() {
-        let options = read_options("1,0,5,20,60,5").unwrap();
+        let options = read_options("1,0,5,60,5").unwrap();
         assert!(options.song && !options.cover);
-        assert_eq!((options.rest.as_secs(), options.pause.as_secs(), options.speed, options.volume_step), (5, 20, 60, 5));
-        assert_eq!(read_options("1,1,5,0,0,0").unwrap().speed, 20); // 0 would never finish scrolling
-        for bad in ["", "1,1,5", "1,1,-5,20,60,5", "1,1,5,20,60,5,9", "a,b,c,d,e,f"] {
+        assert_eq!((options.rest.as_secs(), options.speed, options.volume_step), (5, 60, 5));
+        assert_eq!(read_options("1,1,5,0,0").unwrap().speed, 20); // 0 would never finish scrolling
+        for bad in ["", "1,1,5", "1,1,-5,60,5", "1,1,5,60,5,9", "a,b,c,d,e"] {
             assert_eq!(read_options(bad), None, "{bad}");
         }
     }

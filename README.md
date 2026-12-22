@@ -26,9 +26,9 @@ Close the panel and the music goes on, with a mini-player on the taskbar:
 
 - Buttons for previous, play, next and open. A right click anywhere on it opens the panel too.
 - The mouse wheel changes the volume and shows a volume bar.
-- When the mouse has rested for a while, the song and its cover show on it from time to time.
+- When the mouse has rested for a while, the song scrolls across it with its cover, until you move the mouse onto it.
 
-How long the mouse must rest, how often the song shows, how fast it scrolls and more can be changed on the Options page (the button with the sliders).
+How long the mouse must rest, how fast the song scrolls and more can be changed on the Options page (the button with the sliders).
 
 ## Memory use
 
