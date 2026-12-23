@@ -15,7 +15,7 @@ The songs and covers in these pictures are made up. They show version 0.5.
 ## What it does
 
 - Opens as a small panel in the bottom right corner of the screen. The pin at the top detaches it, so you can drag it anywhere.
-- Shrinks to a compact player with the cover behind the buttons (the button next to the pin). Drag it anywhere; the pin then holds it in place, and it comes back to the same spot.
+- Shrinks to a compact player with the cover behind the buttons (the button next to the pin). Drag it anywhere; the pin then holds it in place, and it comes back to the same spot. A setting turns the played part of its line into a moving wave.
 - Shows your playlists and your saved songs, albums and artists. No home feed, no suggestions.
 - Creates, renames and deletes playlists, and adds songs to them or takes them out. New playlists are private.
 - Searches as you type, also without signing in: songs and artists (marked with a microphone), albums, and playlists that other people made.

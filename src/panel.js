@@ -49,6 +49,7 @@
       trayDark: ['Dark theme', 0],
       trayGlass: ['Translucent window', 0],
       trayZoom: ['Enlarge covers under the mouse', 1],
+      trayWave: ['Compact player: wavy line for the played part', 0],
     },
     'Mini-player': {
       trayStack: ['Always show the song, above the buttons', 0],
@@ -109,7 +110,7 @@
   :has(> .belt) { text-overflow: clip !important }
   .belt { display: inline-block; animation: belt 2s infinite } .belt span { padding-right: 48px }
   @keyframes belt { to { transform: translateX(-50%) } }
-  @media (prefers-reduced-motion) { .belt { animation: none } }
+  @media (prefers-reduced-motion) { .belt, #wave svg { animation: none !important } }
   #times { font-size: 13px; opacity: .9; font-variant-numeric: tabular-nums }
   #times { display: block; padding: 0 12px; line-height: 36px; white-space: nowrap }
   #times span { color: var(--accent); pointer-events: none /* it is replaced all the time, which would lose clicks */ }
@@ -118,6 +119,12 @@
   #ring * { pointer-events: auto } /* only the ring itself, so the cover below it notices the mouse */
   #ring .track { stroke: var(--line) } #ring .played { stroke: var(--accent) } #ring circle { fill: var(--accent) }
   #ring .hit { stroke: transparent; stroke-width: 26 }
+  /* The played part as a moving wave, cut off at the dot. It is flat while the music is paused.
+     Not a part of the ring, because sliding a whole picture takes much less work than drawing the ring again. */
+  #wave { display: none; position: absolute; margin-left: 8px; height: 20px; overflow: hidden; pointer-events: none }
+  #wave svg { display: block; width: 270px; height: 20px; fill: none; stroke: var(--accent); stroke-width: 4; will-change: transform; animation: wave 1.2s steps(20) infinite }
+  .compact.wavy .moving #wave { display: block } .compact.wavy .moving .played { display: none }
+  @keyframes wave { to { transform: translateX(-20px) } }
   #ring:focus-visible circle { stroke: var(--ink) }
   #cover { position: absolute; inset: 24px; overflow: hidden; border-radius: 50%; background: var(--tint); transition: scale .15s }
   #disc.square #cover { border-radius: 14px }
@@ -192,7 +199,7 @@
   .compact .controls { display: contents }
   .compact .names { order: 1; width: calc(100% - 64px); text-align: left } .compact h2 { font-size: 17px } .compact #artist { padding: 0; font-size: 13px; opacity: .85 }
   .compact #play { order: 2; width: 48px; height: 48px } .compact #play svg { width: 26px; height: 26px }
-  .compact #previous { order: 3 } .compact #disc { order: 4; position: static; width: 242px; height: 20px } .compact #ring { position: static; display: block } .compact #next { order: 5 }
+  .compact #previous { order: 3 } .compact #disc { order: 4; position: static; width: 242px; height: 20px } .compact #ring { position: relative; display: block } .compact #next { order: 5 }
   .compact :is(#shuffle, #dislike, #like, #repeat, #queue, #volume) { height: 32px; opacity: .85 } .compact .on { opacity: 1 !important }
   .compact #shuffle { order: 6 } .compact #dislike { order: 7 } .compact :is(#times, #level) { order: 8; width: 96px; padding: 0; line-height: 32px; height: 32px }
   .compact #times span { color: inherit } .compact #player:has(#level:not([hidden])) #times { display: none }
@@ -207,8 +214,9 @@
     <button type="button" id="times" title="Switch between total and remaining time"></button>
     <div id="disc">
       <div id="cover"><img id="art" alt=""></div>
+      <div id="wave"><svg><path d="M-8 10q5 -6 10 0${'t10 0'.repeat(24)}"/></svg></div>
       <svg id="ring" viewBox="0 0 320 320" role="slider" tabindex="0" aria-label="Position in song" aria-valuemin="0">
-        <path class="track"/><path class="played" pathLength="1" stroke-dasharray="1 2"/><path class="hit"/><circle r="8"/></svg>
+        <path class="track" pathLength="1" stroke-dasharray="1 2"/><path class="played" pathLength="1" stroke-dasharray="1 2"/><path class="hit"/><circle r="8"/></svg>
       <div id="words" tabindex="0" aria-label="Lyrics" hidden></div>
     </div>
     <div class="controls">${button('dislike', 'Dislike', 'soft')}${button('previous', 'Previous')}${button('play', 'Play')}${button('next', 'Next')}${button('like', 'Like', 'soft')}</div>
@@ -718,6 +726,9 @@
       const f = duration ? Math.min(1, time / duration) : 0
       const { x, y } = ringPoints[Math.round(f * STEPS)]
       $('ring').querySelector('.played').setAttribute('stroke-dashoffset', 1 - f)
+      $('ring').querySelector('.track').setAttribute('stroke-dashoffset', -f) // only the rest, or it would show behind the wave
+      $('wave').style.width = `${x - 8}px`
+      $('disc').classList.toggle('moving', isPlaying())
       $('ring').querySelector('circle').setAttribute('cx', x)
       $('ring').querySelector('circle').setAttribute('cy', y)
       $('ring').setAttribute('aria-valuemax', Math.round(duration))
@@ -923,6 +934,7 @@
       document.documentElement.classList.toggle('dark', option('trayDark') === 1)
       document.documentElement.classList.toggle('zoom', option('trayZoom') === 1)
       document.documentElement.classList.toggle('glass', option('trayGlass') === 1)
+      document.documentElement.classList.toggle('wavy', option('trayWave') === 1)
       tellApp('glass', `${option('trayGlass')}${option('trayDark')}`)
       tellApp('options', ['traySong', 'trayCover', 'trayRest', 'traySpeed', 'trayStep', 'trayStack', 'trayTips', 'trayTipRest'].map(option))
       tellApp('hotkey', option('trayHotkey') ? hotkey().slice(0, 2) : '')
