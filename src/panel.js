@@ -65,6 +65,7 @@
     },
     'Listen together': {
       trayShare: ['Both see and change my queue', 1],
+      trayShow: ['Friends see what I listen to', 1],
     },
     Windows: {
       trayHotkey: ['Show and hide the player with keys', 0],
@@ -173,6 +174,8 @@
   .group > :not(h3) { padding: 0 14px } .group .option input:is([type=number], [type=text]) { background: var(--bg) }
   .group button, #ask button { height: 32px; padding: 0 14px; background: var(--bg) } .option span { min-width: 0; overflow: hidden; text-overflow: ellipsis }
   .group p { padding-block: 6px; line-height: 1.5; user-select: text } .group > button { margin: 6px 14px 14px; padding: 0 16px } .group .field { margin: 6px 14px 4px; width: calc(100% - 28px); background: var(--bg) }
+  .group > .row { height: 56px; margin: 0; padding: 0 14px; background: none }
+  .friend i { display: grid; place-items: center; font-size: 17px; font-weight: 600; font-style: normal; background: var(--bg) } .friend.offline { opacity: .5 }
   .group .code { font-size: 24px; font-weight: 600; letter-spacing: 1.5px; text-align: center }
   .option { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; padding: 0 10px }
   .option input { flex: none; accent-color: var(--accent) } .option input[type=checkbox] { width: 20px; height: 20px }
@@ -184,7 +187,7 @@
   #menu { inset: auto; margin: 0; padding: 6px; max-width: 280px; max-height: min(320px, 100vh - 24px); overflow-y: auto; scrollbar-width: thin }
   #menu button { width: 100%; padding: 0 12px; display: block; line-height: 36px; border-radius: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   #ask { margin: auto; width: 290px; padding: 20px } #ask::backdrop { background: #0006; border-radius: var(--round, 34px) }
-  #ask p { line-height: 1.5; overflow-wrap: anywhere } #ask div { display: flex; justify-content: end; gap: 8px; margin-top: 18px }
+  #question { outline: none } #ask p { line-height: 1.5; overflow-wrap: anywhere } #ask div { display: flex; justify-content: end; gap: 8px; margin-top: 18px }
   #ask button { background: var(--tint) } #ask #yes, .strong { background: var(--ink) !important; color: var(--bg) }
   .field { width: 100%; height: 38px; margin-top: 14px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--tint); font: inherit; color: inherit; user-select: text }
   #toast { position: absolute; z-index: 2; pointer-events: none; left: 20px; right: 20px; bottom: 20px; padding: 12px 16px; border-radius: 12px; background: var(--ink); color: var(--bg); text-align: center }
@@ -225,7 +228,7 @@
   </main>
   <main id="browse"><form id="find"><input id="query" type="search" placeholder="Search music" aria-label="Search music" autocomplete="off">${button('together', 'Listen together', 'soft')}${button('recent', 'Recently played', 'soft')}${button('options', 'Settings', 'soft')}</form><nav id="tabs"></nav><div id="list"></div></main>
   <div id="menu" popover></div>
-  <dialog id="ask" aria-labelledby="question"><form method="dialog"><p id="question"></p><input id="answer" class="field" maxlength="150" pattern="[^<>]*" title="Without < or >" autocomplete="off" aria-labelledby="question">
+  <dialog id="ask" aria-labelledby="question"><form method="dialog"><p id="question" tabindex="-1"></p><input id="answer" class="field" maxlength="150" pattern="[^<>]*" title="Without < or >" autocomplete="off" aria-labelledby="question">
     <div><button type="button" id="no">Cancel</button><button id="yes" value="yes"></button></div></form></dialog>
   <p id="toast" role="status" hidden></p>
   <div id="tip" role="tooltip" hidden><b></b><small></small></div>
@@ -696,6 +699,7 @@
       louder: points => setVolume(volume + points),
       moved: (x, y) => { localStorage[compact ? 'trayCompactPlace' : 'trayPlace'] = `${x},${y}` },
       startup: on => { startup.checked = on },
+      peeked: () => { peeked = true },
       updateFailed: () => toast("Couldn't download the update. It asks again the next time you open the app."),
       hotkeyTaken: () => toast(`Another program already uses ${hotkeyName()}. Choose other keys in Settings.`),
     }
@@ -948,6 +952,7 @@
         localStorage[name] = max ? input.value : Number(input.checked)
         applyOptions()
         queueChanged()
+        songChanged()
       }
       return line(label, input)
     }
@@ -1151,7 +1156,10 @@
       $('ask').showModal()
       $('answer').select()
       return new Promise(answered => {
-        $('ask').onclose = () => answered($('ask').returnValue === 'yes' && (!asksText || $('answer').value.trim()))
+        $('ask').onclose = () => {
+          if ($('ask').open) return // for an earlier question: while the panel is closed, this event waits until it opens
+          answered($('ask').returnValue === 'yes' && (!asksText || $('answer').value.trim()))
+        }
       })
     }
     $('no').onclick = () => $('ask').close()
@@ -1258,6 +1266,7 @@
     }
 
     function share() {
+      songChanged()
       if (!room?.host || !room.partner) return
       const { id, title, artist, length, thumb } = current() ?? {}
       const running = state === 1
@@ -1362,6 +1371,7 @@
         if (message.version !== VERSION) return room.send({ ...answer, type: 'refused', why: `The other person has version ${VERSION} of the app. Both need the same one.` })
         if (room.partner && !isPartner) return room.send({ ...answer, type: 'refused', why: 'Two people are already listening with this code.' })
         if (!isPartner) toast(`${name} is listening with you`)
+        room.invited = undefined
         room.partner = { id: sender, name }
         room.seen = steady()
         room.send({ ...answer, type: 'welcome', name: room.name })
@@ -1375,6 +1385,8 @@
       } else if (!room.host && !room.partner && type === 'refused') {
         leaveRoom()
         toast(String(message.why).slice(0, 200))
+      } else if (room.host && type === 'befriend') {
+        room.send({ from: me, to: sender, type: 'refused', why: 'This code is for listening together. Type it under "Join".' })
       } else if (!isPartner) return
       else if (type === 'bye') return partnerLeft()
       else if (type === 'ping') return room.send({ from: me, type: 'pong', sent: message.sent, now: steady() })
@@ -1434,6 +1446,7 @@
     }
 
     const inGroups = code => `${code.slice(0, 5)}-${code.slice(5)}`
+    const copyCode = code => navigator.clipboard.writeText(inGroups(code)).then(() => toast('Copied'), () => toast("Couldn't copy the code"))
     function drawRoom() {
       press('together', Boolean(room?.partner))
       tellApp('together', Number(Boolean(room?.partner))) // for a sign on the mini-player
@@ -1450,8 +1463,9 @@
         }
         field.onkeydown = event => { if (event.key === 'Enter') join() }
         const about = words('')
-        myName().then(name => { about.textContent = `The other person sees you as "${name}". Songs and names are sent encrypted, through public relay servers that can see your IP address.` })
+        myName().then(name => { about.textContent = `The other person sees you as "${name}". Songs and names are sent encrypted, through public relay servers that can see your IP address, and for friends also when your app is open.` })
         $('list').replaceChildren(
+          friendsGroup,
           group('Start', words(`Make a code and send it to the other person. Both need version ${VERSION} of the app.`), textButton('Create a code', () => enterRoom(true, newCode()), 'strong'), optionRow('trayShare')),
           group('Join', words('Type the code you got.'), field, textButton('Join', join, 'strong')),
           group('Privacy', about),
@@ -1459,12 +1473,13 @@
       } else if (room.partner) {
         const how = room.host ? 'The queue is yours. They can play, pause, skip and add songs too.'
           : room.songs ? 'You share one queue: both of you can change it.' : 'The queue is theirs. You can play, pause, skip and add songs too.'
-        $('list').replaceChildren(group(`Listening with ${room.partner.name}`, words(how), leave('Leave'), room.host ? optionRow('trayShare') : ''))
+        $('list').replaceChildren(group(`Listening with ${room.partner.name}`, words(how), leave('Leave'), room.host ? optionRow('trayShare') : ''), friendsGroup)
       } else {
         const status = !room.isOnline() ? 'Connecting…' : room.host ? 'Waiting for the other person…' : 'Looking for the other person… If this takes long, check the code, and that the clock is right on both PCs.'
-        const copy = textButton('Copy', () => navigator.clipboard.writeText(inGroups(room.code)).then(() => toast('Copied'), () => toast("Couldn't copy the code")))
-        $('list').replaceChildren(group('Your code', words(inGroups(room.code), 'code'), ...(room.host ? [copy] : []), words(status), leave('Cancel')))
+        const copy = textButton('Copy', () => copyCode(room.code))
+        $('list').replaceChildren(group('Your code', words(inGroups(room.code), 'code'), ...(room.host ? [copy] : []), words(status), leave('Cancel')), friendsGroup)
       }
+      drawFriends()
     }
     $('together').onclick = () => {
       viewing = {}
@@ -1472,6 +1487,280 @@
       backTo(() => library())
       drawRoom()
     }
+
+    // ---------- friends ----------
+    // Each two friends share a secret that only their PCs know. They tell each other through it what they listen to.
+
+    const friends = JSON.parse(localStorage.trayFriends ?? '[]') // each with id, name and secret, and once connected: channel, seen, sent, version, track, playing
+    const friendsGroup = group('Friends')
+    let friendLine // the connection to all of them
+    let newLine // the one that takes over when it is ready, after a friend came or went
+    let pairing // while a friend is being added: code, maker (this side made the code), stop, and the maker's secret for the other side
+    let asked // the friend who was asked to listen together and hasn't answered yet
+    let askedTimer, songSoon, toldSong
+    const isOnline = friend => steady() - friend.seen < 200000
+    const saveFriends = () => { localStorage.trayFriends = JSON.stringify(friends.map(({ id, name, secret }) => ({ id, name, secret }))) }
+    const tell = (friend, message) => friendLine?.send({ from: me, sent: Date.now(), ...message }, friend.channel)
+
+    /** `hello` asks for an answer of the same kind. */
+    function tellNow(to = friends, hello = false) {
+      const { id, title, artist, length, thumb } = option('trayShow') && current() || {}
+      for (const friend of to) if (friend.channel) tell(friend, { type: 'now', hello, version: VERSION, track: id && { id, title, artist, length, thumb }, playing: Boolean(id) && isPlaying() })
+    }
+    /** Tells the friends, once for several changes in a row, like the short gap between two songs. */
+    function songChanged() {
+      clearTimeout(songSoon)
+      if (friends.length) songSoon = setTimeout(() => {
+        const song = option('trayShow') ? `${current()?.id} ${isPlaying()}` : ''
+        if (song === toldSong) return
+        toldSong = song
+        tellNow()
+      }, 1500)
+    }
+    let friendCalls = 0
+    /** Connects to the friends, again after someone came or went. */
+    async function callFriends() {
+      const call = ++friendCalls
+      if (newLine !== friendLine) newLine?.close()
+      newLine = undefined
+      if (!friends.length) {
+        friendLine?.close()
+        friendLine = undefined
+        return
+      }
+      for (const friend of friends) friend.channel ??= await channelOf(unhex(friend.secret))
+      let soon
+      const connection = await connectTo(friends.map(friend => friend.channel), onFriendMessage, ready => {
+        if (!ready || call !== friendCalls) return
+        if (friendLine !== connection) friendLine?.close()
+        friendLine = connection
+        clearTimeout(soon) // all relays become ready at about the same time
+        soon = setTimeout(() => { if (call === friendCalls) tellNow(friends, true) }, 1000)
+      })
+      if (call !== friendCalls) return connection.close()
+      newLine = connection
+      friendLine ??= connection
+    }
+    setInterval(() => {
+      if (friends.length) tellNow()
+      drawFriends() // someone may have gone
+    }, 60000)
+
+    function onFriendMessage(message, channel) {
+      const friend = friends.find(friend => friend.channel === channel)
+      // Old ones too: a relay could keep a message and send it again later.
+      if (!friend || message?.from !== friend.id || !(Math.abs(Date.now() - message.sent) < 600000)) return
+      friend.seen = steady()
+      if (message.type === 'now' && !(message.sent < friend.sent)) {
+        Object.assign(friend, { sent: message.sent, version: String(message.version).slice(0, 20), track: safeTrack(message.track), playing: message.playing === true })
+        if (message.hello === true) tellNow([friend])
+      } else if (message.type === 'ask') askedBy(friend)
+      else if (message.type === 'gone') {
+        friends.splice(friends.indexOf(friend), 1)
+        saveFriends()
+        callFriends()
+      } else if (friend === asked && ['yes', 'no'].includes(message.type)) {
+        stopAsking()
+        const code = message.type === 'yes' && readCode(String(message.code))
+        if (!code) toast(message.busy ? `${friend.name} is already listening with someone` : `${friend.name} can't listen together right now`)
+        else if (!room?.partner) enterRoom(false, code)
+      }
+      drawFriends()
+    }
+
+    function askFriend(friend) {
+      if (friend.version !== VERSION) return toast(`${friend.name} has version ${friend.version} of the app, and you have ${VERSION}. Both need the same one.`)
+      stopAsking()
+      asked = friend
+      tell(friend, { type: 'ask' })
+      toast(`Asked ${friend.name}. Waiting for the answer…`)
+      askedTimer = setTimeout(() => {
+        asked = undefined
+        toast(`No answer from ${friend.name}`)
+      }, 130000)
+    }
+    function stopAsking() {
+      clearTimeout(askedTimer)
+      asked = undefined
+    }
+    let peeked = false // the app opened the panel for a question, and not the user
+    /** Says yes to a friend, who then comes into this side's room. */
+    function accept(friend) {
+      stopAsking()
+      if (!room?.host) {
+        enterRoom(true, newCode())
+        room.forFriends = true
+      }
+      const mine = room
+      mine.invited = friend
+      clearTimeout(mine.waiting)
+      mine.waiting = setTimeout(() => { // they may have asked someone else, or quit
+        if (room !== mine || mine.invited !== friend) return
+        mine.invited = undefined
+        if (mine.forFriends) leaveRoom()
+        toast(`${friend.name} didn't join`)
+      }, 120000)
+      tell(friend, { type: 'yes', code: mine.code })
+    }
+    /** A friend wants to listen together. */
+    async function askedBy(friend) {
+      const isBusy = () => Boolean(room?.partner || (room?.invited && room.invited !== friend))
+      if (room?.partner?.id === friend.id) partnerLeft() // their app was started again
+      if (isBusy()) return tell(friend, { type: 'no', busy: true })
+      if (friend === asked) { // both asked at the same time: one of them makes the room
+        // The other asks once more, in case its question got lost.
+        if (me > friend.id) return void setTimeout(() => { if (asked === friend) tell(friend, { type: 'ask' }) }, 5000)
+        return accept(friend)
+      }
+      if (steady() < friend.quiet) return tell(friend, { type: 'no' })
+      const { hidden } = document
+      friend.until = Date.now() + 120000 // also when they ask again
+      tellApp('peek')
+      if (friend.asking) return
+      friend.asking = true
+      // Another question is open, like the one about an update.
+      while ($('ask').open && Date.now() < friend.until) await new Promise(done => setTimeout(done, 1000))
+      let yes = false
+      if (isBusy()) tell(friend, { type: 'no', busy: true })
+      else if (!$('ask').open && Date.now() < friend.until) {
+        let timer, late = false
+        const watch = () => {
+          const left = friend.until - Date.now()
+          if (left > 0) return void (timer = setTimeout(watch, left))
+          late = true
+          $('ask').close()
+          $('ask').onclose()
+        }
+        watch()
+        const answer = ask(`${friend.name} wants to listen together with you.`, 'Join', undefined, 'Not now')
+        // Not on a button, or typing in the panel would answer it. Elsewhere this would take the keyboard from another program.
+        if (!hidden && !peeked && document.hasFocus()) $('question').focus()
+        yes = await answer
+        clearTimeout(timer)
+        if (yes && !isBusy()) accept(friend)
+        else if (!late) tell(friend, { type: 'no', busy: isBusy() })
+        if (yes && room.invited !== friend) toast('You are already listening with someone')
+        if (!yes && !late) friend.quiet = steady() + 60000 // or they could keep opening the panel
+      }
+      friend.asking = false
+      if (yes) peeked = false
+      else if (peeked && !friends.some(other => other.asking)) close()
+    }
+
+    /** Adds a friend: one side makes a code, and the other types it. The secret that they keep goes through that. */
+    async function pair(code, maker) {
+      stopPairing()
+      const mine = pairing = { code, maker, stop() {} }
+      drawFriends()
+      const name = await myName()
+      let connection
+      const hello = () => { if (!maker) connection?.send({ from: me, type: 'befriend', name }) }
+      connection = await joinRoom(code, message => {
+        const { from: id, type } = message ?? {}
+        if (pairing !== mine || typeof id !== 'string' || !/^[0-9a-f]{16}$/.test(id) || id === me) return
+        if (maker && type === 'befriend' && (mine.other ?? id) === id) {
+          if (!mine.other) {
+            Object.assign(mine, { other: id, secret: hex(random(48)) })
+            befriend(id, message.name, mine.secret)
+            setTimeout(() => { if (pairing === mine) stopPairing() }, 30000) // the answer may get lost, and then they ask again
+          }
+          connection.send({ from: me, to: id, type: 'friend', name, secret: mine.secret })
+        } else if (maker && type === 'hello') { // from someone who typed it in the wrong place
+          connection.send({ from: me, to: id, type: 'refused', why: 'This code is for adding a friend. Type it under "Add a friend". That needs version 0.6.0 or newer.' })
+        } else if (!maker && type === 'refused' && message.to === me) {
+          stopPairing()
+          toast(String(message.why).slice(0, 200))
+        } else if (!maker && type === 'friend' && message.to === me && /^[0-9a-f]{96}$/.test(message.secret)) {
+          stopPairing()
+          befriend(id, message.name, message.secret)
+        }
+      }, hello)
+      if (pairing !== mine) return connection.close()
+      const timer = maker ? 0 : setInterval(hello, 5000)
+      if (!maker) setTimeout(() => {
+        if (pairing !== mine) return
+        stopPairing()
+        toast("Didn't find your friend. Check the code.")
+      }, 600000)
+      mine.stop = () => {
+        clearInterval(timer)
+        setTimeout(() => connection.close(), 2000)
+      }
+      hello()
+    }
+    function stopPairing() {
+      pairing?.stop()
+      pairing = undefined
+      drawFriends()
+    }
+    function befriend(id, name, secret) {
+      const old = friends.findIndex(friend => friend.id === id)
+      if (old >= 0) friends.splice(old, 1)
+      const friend = { id, secret, name: String(name ?? '').slice(0, 60) || 'Guest' }
+      friends.push(friend)
+      saveFriends()
+      callFriends()
+      toast(`${friend.name} is now your friend`)
+      drawFriends()
+    }
+    async function renameFriend(friend) {
+      const name = await ask('Name of this friend, only for you', 'Rename', friend.name)
+      if (!name) return
+      friend.name = name.slice(0, 60)
+      saveFriends()
+      drawFriends()
+    }
+    async function removeFriend(friend) {
+      if (!await ask(`Remove ${friend.name} from your friends? You also disappear from their list.`, 'Remove') || !friends.includes(friend)) return
+      await tell(friend, { type: 'gone' })
+      friends.splice(friends.indexOf(friend), 1)
+      saveFriends()
+      setTimeout(callFriends, 1000) // a relay may drop what was sent right before closing
+      drawFriends()
+    }
+    function friendMenu(anchor, friend) {
+      const entries = [], { track } = friend // the song may change while the menu is open
+      if (isOnline(friend) && track) entries.push(['Listen to this song', () => {
+        playFrom([track], 0, friend.name)
+        show('player')
+      }])
+      if (isOnline(friend) && !room?.partner) entries.push(['Ask to listen together', () => askFriend(friend)])
+      openMenu(anchor, [...entries, ['Rename…', () => renameFriend(friend)], ['Remove…', () => removeFriend(friend)]])
+    }
+    let drawnFriends
+    function drawFriends() {
+      if (heading !== 'Listen together') return
+      const state = JSON.stringify([friends.map(friend => [friend.id, friend.name, isOnline(friend), friend.track, friend.playing]), pairing?.code, pairing?.other, option('trayShow')])
+      if (state === drawnFriends) return
+      drawnFriends = state
+      const words = (value, cls = '') => Object.assign(document.createElement('p'), { textContent: value, className: cls })
+      const rows = friends.map(friend => {
+        const online = isOnline(friend), song = online && friend.track
+        const element = row({ title: friend.name, thumb: song?.thumb }, !online ? 'Offline' : !song ? 'Online' : `${friend.playing ? '' : 'Paused: '}${song.title} – ${song.artist}`, '', () => friendMenu(element, friend))
+        element.classList.add('friend')
+        element.classList.toggle('offline', !online)
+        if (!song?.thumb) element.firstChild.textContent = [...friend.name][0].toUpperCase()
+        return element
+      })
+      const waiting = pairing && !pairing.other
+      const add = textButton('Add a friend', () => openMenu(add, [
+        ['Make a code for a friend', () => pair(newCode(), true)],
+        ['Type the code of a friend', async () => {
+          const typed = await ask('Type the code your friend made.', 'Add', ''), code = typed && readCode(typed)
+          if (code) pair(code, false)
+          else if (typed) toast("That doesn't look like a code. It has 10 letters and digits.")
+        }],
+      ]), 'strong')
+      friendsGroup.replaceChildren(friendsGroup.firstChild, ...rows,
+        ...(waiting ? [
+          words(pairing.maker ? 'Send this code to your friend. It works once.' : 'Looking for your friend… They must keep the app open.'),
+          words(inGroups(pairing.code), 'code'),
+          ...(pairing.maker ? [textButton('Copy', () => copyCode(pairing.code))] : []),
+          textButton('Cancel', stopPairing),
+        ] : [...(friends.length ? [] : [words('See what your friends listen to, and listen together without a code.')]), add]),
+        ...(friends.length ? [optionRow('trayShow')] : []))
+    }
+    callFriends()
 
     // ---------- library view ----------
 
@@ -1884,6 +2173,7 @@
       if (event.key === 'Escape' && event.target !== $('query') && !document.querySelector(':popover-open, dialog[open]')) close()
     })
     document.addEventListener('visibilitychange', () => {
+      if (document.hidden) peeked = false
       if (document.hidden && frame && !frame.played && !ranOut) tellApp('wake') // closed before the first song started: see load()
       drawProgress()
       drawLyrics()

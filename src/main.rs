@@ -258,7 +258,27 @@ fn drag(window: &WebviewWindow) {
     }
 }
 
+/// Opens the panel for something the user didn't do, without taking the focus from what they are working on.
+fn peek(window: &WebviewWindow) {
+    use windows::Win32::UI::Shell::{QUNS_ACCEPTS_NOTIFICATIONS, SHQueryUserNotificationState};
+    // Not over a full-screen app. The strip isn't there then either, but some taskbars never have one, so ask Windows too.
+    let free = || unsafe { SHQueryUserNotificationState() }.is_ok_and(|state| state == QUNS_ACCEPTS_NOTIFICATIONS);
+    if !window.is_visible().unwrap_or(true) && (strip::is_visible() || free()) {
+        let _ = window.set_focusable(false);
+        reveal(window);
+        let _ = window.set_focusable(true);
+        let _ = window.eval("panel.peeked()");
+    }
+}
+
 fn show(window: &WebviewWindow) {
+    reveal(window);
+    let _ = window.set_focus();
+    // The page too: it doesn't take the focus if the window already had it while hidden.
+    let _ = AsRef::<tauri::Webview>::as_ref(window).set_focus();
+}
+
+fn reveal(window: &WebviewWindow) {
     strip::hide();
     if !DETACHED.get() || !window.outer_position().is_ok_and(|place| reachable(window, place)) {
         anchor(window);
@@ -266,9 +286,6 @@ fn show(window: &WebviewWindow) {
     set_background(window, false);
     let _ = window.show();
     let _ = window.unminimize();
-    let _ = window.set_focus();
-    // The page too: it doesn't take the focus if the window already had it while hidden.
-    let _ = AsRef::<tauri::Webview>::as_ref(window).set_focus();
 }
 
 fn with_main(app: &AppHandle, action: impl FnOnce(&WebviewWindow)) {
@@ -354,6 +371,7 @@ fn main() {
                     if url.scheme() == "ytmtray" {
                         match url.path().split_once(',') {
                             Some(("hide", _)) => with_main(&handle, hide),
+                            Some(("peek", _)) => with_main(&handle, peek),
                             Some(("wake", _)) => with_main(&handle, |window| set_background(window, false)),
                             Some(("sleep", _)) => with_main(&handle, |window| {
                                 if !window.is_visible().unwrap_or(true) {

@@ -53,7 +53,18 @@ Two people can hear the same songs at the same time. Both need the same version 
 
 Both can play, pause, skip, jump within a song, and add songs. Both also see the queue of the one who made the code, and can reorder it, take songs out and pick one. That person can switch this off with **Both see and change my queue**; the other one then sees only the current song. Shuffle and repeat always belong to the one who made the code. Each sees the name of the other's account, or "Guest". Volume stays separate. While you are together, a small tab with two people sticks out of the left side of the mini-player.
 
-The two apps talk through public [Nostr](https://github.com/nostr-protocol/nips) relays: nos.lol, relay.primal.net and relay.nostr.net. Songs and names are encrypted with a key made from the code. The relays can see both IP addresses and when messages are sent.
+#### Friends
+
+1. In **Listen together**, choose **Add a friend** and make a code.
+2. Your friend chooses **Add a friend** too and types it. Both apps must be open. The code works once.
+
+You then see in **Listen together** what your friends are playing. Click a friend to play the same song, or to ask to listen together: they get a question on their screen, and don't need a code. The question doesn't take the keyboard away from what they are doing, and doesn't open over a full-screen app. It goes away after two minutes.
+
+**Friends see what I listen to** hides your song; your friends then only see that your app is open. Removing a friend also removes you from their list, if their app is open at that moment.
+
+#### How it connects
+
+The two apps talk through public [Nostr](https://github.com/nostr-protocol/nips) relays: nos.lol, relay.primal.net and relay.nostr.net. Songs and names are encrypted with a key made from the code or, for friends, with a random key that only your two PCs have. The relays can see both IP addresses and when messages are sent. With friends that is once a minute for as long as the app is open, and when your song changes or pauses, if friends can see it.
 
 ## Memory use
 
