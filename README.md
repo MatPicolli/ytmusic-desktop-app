@@ -4,15 +4,18 @@ A small, light YouTube Music player that lives in the Windows system tray. Built
 
 > Unofficial. This project is not made by, connected to or endorsed by Google or YouTube.
 
-![The panel: player with a round cover, dark theme with a square cover, recently played songs, and options](docs/panel.png)
+![The panel: player with a round cover, dark theme with a square cover, search, and settings](docs/panel.png)
 
-![The mini-player on the taskbar: buttons with the volume bar, then the song scrolling by](docs/mini-player.png)
+![The compact player in the light and the dark theme, with the cover faint behind the buttons](docs/compact.png)
 
-The songs and covers in these pictures are made up. They show version 0.2.
+![The mini-player on the taskbar: the next song above its button, the song scrolling by, and the song always above the buttons](docs/mini-player.png)
+
+The songs and covers in these pictures are made up. They show version 0.5.
 
 ## What it does
 
 - Opens as a small panel in the bottom right corner of the screen. The pin at the top detaches it, so you can drag it anywhere.
+- Shrinks to a compact player with the cover behind the buttons (the button next to the pin). Drag it anywhere; the pin then holds it in place, and it comes back to the same spot.
 - Shows your playlists and your saved songs, albums and artists. No home feed, no suggestions.
 - Creates, renames and deletes playlists, and adds songs to them or takes them out. New playlists are private.
 - Searches as you type, also without signing in: songs and artists (marked with a microphone), albums, and playlists that other people made.
@@ -24,7 +27,7 @@ The songs and covers in these pictures are made up. They show version 0.2.
 - Changes the order of the queue and of your own playlists: hold a song and drag it, or press Alt with an arrow key.
 - Starts a radio of similar songs from any song (the button with the three dots, or a right click), or from a playlist or album with **Radio**.
 - Shows the lyrics, when YouTube Music has them.
-- Runs the name of the current song through its place when it is too long to fit.
+- Runs the name of the current song through its place when it is too long to fit. In lists, a name under the mouse does the same.
 - Asks when it opens if there is a new version, and installs it if you say so.
 - Lists the last 100 songs you played in the app (the clock button).
 - Shows the album cover round or as a full square, and enlarges covers under the mouse.

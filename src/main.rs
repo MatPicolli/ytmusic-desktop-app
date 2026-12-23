@@ -38,8 +38,9 @@ const TRAY: &str = "tray";
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
     --autoplay-policy=no-user-gesture-required --disable-gpu";
 
-// Panel size and its distance from the screen corner, in logical pixels.
+// Size of the panel and of the compact player, and the distance from the screen corner, in logical pixels.
 const SIZE: (f64, f64) = (364.0, 740.0);
+const COMPACT_SIZE: (f64, f64) = (364.0, 180.0);
 const MARGIN: f64 = 12.0;
 
 // Google's own list, from https://www.google.com/supported_domains. Sign-in passes through country domains.
@@ -210,8 +211,9 @@ fn anchor(window: &WebviewWindow) {
     };
     let (area, scale) = (monitor.work_area(), monitor.scale_factor());
     let margin = (MARGIN * scale) as i32;
-    let width = (SIZE.0 * scale) as i32;
-    let height = ((SIZE.1 * scale) as i32).min(area.size.height as i32 - 2 * margin);
+    let size = if COMPACT.get() { COMPACT_SIZE } else { SIZE };
+    let width = (size.0 * scale) as i32;
+    let height = ((size.1 * scale) as i32).min(area.size.height as i32 - 2 * margin);
     let place = PhysicalPosition::new(
         area.position.x + area.size.width as i32 - width - margin,
         area.position.y + area.size.height as i32 - height - margin,
@@ -232,11 +234,18 @@ fn reachable(window: &WebviewWindow, place: PhysicalPosition<i32>) -> bool {
     })
 }
 
-/// `place` is "x,y", or empty to leave the window where it is.
-fn detach(window: &WebviewWindow, place: &str) {
-    DETACHED.set(true);
+/// `look` is two digits, whether the window is compact and whether it is detached, and then the place for it: "11,x,y".
+/// Without a place, a detached window stays where it is, unless its size changes.
+fn arrange(window: &WebviewWindow, look: &str) {
+    let (look, place) = look.split_once(',').unwrap_or((look, ""));
+    let compact = look.starts_with('1');
+    let resized = COMPACT.replace(compact) != compact;
+    DETACHED.set(look.ends_with('1'));
+    if resized || !DETACHED.get() {
+        anchor(window);
+    }
     let place = place.split_once(',').and_then(|(x, y)| Some(PhysicalPosition::new(x.parse().ok()?, y.parse().ok()?)));
-    if let Some(place) = place.filter(|place| reachable(window, *place)) {
+    if let Some(place) = place.filter(|place| DETACHED.get() && reachable(window, *place)) {
         let _ = window.set_position(place);
     }
 }
@@ -281,6 +290,8 @@ thread_local! {
     static HAS_SONG: Cell<bool> = const { Cell::new(false) };
     /// Whether the window stays where the user puts it, instead of in the corner.
     static DETACHED: Cell<bool> = const { Cell::new(false) };
+    /// Whether the window is the small player.
+    static COMPACT: Cell<bool> = const { Cell::new(false) };
     /// For the hotkey, which arrives as a message to the window.
     static APP: OnceCell<AppHandle> = const { OnceCell::new() };
 }
@@ -349,11 +360,7 @@ fn main() {
                                     set_background(window, true);
                                 }
                             }),
-                            Some(("detach", place)) => with_main(&handle, |window| detach(window, place)),
-                            Some(("attach", _)) => {
-                                DETACHED.set(false);
-                                with_main(&handle, anchor);
-                            }
+                            Some(("window", look)) => with_main(&handle, |window| arrange(window, look)),
                             Some(("drag", _)) => with_main(&handle, drag),
                             Some(("glass", look)) => {
                                 // Two digits: whether it is on, and whether the theme is dark.

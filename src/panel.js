@@ -30,6 +30,8 @@
     queue: icon('M4 6h1M4 12h1M4 18h1M9 6h11M9 12h11M9 18h11', LINE),
     volume: icon('M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11', LINE),
     recent: icon('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3.500 2', LINE),
+    compact: icon('M4 5h16v14H4zM12 12.500h4.500v3H12z', LINE),
+    expand: icon('M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7', LINE),
     pin: icon('M9 4h6l-1 6 3 3H7l3-3zM12 13v7', LINE),
     options: icon('M4 8h8M17 8h3M4 16h3M12 16h8M14.500 5.500v5M9.500 13.500v5', LINE),
     square: icon('M4 4h16v16H4zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', LINE),
@@ -125,7 +127,7 @@
   #cover iframe { position: absolute; width: 200px; height: 200px; border: 0; visibility: hidden }
   #cover img { width: 100%; height: 100%; object-fit: cover }
   /* In place of the cover, which holds the player and has to stay on the page. */
-  #disc:has(#words:not([hidden])) :is(#cover, #ring) { opacity: 0 }
+  :root:not(.compact) #disc:has(#words:not([hidden])) :is(#cover, #ring) { opacity: 0 }
   #words { position: absolute; inset: 0; z-index: 1; overflow-y: auto; padding: 8px 4px; font-size: 15px; line-height: 1.7;
     white-space: pre-line; text-align: center; scrollbar-width: thin; scrollbar-color: var(--line) transparent; user-select: text }
   #words small { display: block; margin-top: 16px; opacity: .7 }
@@ -172,7 +174,7 @@
   .note { padding: 40px 24px; text-align: center; line-height: 1.5 }
   .note button { margin: 18px auto 0; padding: 0 20px; background: var(--ink); color: var(--bg); font-weight: 600 }
   #menu, #ask { border: 1px solid var(--line); border-radius: 14px; background: var(--bg); color: inherit; box-shadow: 0 6px 24px #0004 }
-  #menu { inset: auto; margin: 0; padding: 6px; max-width: 280px; max-height: 320px; overflow-y: auto; scrollbar-width: thin }
+  #menu { inset: auto; margin: 0; padding: 6px; max-width: 280px; max-height: min(320px, 100vh - 24px); overflow-y: auto; scrollbar-width: thin }
   #menu button { width: 100%; padding: 0 12px; display: block; line-height: 36px; border-radius: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   #ask { margin: auto; width: 290px; padding: 20px } #ask::backdrop { background: #0006; border-radius: var(--round, 34px) }
   #ask p { line-height: 1.5; overflow-wrap: anywhere } #ask div { display: flex; justify-content: end; gap: 8px; margin-top: 18px }
@@ -181,10 +183,25 @@
   #toast { position: absolute; z-index: 2; pointer-events: none; left: 20px; right: 20px; bottom: 20px; padding: 12px 16px; border-radius: 12px; background: var(--ink); color: var(--bg); text-align: center }
   #tip { position: absolute; z-index: 2; pointer-events: none; max-width: 260px; padding: 8px 14px; border-radius: 12px; background: var(--ink); color: var(--bg); text-align: center }
   #tip * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } #tip b { font-weight: 500 } #tip small { opacity: .7 }
+  /* The compact player: the same buttons in three rows, in front of the cover. main.rs has the size of its window. */
+  body:not(.playing) #compact { display: none }
+  .compact body { position: relative; isolation: isolate } .compact.detached body { cursor: move }
+  .compact header { gap: 4px; padding: 8px 14px 0 } .compact h1 { font-size: 12px; opacity: .7 }
+  .compact :is(#swap, #words, #lyrics, #more, #square) { display: none }
+  .compact #player { flex-flow: row wrap; align-items: center; justify-content: space-between; align-content: space-between; padding: 0 16px 10px }
+  .compact .controls { display: contents }
+  .compact .names { order: 1; width: calc(100% - 64px); text-align: left } .compact h2 { font-size: 17px } .compact #artist { padding: 0; font-size: 13px; opacity: .85 }
+  .compact #play { order: 2; width: 48px; height: 48px } .compact #play svg { width: 26px; height: 26px }
+  .compact #previous { order: 3 } .compact #disc { order: 4; position: static; width: 242px; height: 20px } .compact #ring { position: static; display: block } .compact #next { order: 5 }
+  .compact :is(#shuffle, #dislike, #like, #repeat, #queue, #volume) { height: 32px; opacity: .85 } .compact .on { opacity: 1 !important }
+  .compact #shuffle { order: 6 } .compact #dislike { order: 7 } .compact :is(#times, #level) { order: 8; width: 96px; padding: 0; line-height: 32px; height: 32px }
+  .compact #times span { color: inherit } .compact #player:has(#level:not([hidden])) #times { display: none }
+  .compact #like { order: 9 } .compact #repeat { order: 10 } .compact #queue { order: 11 } .compact #volume { order: 12 }
+  .compact #cover { inset: 0; z-index: -1; border-radius: var(--round, 33px); opacity: .3 !important; pointer-events: none }
   [hidden] { display: none !important }
 </style></head>
 <body>
-  <header>${button('close', 'Close to tray')}<h1 id="heading">Library</h1>${button('pin', 'Detach, to move the window freely', 'soft')}${button('swap', 'Library')}</header>
+  <header>${button('close', 'Close to tray')}<h1 id="heading">Library</h1>${button('compact', 'Compact player', 'soft')}${button('pin', 'Detach, to move the window freely', 'soft')}${button('swap', 'Library')}</header>
   <main id="player">
     <div class="names"><h2 id="title"></h2><button type="button" class="artist" id="artist" title="Songs and albums by this artist"></button></div>
     <button type="button" id="times" title="Switch between total and remaining time"></button>
@@ -345,6 +362,7 @@
   // Both run clockwise, from right of the top to left of it.
   const ROUND = 'M241.7 34.200A150 150 0 1 1 78.300 34.200'
   const SQUARE = 'M220 10H290A20 20 0 0 1 310 30V290A20 20 0 0 1 290 310H30A20 20 0 0 1 10 290V30A20 20 0 0 1 30 10H100'
+  const FLAT = 'M10 10H232' // for the compact player
   const STEPS = 720 // about one per pixel
 
   function start() {
@@ -668,7 +686,7 @@
     window.panel = {
       ...pressed,
       louder: points => setVolume(volume + points),
-      moved: (x, y) => { localStorage.trayPlace = `${x},${y}` },
+      moved: (x, y) => { localStorage[compact ? 'trayCompactPlace' : 'trayPlace'] = `${x},${y}` },
       startup: on => { startup.checked = on },
       updateFailed: () => toast("Couldn't download the update. It asks again the next time you open the app."),
       hotkeyTaken: () => toast(`Another program already uses ${hotkeyName()}. Choose other keys in Settings.`),
@@ -680,16 +698,17 @@
     function drawShape() {
       const square = localStorage.traySquare === '1', track = $('ring').querySelector('.track')
       press('square', square)
-      $('disc').classList.toggle('square', square)
-      for (const path of $('ring').querySelectorAll('path')) path.setAttribute('d', square ? SQUARE : ROUND)
+      $('disc').classList.toggle('square', square && !compact)
+      $('ring').setAttribute('viewBox', compact ? '0 0 242 20' : '0 0 320 320')
+      for (const path of $('ring').querySelectorAll('path')) path.setAttribute('d', compact ? FLAT : square ? SQUARE : ROUND)
       const length = track.getTotalLength()
       ringPoints = Array.from({ length: STEPS + 1 }, (_, i) => track.getPointAtLength(length * i / STEPS))
       drawProgress()
     }
     /** How far into the song the point of the ring nearest to the mouse is, from 0 to 1. */
     function ringFraction(event) {
-      const box = $('ring').getBoundingClientRect()
-      const x = (event.clientX - box.x) / box.width * 320, y = (event.clientY - box.y) / box.height * 320
+      const box = $('ring').getBoundingClientRect(), { width, height } = $('ring').viewBox.baseVal
+      const x = (event.clientX - box.x) / box.width * width, y = (event.clientY - box.y) / box.height * height
       const distances = ringPoints.map(point => Math.hypot(point.x - x, point.y - y))
       return distances.indexOf(Math.min(...distances)) / STEPS
     }
@@ -742,12 +761,15 @@
         sizes.observe(name)
       } else if (name.words) {
         sizes.unobserve(name)
-        name.textContent = name.words
-        name.fits = undefined
+        if (name !== hovered) stopLoop(name)
       }
     }
-    /** Shows `words`, running through the element again and again if they are too long for it. */
-    function loop(element, words = element.words) {
+    function stopLoop(name) {
+      name.textContent = name.words
+      name.fits = undefined
+    }
+    /** Shows `words`, running through the element again and again if they are too long for it, after `delay` seconds. */
+    function loop(element, words = element.words, delay = 2) {
       const fits = `${element.clientWidth} ${words}`
       if (element.fits === fits) return // or it would start over all the time
       Object.assign(element, { words, fits, textContent: words })
@@ -759,9 +781,18 @@
       belt.append(first, second)
       element.replaceChildren(belt)
       const width = Math.round(first.getBoundingClientRect().width)
-      // One pixel at a time, 40 per second: less work than a smooth movement. It waits a little at the start.
-      Object.assign(belt.style, { animationDuration: `${width / 40}s`, animationTimingFunction: `steps(${width})`, animationDelay: '2s' })
+      // One pixel at a time, 40 per second: less work than a smooth movement.
+      Object.assign(belt.style, { animationDuration: `${width / 40}s`, animationTimingFunction: `steps(${width})`, animationDelay: `${delay}s` })
     }
+    let hovered // the name in the list that the mouse is on, which runs too
+    function hover(name) {
+      if (name === hovered) return
+      if (hovered?.words && hovered.closest('.row').ariaCurrent !== 'true') stopLoop(hovered)
+      hovered = name
+      if (name) loop(name, name.words ?? name.textContent, .4)
+    }
+    $('list').onpointerover = event => hover(event.target.closest('.item, .row')?.querySelector('b'))
+    $('list').onpointerleave = () => hover()
     // Also tells when something comes on screen, which is when it can be measured.
     const sizes = new ResizeObserver(changes => changes.forEach(change => loop(change.target)))
     sizes.observe($('title'))
@@ -982,20 +1013,40 @@
     }
     applyOptions()
 
-    /** `place` is where the detached window was, or empty to leave it where it is. */
+    // The compact player can always be moved, until the pin holds it. The panel stays in its corner until the pin detaches it.
+    let compact = false // not kept for the next start, because that one begins without a song
+    const pinName = () => compact ? 'trayCompactPin' : 'trayPin'
+    const isPinned = () => localStorage[pinName()] === '1'
+    /** `place` is where the window was, or empty to leave it where it is. */
     function applyPin(place = '') {
-      const detached = localStorage.trayPin === '1'
-      press('pin', detached)
-      document.documentElement.classList.toggle('detached', detached)
-      tellApp(detached ? 'detach' : 'attach', place)
+      const movable = isPinned() !== compact
+      press('pin', isPinned())
+      $('pin').title = compact ? 'Hold it in this place' : 'Detach, to move the window freely'
+      $('pin').setAttribute('aria-label', $('pin').title)
+      document.documentElement.classList.toggle('detached', movable)
+      tellApp('window', `${Number(compact)}${Number(compact || movable)},${place}`)
     }
     $('pin').onclick = () => {
-      localStorage.trayPin = localStorage.trayPin === '1' ? 0 : 1
-      delete localStorage.trayPlace // from the last time it was detached
+      localStorage[pinName()] = Number(!isPinned())
+      if (!compact) delete localStorage.trayPlace // from the last time it was detached
       applyPin()
     }
-    document.querySelector('header').onpointerdown = event => {
-      if (event.button === 0 && localStorage.trayPin === '1' && !event.target.closest('button')) tellApp('drag')
+    function setCompact(on) {
+      if (compact === on) return
+      compact = on
+      document.documentElement.classList.toggle('compact', on)
+      $('compact').innerHTML = on ? ICONS.expand : ICONS.compact
+      $('compact').title = on ? 'Full player' : 'Compact player'
+      $('compact').setAttribute('aria-label', $('compact').title)
+      hideTip()
+      drawShape()
+      applyPin(localStorage[on ? 'trayCompactPlace' : 'trayPlace'])
+    }
+    $('compact').onclick = () => setCompact(!compact)
+    document.body.onpointerdown = event => {
+      const handle = event.target.closest(compact ? 'body' : 'header')
+      if (event.button === 0 && handle && isPinned() !== compact && !event.target.closest('button, input, #ring, #ask') &&
+        !document.querySelector(':popover-open')) tellApp('drag') // a click outside a menu only closes it
     }
     applyPin(localStorage.trayPlace)
     drawShape()
@@ -1418,6 +1469,7 @@
     function show(view, name = heading) {
       clearTimeout(searchSoon) // the user went somewhere else
       const playing = view === 'player'
+      if (!playing) setCompact(false) // there is no room for lists
       if (!playing) heading = name
       document.body.classList.toggle('playing', playing)
       $('heading').textContent = playing ? from : heading
@@ -1550,9 +1602,11 @@
     /** Draws a list again after a change, unless the user went to another one, and without leaving the player. */
     function redraw(mine, draw) {
       if (viewing !== mine) return
-      const playing = document.body.classList.contains('playing')
+      const playing = document.body.classList.contains('playing'), small = compact
+      compact = false // so that show() leaves the window as it is
       draw()
       if (playing) show('player')
+      compact = small
     }
     async function open(id, name, back) {
       show('browse', name)
