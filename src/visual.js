@@ -57,7 +57,7 @@ function hear() {
 }
 
 const STYLES = ['Bars', 'Round bars', 'Scope', 'Ridges', 'Plasma', 'Tunnel', 'Stars']
-// From dark to bright. The first one is made from the accent color.
+// From dark to bright. They are saved by their place, so new ones go to the end. The panel fills in the empty ones.
 const PALETTES = {
   'Theme color': [],
   'Green screen': ['#03140a', '#0b5a26', '#2fe36a', '#d9ffe3'],
@@ -65,14 +65,58 @@ const PALETTES = {
   Sunset: ['#160a2e', '#8a1c7c', '#ff5e5b', '#ffe08a'],
   Neon: ['#0a0628', '#3d1fff', '#ff2bd6', '#6dfff4'],
   Ice: ['#04101f', '#0f5fa8', '#4cc9ff', '#f0fbff'],
+  Rainbow: ['#0b0b14', '#e5383b', '#ff9f1c', '#ffe74c', '#3ddc84', '#3a86ff', '#c77dff'],
+  'Cover of the song': [],
+  'My colors': [],
+}
+const CHANGES = ['None', 'Spectrum shift', 'Morph']
+
+/** Four colors, from dark to bright, that stand out in a picture. `data` has 4 numbers for each pixel. */
+function colorsOf(data) {
+  const bins = new Map()
+  for (let i = 0; i < data.length; i += 4) {
+    const key = data[i] >> 5 << 6 | data[i + 1] >> 5 << 3 | data[i + 2] >> 5, bin = bins.get(key) ?? [0, 0, 0, 0]
+    bins.set(key, bin.map((sum, n) => sum + (n < 3 ? data[i + n] : 1)))
+  }
+  const found = [...bins.values()].map(([red, green, blue, count]) => {
+    const color = [red / count, green / count, blue / count], top = Math.max(...color)
+    return { color, top, score: count * (.1 + (top - Math.min(...color)) / 255) } // few strong pixels count as much as many gray ones
+  }).filter(({ top }) => top > 40).sort((a, b) => b.score - a.score)
+  const chosen = []
+  for (const { color, score } of found) {
+    const isOther = chosen.every(other => Math.hypot(...color.map((value, n) => value - other[n])) > 70)
+    if (chosen.length < 3 && isOther && score > found[0].score * .05) chosen.push(color)
+  }
+  if (!chosen.length) chosen.push([170, 170, 170]) // all black
+  const main = chosen[0], light = color => color[0] * .3 + color[1] * .6 + color[2] * .1
+  while (chosen.length < 3) chosen.push(main.map(value => value + (255 - value) * .35 * chosen.length))
+  const reach = (color, top) => color.map(value => value * top / Math.max(...color))
+  const [low, middle, high] = chosen.sort((a, b) => light(a) - light(b))
+  return [reach(main, 28), reach(low, 150), reach(middle, 225), reach(high, 255).map(value => value + (255 - value) * .25)]
 }
 
-/** 256 steps through some colors, as [red, green, blue]. */
-function shadesOf(colors) {
-  const parts = colors.map(color => color.match(/^#/) ? color.match(/\w\w/g).map(pair => parseInt(pair, 16)) : color.match(/\d+/g).slice(0, 3).map(Number))
+/** The same brightness, another hue. The numbers are those of the CSS filter `hue-rotate`. */
+function turnHue([red, green, blue], angle) {
+  const c = Math.cos(angle), s = Math.sin(angle), limit = value => Math.max(0, Math.min(255, value))
+  return [
+    limit(red * (.213 + c * .787 - s * .213) + green * (.715 - c * .715 - s * .715) + blue * (.072 - c * .072 + s * .928)),
+    limit(red * (.213 - c * .213 + s * .143) + green * (.715 + c * .285 + s * .14) + blue * (.072 - c * .072 - s * .283)),
+    limit(red * (.213 - c * .213 - s * .787) + green * (.715 - c * .715 + s * .715) + blue * (.072 + c * .928 + s * .072)),
+  ]
+}
+const mix = (from, to, part) => from.map((value, n) => value + (to[n] - value) * part)
+
+/** 256 steps through some colors, as [red, green, blue]. `turn` is how far the colors have changed: 1 is one round. */
+function shadesOf(colors, change, turn) {
+  let parts = colors.map(color => color.map ? color : color.startsWith('#') ? color.match(/\w\w/g).map(pair => parseInt(pair, 16)) : color.match(/\d+/g).slice(0, 3).map(Number))
+  if (change === 'Spectrum shift') parts = parts.map(color => turnHue(color, turn * 2 * Math.PI))
+  if (change === 'Morph') { // each color turns into the next one, but the background stays
+    const [back, ...others] = parts, at = turn * others.length, other = i => others[(i + Math.floor(at)) % others.length]
+    parts = [back, ...others.map((_, i) => mix(other(i), other(i + 1), at % 1))]
+  }
   return Array.from({ length: 256 }, (_, i) => {
     const at = i / 255 * (parts.length - 1), from = Math.min(parts.length - 2, Math.floor(at))
-    return parts[from].map((value, n) => Math.round(value + (parts[from + 1][n] - value) * (at - from)))
+    return mix(parts[from], parts[from + 1], at - from)
   })
 }
 
@@ -80,7 +124,7 @@ function shadesOf(colors) {
 function newVisual(canvas) {
   const pen = canvas.getContext('2d', { alpha: false })
   let width, height, image, pixels, map // for each pixel its distance from the middle and its angle
-  let colors, css, numbers
+  let shades, css, numbers, settled, turn = 0 // settled: the palette that is fully on screen, if it doesn't change
   let time = 0, loud = 0, bass = 0, levels = [], wave = []
   const peaks = [], ridges = []
   const stars = Array.from({ length: 140 }, () => ({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random() }))
@@ -205,13 +249,17 @@ function newVisual(canvas) {
       }
     },
   }
-  function show(sound, { style, palette, size, gain, round, glow, seconds }) {
+  function show(sound, { style, palette, change, speed, size, gain, round, glow, seconds }) {
     resize(size)
-    if (colors !== String(palette)) {
-      colors = String(palette)
-      const shades = shadesOf(palette)
-      css = shades.map(shade => `rgb(${shade})`)
-      numbers = shades.map(([red, green, blue]) => (255 << 24 | blue << 16 | green << 8 | red) >>> 0)
+    turn += seconds * speed / 15
+    const still = change === 'None' && String(palette), goal = still && still === settled ? undefined : shadesOf(palette, change, turn)
+    if (goal && shades && goal.every((shade, i) => shade.every((value, n) => Math.abs(value - shades[i][n]) <= .5))) settled = still
+    else if (goal) {
+      settled = undefined
+      shades = shades ? goal.map((shade, i) => mix(shades[i], shade, .15)) : goal // other colors come in softly, like those of the next cover
+      const whole = shades.map(shade => shade.map(Math.round))
+      css = whole.map(shade => `rgb(${shade})`)
+      numbers = whole.map(([red, green, blue]) => (255 << 24 | blue << 16 | green << 8 | red) >>> 0)
     }
     levels = Array.from(sound?.bands ?? new Uint8Array(BANDS), (level, i) => Math.max(Math.min(1, level / 255 * gain), (levels[i] ?? 0) - .12))
     wave = Array.from(sound?.wave ?? new Uint8Array(WAVE).fill(128), level => Math.max(-1, Math.min(1, (level - 128) / 128 * gain)))

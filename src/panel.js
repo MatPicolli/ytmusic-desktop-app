@@ -56,6 +56,8 @@
     Visualizer: {
       trayVisualStyle: ['Style', 0, STYLES],
       trayVisualColors: ['Colors', 0, Object.keys(PALETTES)],
+      trayVisualChange: ['Color change', 0, CHANGES],
+      trayVisualSpeed: ['Speed of the color change in percent', 100, 10, 1000],
       trayVisualPixel: ['Pixel size', 3, 1, 12],
       trayVisualGain: ['Strength in percent', 100, 20, 300],
       trayVisualGlow: ['Trails, for Scope and Stars', 1],
@@ -121,12 +123,12 @@
   #play svg, .on svg { animation: pop .2s ease-out }
   @keyframes pop { from { opacity: .3; scale: .6 } }
   /* What opens and closes on top of the rest. */
-  #toast, #tip, #menu, #ask, #ask::backdrop, #words, #visual { transition: opacity .18s, translate .18s, display .18s allow-discrete, overlay .18s allow-discrete }
-  :is(#toast, #tip, #words, #visual)[hidden], #menu:not(:popover-open), #ask:not([open]), #ask:not([open])::backdrop { opacity: 0; pointer-events: none }
+  #toast, #tip, #at, #menu, #ask, #ask::backdrop, #words, #visual { transition: opacity .18s, translate .18s, display .18s allow-discrete, overlay .18s allow-discrete }
+  :is(#toast, #tip, #at, #words, #visual)[hidden], #menu:not(:popover-open), #ask:not([open]), #ask:not([open])::backdrop { opacity: 0; pointer-events: none }
   :is(#toast, #tip)[hidden], #menu:not(:popover-open), #ask:not([open]) { translate: 0 8px }
   @starting-style {
     #toast, #tip, #menu:popover-open, #ask[open] { opacity: 0; translate: 0 8px }
-    #words, #visual, #ask[open]::backdrop { opacity: 0 }
+    #at, #words, #visual, #ask[open]::backdrop { opacity: 0 }
   }
 
   #player { align-items: center; justify-content: space-evenly; padding: 0 24px 20px }
@@ -160,7 +162,9 @@
   .zoom #cover:hover { scale: 1.12 } /* up to the ring */
   /* YouTube's player makes the sound. It stays behind the cover, at the smallest size YouTube supports. */
   #cover iframe { position: absolute; width: 200px; height: 200px; border: 0; visibility: hidden }
-  #cover img { width: 100%; height: 100%; object-fit: cover }
+  #cover img { width: 100%; height: 100%; object-fit: cover } #pictures { position: absolute; inset: 0 }
+  /* The round edge is half transparent, so the cover would show there as a thin line. It goes when the picture has faded in. */
+  #cover:has(#visual:not([hidden])) { background: none } #cover:has(#visual:not([hidden])) img { visibility: hidden; transition: visibility 0s .18s }
   /* Its two colors are the ends of the "Theme color" ones. */
   #visual { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; cursor: pointer; color: var(--accent); background: var(--bg) }
   /* In place of the cover, which holds the player and has to stay on the page. */
@@ -211,6 +215,9 @@
   .option { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; padding: 0 10px }
   .option input { flex: none; accent-color: var(--accent) } .option input[type=checkbox] { width: 20px; height: 20px }
   .option select { height: 32px; max-width: 150px; padding: 0 8px; border: 0; border-radius: 10px; background: var(--bg); font: inherit; color: inherit }
+  .fields { display: flex; align-items: center; gap: 8px; flex: none } .group .fields button { height: 28px; font-size: 12px; padding: 0 10px }
+  .option input[type=color] { width: 28px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer }
+  ::-webkit-color-swatch-wrapper { padding: 0 } ::-webkit-color-swatch { border: 1px solid var(--line); border-radius: 50% }
   .option input[type=text] { width: 140px !important; text-align: center; cursor: pointer }
   .option input:is([type=number], [type=text]) { width: 72px; height: 32px; padding: 0 8px; border: 0; border-radius: 10px; background: var(--tint); font: inherit; color: inherit }
   .note { padding: 40px 24px; text-align: center; line-height: 1.5 }
@@ -224,6 +231,7 @@
   .field { width: 100%; height: 38px; margin-top: 14px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--tint); font: inherit; color: inherit; user-select: text }
   #toast { position: absolute; z-index: 2; pointer-events: none; left: 20px; right: 20px; bottom: 20px; padding: 12px 16px; border-radius: 12px; background: var(--ink); color: var(--bg); text-align: center }
   #tip { position: absolute; z-index: 2; pointer-events: none; max-width: 260px; padding: 8px 14px; border-radius: 12px; background: var(--ink); color: var(--bg); text-align: center }
+  #at { position: absolute; z-index: 2; pointer-events: none; padding: 3px 8px; border-radius: 8px; background: var(--ink); color: var(--bg); font-size: 12px; font-variant-numeric: tabular-nums }
   #tip * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } #tip b { font-weight: 500 } #tip small { opacity: .7 }
   /* The compact player: the same buttons in three rows, in front of the cover. main.rs has the size of its window. */
   body:not(.playing) #compact { display: none }
@@ -232,8 +240,8 @@
   .compact :is(#swap, #words, #lyrics, #more, #square, #visualizer) { display: none }
   .compact #player { flex-flow: row wrap; align-items: center; justify-content: space-between; align-content: space-between; padding: 0 16px 10px }
   .compact .controls { display: contents }
-  .compact .names { order: 1; width: calc(100% - 64px); text-align: left } .compact h2 { font-size: 17px } .compact #artist { padding: 0; font-size: 13px; opacity: .85 }
-  .compact #play { order: 2; width: 48px; height: 48px } .compact #play svg { width: 26px; height: 26px }
+  .compact .names { order: 1; width: calc(100% - 64px); text-align: left } .compact h2 { font-size: 17px } .compact #artist { margin-left: -6px; max-width: calc(100% + 6px); padding: 0 6px; border-radius: 6px; font-size: 13px; opacity: .85 }
+  .compact #play { position: relative; z-index: 1 /* the names swipe by behind it */; order: 2; width: 48px; height: 48px } .compact #play svg { width: 26px; height: 26px }
   .compact #previous { order: 3 } .compact #disc { order: 4; position: static; width: 242px; height: 20px } .compact #ring { position: relative; display: block } .compact #next { order: 5 }
   .compact :is(#shuffle, #dislike, #like, #repeat, #queue, #volume) { height: 32px; opacity: .85 } .compact .on { opacity: 1 !important }
   .compact #shuffle { order: 6 } .compact #dislike { order: 7 } .compact :is(#times, #level) { order: 8; width: 96px; padding: 0; line-height: 32px; height: 32px }
@@ -250,7 +258,7 @@
     <div class="names"><h2 id="title"></h2><button type="button" class="artist" id="artist" title="Songs and albums by this artist"></button></div>
     <button type="button" id="times" title="Switch between total and remaining time"></button>
     <div id="disc">
-      <div id="cover"><img id="art" alt=""><canvas id="visual" title="Next style" hidden></canvas></div>
+      <div id="cover"><div id="pictures"><img id="art" alt=""></div><canvas id="visual" title="Next style" hidden></canvas></div>
       <div id="wave"><svg><path d="M-8 10q5 -6 10 0${'t10 0'.repeat(24)}"/></svg></div>
       <svg id="ring" viewBox="0 0 320 320" role="slider" tabindex="0" aria-label="Position in song" aria-valuemin="0">
         <path class="track" pathLength="1" stroke-dasharray="1 2"/><path class="played" pathLength="1" stroke-dasharray="1 2"/><path class="hit"/><circle r="8"/></svg>
@@ -261,6 +269,7 @@
     <div class="controls">${button('shuffle', 'Shuffle', 'soft')}${button('queue', 'Queue', 'soft')}${button('lyrics', 'Lyrics', 'soft')}${button('more', 'More', 'soft')}${button('square', 'Square cover', 'soft')}${button('visualizer', 'Visualizer', 'soft')}${button('volume', 'Volume', 'soft')}${button('repeat', 'Repeat', 'soft')}</div>
   </main>
   <main id="browse"><form id="find"><input id="query" type="search" placeholder="Search music" aria-label="Search music" autocomplete="off">${button('together', 'Listen together', 'soft')}${button('recent', 'Recently played', 'soft')}${button('options', 'Settings', 'soft')}</form><nav id="tabs"></nav><div id="list"></div></main>
+  <div id="at" hidden></div>
   <div id="menu" popover></div>
   <dialog id="ask" aria-labelledby="question"><form method="dialog"><p id="question" tabindex="-1"></p><input id="answer" class="field" maxlength="150" pattern="[^<>]*" title="Without < or >" autocomplete="off" aria-labelledby="question">
     <div><button type="button" id="no">Cancel</button><button id="yes" value="yes"></button></div></form></dialog>
@@ -533,8 +542,9 @@
     /** The page has no access to the app. The app reads this address and stays on the page. */
     const tellApp = (what, value = '') => { location.href = `ytmtray:${what},${value}` }
     /** The cover for the taskbar strip: 64 by 64 pixels, 6 hex digits each. Empty when it can't be loaded. */
+    let coverColors // of the current song, for the visualizer
     async function sendCover(track) {
-      let pixels = ''
+      let pixels = '', colors
       try {
         const image = new Image(), pen = new OffscreenCanvas(64, 64).getContext('2d')
         image.crossOrigin = 'anonymous'
@@ -545,21 +555,28 @@
         const side = Math.min(image.naturalWidth, image.naturalHeight)
         pen.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, 64, 64)
         const data = pen.getImageData(0, 0, 64, 64).data
+        colors = colorsOf(data)
         for (let i = 0; i < data.length; i += 4) pixels += (data[i] << 16 | data[i + 1] << 8 | data[i + 2]).toString(16).padStart(6, '0')
       } catch {}
-      if (track === current()) tellApp('cover', pixels)
+      if (track !== current()) return
+      tellApp('cover', pixels)
+      coverColors = colors
+      redrawVisual()
     }
     function report(now = status) {
       status = now
       document.title = `${status} ${volume} ${[current()?.title, current()?.artist].filter(Boolean).join(' – ')}`
     }
-    function play(index, start = 0) {
+    let back = false // whether the current song came before the last one, for swipe()
+    function play(index, start = 0, isBack = index < at) {
+      back = isBack
       at = index
       current().added = ranOut = false
       if (list.includes(current())) last = current()
       time = start
       timeAt = Date.now()
       duration = 0
+      hideAt() // that was a time of the last song
       state = -1
       load(current().id, start)
       report()
@@ -711,7 +728,7 @@
     /** Returns whether there was a next song. */
     function next() {
       if (at + 1 < queue.length) play(at + 1)
-      else if (repeat !== 'off' && queue.length) play(0)
+      else if (repeat !== 'off' && queue.length) play(0, 0, false)
       else return false
       return true
     }
@@ -823,16 +840,20 @@
 
     const drawSound = newVisual($('visual'))
     let heard // the last answer of hear() in visual.js
+    const ownColors = () => localStorage.trayVisualOwn?.split(',') ?? PALETTES.Sunset
     let nextPicture, resting = 0 // pictures since the music stopped: a few more, until everything has come down
     function visualize() {
       if (nextPicture || resting > 90) return
       if (document.hidden || !$('visual').checkVisibility() || !compact && !$('words').hidden) return // closed, off, or behind the lyrics
       resting = isPlaying() ? 0 : resting + 1
       post(undefined, ASK_SOUND)
-      const palette = Object.values(PALETTES)[option('trayVisualColors')], theme = getComputedStyle($('visual'))
+      const name = Object.keys(PALETTES)[option('trayVisualColors')], look = getComputedStyle($('visual'))
+      const theme = [look.backgroundColor, look.color, getComputedStyle(document.body).color]
       drawSound(performance.now() - heard?.at < 300 ? heard : undefined, {
         style: STYLES[option('trayVisualStyle')],
-        palette: palette.length ? palette : [theme.backgroundColor, theme.color, getComputedStyle(document.body).color],
+        palette: { 'Theme color': theme, 'Cover of the song': coverColors ?? theme, 'My colors': ownColors() }[name] ?? PALETTES[name],
+        change: CHANGES[option('trayVisualChange')],
+        speed: option('trayVisualSpeed') / 100,
         size: option('trayVisualPixel'),
         gain: option('trayVisualGain') / 100,
         glow: option('trayVisualGlow') === 1,
@@ -855,7 +876,7 @@
     }
     $('visual').onclick = () => {
       localStorage.trayVisualStyle = (option('trayVisualStyle') + 1) % STYLES.length
-      toast(STYLES[option('trayVisualStyle')])
+      toast(STYLES[option('trayVisualStyle')], 500)
       redrawVisual()
     }
 
@@ -912,12 +933,14 @@
       const track = current()
       if (!track) return
       $('swap').style.visibility = ''
+      const isNew = $('art').dataset.id !== track.id, swipes = isNew && $('art').dataset.id && compact && !document.hidden && !calm.matches
+      if (swipes) swipe()
       loop($('title'), track.title)
       $('artist').textContent = track.artist
-      if ($('art').dataset.id !== track.id) {
+      if (isNew) {
         $('art').dataset.id = track.id
         $('art').src = sized(track.thumb, 544) ?? ''
-        appear($('title').parentElement)
+        if (!swipes) appear($('title').parentElement)
       }
       for (const [id, status] of [['like', 'LIKE'], ['dislike', 'DISLIKE']]) press(id, likeOf(track) === status)
       if (document.body.classList.contains('playing')) $('heading').textContent = from
@@ -925,7 +948,35 @@
       drawProgress()
       drawLyrics()
     }
-    $('art').onload = () => appear($('art'), '0 0')
+    const SWIPE = { duration: 300, easing: 'ease-out' }
+    let oldArt, oldWay // stays in front until the new cover is loaded, and then leaves to this side
+    /** In the compact player the song on screen leaves to one side and the next one comes from the other. Call it before the change. */
+    function swipe() {
+      const names = $('title').parentElement, old = names.cloneNode(true), box = names.getBoundingClientRect(), way = back ? 120 : -120
+      const running = names.querySelector('.belt')?.getAnimations()[0]
+      old.inert = true
+      Object.assign(old.style, { position: 'absolute', left: `${box.x - 1}px`, top: `${box.y - 1}px`, width: `${box.width}px` }) // 1 is the border
+      names.after(old)
+      oldWay = back ? 100 : -100
+      if (running) old.querySelector('.belt').getAnimations()[0].currentTime = running.currentTime
+      old.animate([{}, { opacity: 0, translate: `${way}px 0` }], SWIPE).onfinish = () => old.remove()
+      names.animate([{ opacity: 0, translate: `${-way}px 0` }, {}], SWIPE)
+      if (oldArt) return
+      oldArt = $('art').cloneNode()
+      oldArt.removeAttribute('id')
+      Object.assign(oldArt.style, { position: 'absolute', inset: 0 })
+      $('art').after(oldArt)
+    }
+    $('art').onload = $('art').onerror = () => {
+      if (!oldArt) return appear($('art'), '0 0')
+      const old = oldArt
+      oldArt = undefined
+      // Side by side in one element that moves: moving them one by one opens a gap between them.
+      old.style.translate = `${oldWay}% 0`
+      $('pictures').animate([{ translate: `${-oldWay}% 0` }, {}], SWIPE)
+      $('art').animate([{ opacity: 0 }, {}], SWIPE)
+      old.animate([{}, { opacity: 0 }], SWIPE).onfinish = () => old.remove()
+    }
     /** In the Queue view the entry counts, because the same song can be there twice. */
     function markCurrent(row) {
       const now = row.entry ? row.entry === current() : row.dataset.id === current()?.id, name = row.querySelector('b')
@@ -1015,6 +1066,16 @@
       move(event)
     }
     let keySeek
+    /** Shows the time that a click here leads to. */
+    $('ring').addEventListener('pointermove', event => {
+      const f = ringFraction(event), { x, y } = ringPoints[Math.round(f * STEPS)], box = $('ring').getBoundingClientRect(), scale = box.width / $('ring').viewBox.baseVal.width
+      $('at').hidden = !duration
+      $('at').textContent = clock(f * duration)
+      $('at').style.left = `${Math.max(8, Math.min(innerWidth - 8 - $('at').offsetWidth, box.x + x * scale - $('at').offsetWidth / 2))}px`
+      $('at').style.top = `${box.y + y * scale - $('at').offsetHeight - 14}px`
+    })
+    const hideAt = () => { $('at').hidden = true }
+    $('ring').addEventListener('pointerleave', hideAt)
     $('ring').onkeydown = event => {
       const step = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[event.key]
       if (!step || !duration) return
@@ -1095,11 +1156,54 @@
     // As the app wants them, and how they read. The first number is the sum of 1 for Alt, 2 for Ctrl and 4 for Shift.
     const hotkey = () => (localStorage.trayKeys ?? '3,77,Ctrl + Alt + M').split(',')
     const hotkeyName = () => hotkey().slice(2).join(',')
+    function colorField(label, picked) {
+      const field = Object.assign(document.createElement('input'), { type: 'color', ariaLabel: label, title: label })
+      field.oninput = () => {
+        picked(field.value)
+        redrawVisual()
+      }
+      return field
+    }
+    const accentField = colorField('Accent color', color => {
+      localStorage.trayAccent = color
+      drawAccent()
+    })
+    const accentReset = textButton('Reset', () => {
+      delete localStorage.trayAccent
+      drawAccent()
+      redrawVisual()
+    })
+    function drawAccent() {
+      const own = localStorage.trayAccent, { style } = document.documentElement
+      if (own) style.setProperty('--accent', own)
+      else style.removeProperty('--accent')
+      accentField.value = own ?? (option('trayDark') ? '#f59e42' : '#b45309') // the same as in the styles
+      accentReset.hidden = !own
+    }
+    /** Fields side by side, for the end of a line. */
+    function fields(...all) {
+      const element = document.createElement('div')
+      element.className = 'fields'
+      element.append(...all)
+      return element
+    }
+    function ownColorsRow() {
+      const all = ['Background', 'Low', 'Middle', 'High'].map((label, i) => {
+        const field = colorField(label, () => {
+          localStorage.trayVisualOwn = all.map(field => field.value)
+          localStorage.trayVisualColors = $('list').querySelector('[name=trayVisualColors]').value = Object.keys(PALETTES).indexOf('My colors')
+        })
+        field.value = ownColors()[i]
+        return field
+      })
+      return line('My colors', fields(...all))
+    }
     function applyOptions() {
       document.documentElement.classList.toggle('dark', option('trayDark') === 1)
       document.documentElement.classList.toggle('zoom', option('trayZoom') === 1)
       document.documentElement.classList.toggle('glass', option('trayGlass') === 1)
       document.documentElement.classList.toggle('wavy', option('trayWave') === 1)
+      drawAccent()
       tellApp('glass', `${option('trayGlass')}${option('trayDark')}`)
       tellApp('options', ['traySong', 'trayCover', 'trayRest', 'traySpeed', 'trayStep', 'trayStack', 'trayTips', 'trayTipRest'].map(option))
       tellApp('hotkey', option('trayHotkey') ? hotkey().slice(0, 2) : '')
@@ -1109,6 +1213,7 @@
       if (min?.map) {
         input.append(...min.map((choice, i) => new Option(choice, i)))
         input.value = option(name)
+        input.name = name
       } else if (max) Object.assign(input, { type: 'number', min, max, value: option(name) })
       else Object.assign(input, { type: 'checkbox', checked: option(name) === 1 })
       input.onchange = () => {
@@ -1191,6 +1296,7 @@
       $('list').replaceChildren(
         group('Account', account),
         ...Object.entries(SETTINGS).map(([title, options]) => group(title, ...Object.keys(options).map(optionRow),
+          ...(title === 'Appearance' ? [line('Accent color', fields(accentReset, accentField))] : []), ...(title === 'Visualizer' ? [ownColorsRow()] : []),
           ...(title === 'Windows' ? [line('Keys', keyField), line('Start with Windows, in the tray', startup)] : []))),
         group('About', line('YTM Tray', VERSION), line('New versions', textButton('Check now', async ({ target }) => {
           target.disabled = true
@@ -1423,8 +1529,9 @@
       drawRoom()
     }
     /** Gives a guest the queue that the host's song is in. */
-    function followQueue(track) {
+    function followQueue(track, isBack) {
       const place = room.songs?.findIndex(song => song.key === track.key && song.id === track.id) ?? -1
+      back = isBack
       queue = place < 0 ? [track] : [...room.songs]
       list = [...queue]
       at = Math.max(0, place)
@@ -1441,7 +1548,7 @@
       const { id, title, artist, length, thumb } = current() ?? {}
       const running = state === 1
       const now = Date.now(), at = time + (running ? (now - timeAt) / 1000 : 0)
-      room.send({ from: me, type: 'state', track: id && { id, title, artist, length, thumb, key: keyOf(current()) }, number: room.number, playing: !ranOut && state !== 2 && state !== 0, running, at, now: steady() })
+      room.send({ from: me, type: 'state', track: id && { id, title, artist, length, thumb, key: keyOf(current()) }, back, number: room.number, playing: !ranOut && state !== 2 && state !== 0, running, at, now: steady() })
     }
 
     /** Brings a guest's player to where the host's is. */
@@ -1481,7 +1588,7 @@
       if (track.id !== current()?.id) {
         room.patience = 4000
         room.settled = 0
-        followQueue(track)
+        followQueue(track, message.back === true)
         play(at, message.at)
       } else if (!old?.track || track.key !== current().key) followQueue(track)
       if (message.number !== room.number) tellHost('queue') // the last one got lost
@@ -2343,11 +2450,11 @@
     }
 
     let hideToast
-    function toast(message) {
+    function toast(message, time = 5000) {
       $('toast').textContent = message
       $('toast').hidden = false
       clearTimeout(hideToast)
-      hideToast = setTimeout(() => { $('toast').hidden = true }, 5000)
+      hideToast = setTimeout(() => { $('toast').hidden = true }, time)
     }
 
     $('swap').onclick = () => {
@@ -2380,6 +2487,7 @@
       drawProgress()
       drawLyrics()
       hideTip()
+      hideAt()
     })
     document.addEventListener('contextmenu', event => event.preventDefault())
 

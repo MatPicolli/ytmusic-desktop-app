@@ -22,19 +22,20 @@ The songs and covers in these pictures are made up. They show version 0.5.
 - Shows an artist's songs, albums and videos: click them in the search, or click their name under the song that plays.
 - Plays a whole playlist or album with **Play all**.
 - Adds songs to the queue with **+ Add**. They play right after the current song. The **×** in the queue takes a song out again.
+- Shows the time a click on the time bar leads to, when the mouse is on it.
 - Shows which song comes next, or came before, when the mouse rests on the arrows.
 - Shows and hides with keys you choose, from any program. It starts switched off: turn it on in Settings.
 - Changes the order of the queue and of your own playlists: hold a song and drag it, or press Alt with an arrow key.
 - Starts a radio of similar songs from any song (the button with the three dots, or a right click), or from a playlist or album with **Radio**.
 - Shows the lyrics, when YouTube Music has them.
-- Has a visualizer that follows the real sound of the song (the button with the bars), in place of the cover. Click the picture for the next of its seven retro styles: Bars, Round bars, Scope, Ridges, Plasma, Tunnel and Stars. Colors, pixel size, strength and trails are in Settings. It only works while you can see it.
+- Has a visualizer that follows the real sound of the song (the button with the bars), in place of the cover. Click the picture for the next of its seven retro styles: Bars, Round bars, Scope, Ridges, Plasma, Tunnel and Stars. Settings has its colors (the ones of the song's cover, ready-made ones, or your own four), which can also shift through the spectrum or turn into each other, and its pixel size, strength and trails. It only works while you can see it.
 - Plays a short sound when a question pops up, and when the other person leaves **Listen together**. Settings has its volume; 0 turns it off.
 - Runs the name of the current song through its place when it is too long to fit. In lists, a name under the mouse does the same.
 - Asks when it opens if there is a new version, and installs it if you say so. **Check now** in Settings looks for one right away.
 - Lists the last 100 songs you played in the app (the clock button).
 - Shows the album cover round or as a full square, and enlarges covers under the mouse.
 - Moves smoothly from one view to the next, unless animations are switched off in Windows.
-- Has a dark theme, a translucent window, shuffle, repeat, a queue, volume, like and dislike. Like and dislike change your real account.
+- Has a dark theme, an accent color you can pick, a translucent window, shuffle, repeat, a queue, volume, like and dislike. Like and dislike change your real account.
 
 ### Mini-player
 
