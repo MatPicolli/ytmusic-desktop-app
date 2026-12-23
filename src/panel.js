@@ -37,6 +37,7 @@
     square: icon('M4 4h16v16H4zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', LINE),
     lyrics: icon('M5 5h14v11H11l-4 4v-4H5zM8.500 9h7M8.500 12h4', LINE),
     together: icon('M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19a6 6 0 0 1 12 0M16 5.200a3 3 0 0 1 0 5.600M18 13.500a6 6 0 0 1 3 5.500', LINE),
+    video: icon('M4 5h16v14H4zM10 9l5 3-5 3z', LINE),
     album: icon('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z', LINE),
     playlist: icon('M4 6h11M4 11h11M4 16h5M18 17V8l3 1.500M18 17a2.300 2.300 0 1 1-4.600 0 2.300 2.300 0 0 1 4.600 0z', LINE),
     mic: icon('M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4', LINE),
@@ -152,7 +153,9 @@
   #find { display: flex; gap: 6px; margin: 4px 8px 6px }
   #query { flex: 1; min-width: 0; height: 38px; padding: 0 16px; border: 0; border-radius: 19px; background: var(--tint); font: inherit; color: inherit }
   nav { display: flex; align-items: center; gap: 6px; padding: 4px 8px 10px }
-  nav button { padding: 0 11px; height: 30px; font-size: 13px; background: var(--tint); grid-auto-flow: column; gap: 5px } nav button[aria-pressed] svg { width: 15px; height: 15px }
+  nav button { padding: 0 11px; height: 30px; font-size: 13px; background: var(--tint); grid-auto-flow: column; gap: 5px }
+  /* The four of the search only just fit. */
+  nav:has([aria-pressed] svg) { gap: 4px } nav:has([aria-pressed] svg) button { padding: 0 7px; font-size: 12px; gap: 4px } nav button[aria-pressed] svg { width: 14px; height: 14px }
   nav button[aria-pressed=true] { background: var(--ink); color: var(--bg) }
   #list { flex: 1; overflow-y: auto; overflow-anchor: none; padding-bottom: 14px; scrollbar-width: thin; scrollbar-color: var(--line) transparent }
   .row { width: 100%; height: 56px; display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; padding: 0 10px; border-radius: 12px;
@@ -275,7 +278,7 @@
 
   // The filters of the site's own search. The playlists are the ones that people made.
   const ONLY_ARTISTS = 'EgWKAQIgAWoKEAkQBRAKEAMQBA=='
-  const FILTERS = { Songs: 'EgWKAQIIAWoKEAkQBRAKEAMQBA==', Albums: 'EgWKAQIYAWoKEAkQBRAKEAMQBA==', Playlists: 'EgeKAQQoAEABagwQDhAKEAMQBBAJEAU=' }
+  const FILTERS = { Songs: 'EgWKAQIIAWoKEAkQBRAKEAMQBA==', Videos: 'EgWKAQIQAWoKEAkQBRAKEAMQBA==', Albums: 'EgWKAQIYAWoKEAkQBRAKEAMQBA==', Playlists: 'EgeKAQQoAEABagwQDhAKEAMQBBAJEAU=' }
 
   /** Calls `onPage(items, header, editable)` for each page of a playlist, album, library tab, `{ browseId, params }` or `{ query, params }`, and waits for it. */
   async function browse(source, onPage) {
@@ -296,21 +299,40 @@
     }
   }
 
-  function toTrack(item, header) {
+  /** `mixed` is for an unfiltered search, which also says what each result is: "Song • artist". */
+  function toTrack(item, header, mixed) {
     // Videos on the page of an artist come as cards.
     const video = item.navigationEndpoint?.watchEndpoint?.videoId
     if (video) return { id: video, title: text(item.title), artist: text(item.subtitle).split(' • ')[0], length: '', thumb: thumb(item.thumbnailRenderer), like: 'INDIFFERENT' }
     const column = n => text(item.flexColumns?.[n]?.musicResponsiveListItemFlexColumnRenderer.text)
     const details = column(1).split(' • ') // search results put "artist • album • length" in one column
+    const isMusic = !mixed || ['Song', 'Video'].includes(details.shift())
     return {
-      id: item.playlistItemData?.videoId,
+      id: isMusic ? item.playlistItemData?.videoId : undefined,
       setId: item.playlistItemData?.playlistSetVideoId, // its place in a playlist
       title: column(0),
       artist: details[0] || text(header?.straplineTextOne),
-      length: text(item.fixedColumns?.[0]?.musicResponsiveListItemFixedColumnRenderer.text) || (details[1] ? details.at(-1) : ''),
+      length: text(item.fixedColumns?.[0]?.musicResponsiveListItemFixedColumnRenderer.text) || details.find(detail => /^[\d:]+:\d\d$/.test(detail)) || '',
       thumb: thumb(item.thumbnail) ?? thumb(header?.thumbnail),
       like: find(item.menu, 'likeStatus')[0] ?? 'INDIFFERENT',
+      plays: people(column(2)) || people(details.slice(1).join(' ')),
     }
+  }
+  /** How many there are in "2.3B plays", "1.5B views", "508M monthly audience" or "2.83K subscribers". */
+  function people(words) {
+    const [, number, unit] = words.match(/([\d.]+)([KMB]?) (?:plays|views|monthly|subscribers)/) ?? []
+    return number ? number * { '': 1, K: 1e3, M: 1e6, B: 1e9 }[unit] : 0
+  }
+  const letters = words => words.normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase()
+  /** What is not the name itself: "(feat. Bruno Mars)", "[Live]" or " - Remastered 2009". */
+  const NOTES = /[([][^)\]]*[)\]]| - [^-]*(?:remaster|live|ao vivo|version|mix|mono|edit|acoustic)[^-]*$/gi
+  const notesOf = title => (title.match(NOTES) ?? []).join(' ')
+  /** The song that was typed, with or without its artist. Covers and remixes share its name, but are played far less. */
+  function originalOf(query, tracks) {
+    const typed = letters(query)
+    const isMeant = ({ title, artist }) => [[title, artist], [title.replace(`${artist} - `, '').replace(NOTES, ''), artist + notesOf(title)]]
+      .map(both => both.map(letters)).some(([name, others]) => name && typed.includes(name) && others.includes(typed.replace(name, '')))
+    return tracks.filter(isMeant).reduce((best, track) => track.plays > (best?.plays ?? -1) ? track : best, undefined)
   }
   const toCard = item => ({
     id: item.navigationEndpoint?.browseEndpoint?.browseId,
@@ -318,6 +340,32 @@
     sub: text(item.subtitle) || text(item.flexColumns?.[1]?.musicResponsiveListItemFlexColumnRenderer.text),
     thumb: thumb(item.thumbnailRenderer ?? item.thumbnail),
   })
+
+  /** The original of the song that was typed, or nothing if no song has that name. `tracks` and `artists` are what the search found. */
+  async function findOriginal(query, tracks, artists) {
+    const typed = letters(query)
+    const isKnown = track => artists.some(({ title }) => letters(track.artist).includes(letters(title)))
+    const isSure = track => track && isKnown(track) && !/mix|live|ao vivo|version|edit|acoustic|slowed|sped|instrumental/i.test(notesOf(track.title))
+    let best = originalOf(query, tracks)
+    if (isSure(best)) return best
+    // Only an artist, or a name that isn't typed to its end yet.
+    if (!best && [...artists.map(({ title }) => letters(title) === typed), ...tracks.map(({ title }) => letters(title).startsWith(typed))].includes(true)) return
+    // For some people the list of songs has only covers and remixes. The search for everything may have it, or its artist.
+    const page = await api('search', { query }), card = find(page, 'musicCardShelfRenderer')[0]
+    const more = find(page, 'musicResponsiveListItemRenderer').map(item => toTrack(item, undefined, true))
+    if (card) {
+      const [title, details] = [card.title, card.subtitle].map(text => ({ musicResponsiveListItemFlexColumnRenderer: { text } }))
+      const top = toTrack({ ...card, playlistItemData: { videoId: find(card.title, 'videoId')[0] }, flexColumns: [title, details] }, undefined, true)
+      if (!top.plays && isSure(top)) top.plays = Infinity // songs come without a number there
+      more.push(top)
+    }
+    tracks = [...tracks, ...more.filter(track => track.id)]
+    best = originalOf(query, tracks)
+    if (isSure(best) || !artists.length) return best
+    const artist = await api('browse', { browseId: artists[0].id }).catch(() => undefined)
+    const songs = find(find(artist, 'musicShelfRenderer')[0], 'musicResponsiveListItemRenderer').map(item => toTrack(item))
+    return originalOf(query, [...tracks, ...songs.filter(track => track.id)])
+  }
 
   /** Songs like the one with this `id`, or of the radio with this `radio` id. For a `token` from the page before, the ones after them. */
   async function radioPage({ id, radio = `RDAMVM${id}` }, token) {
@@ -700,7 +748,10 @@
       moved: (x, y) => { localStorage[compact ? 'trayCompactPlace' : 'trayPlace'] = `${x},${y}` },
       startup: on => { startup.checked = on },
       peeked: () => { peeked = true },
-      updateFailed: () => toast("Couldn't download the update. It asks again the next time you open the app."),
+      updateFailed: () => {
+        isUpdating = false
+        toast("Couldn't download the update. It asks again the next time you open the app.")
+      },
       hotkeyTaken: () => toast(`Another program already uses ${hotkeyName()}. Choose other keys in Settings.`),
     }
 
@@ -1027,7 +1078,11 @@
         group('Account', account),
         ...Object.entries(SETTINGS).map(([title, options]) => group(title, ...Object.keys(options).map(optionRow),
           ...(title === 'Windows' ? [line('Keys', keyField), line('Start with Windows, in the tray', startup)] : []))),
-        group('About', line('YTM Tray', VERSION)),
+        group('About', line('YTM Tray', VERSION), line('New versions', textButton('Check now', async ({ target }) => {
+          target.disabled = true
+          await checkUpdate(true)
+          target.disabled = false
+        }))),
       )
       tellApp('startup') // the app answers how it is now
     }
@@ -1864,7 +1919,7 @@
 
     function trackPages(name, tracks = []) {
       return (items, header) => {
-        const fresh = items.map(item => toTrack(item, header)).filter(track => track.id)
+        const fresh = items.map(item => item.id ? item : toTrack(item, header)).filter(track => track.id)
         const offset = tracks.length
         tracks.push(...fresh)
         if (list === tracks) {
@@ -2123,19 +2178,32 @@
         searchFor = name
         search()
       })
-      tabs.forEach((tab, i) => tab.insertAdjacentHTML('afterbegin', [ICONS.note, ICONS.album, ICONS.playlist][i]))
+      tabs.forEach((tab, i) => tab.insertAdjacentHTML('afterbegin', [ICONS.note, ICONS.video, ICONS.album, ICONS.playlist][i]))
       $('tabs').append(...tabs)
       const source = { query, params: FILTERS[searchFor] }, cards = items => items.map(toCard).filter(card => card.id).map(card => cardRow(card, search))
-      if (searchFor !== 'Songs') return fill(source, 'Nothing found.', cards, keepOld)
-      const findArtists = () => api('search', { query, params: ONLY_ARTISTS })
-        .then(page => cards(find(page, 'musicResponsiveListItemRenderer').slice(0, 3)), () => undefined) // the songs are still there
-      let artists = findArtists()
       const addPage = trackPages(`Search: ${query}`)
+      const isSongs = searchFor === 'Songs'
+      if (!isSongs && searchFor !== 'Videos') return fill(source, 'Nothing found.', cards, keepOld)
+      const findArtists = () => api('search', { query, params: ONLY_ARTISTS })
+        .then(page => find(page, 'musicResponsiveListItemRenderer').slice(0, 3), () => undefined) // the songs are still there
+      let artists = isSongs ? findArtists() : [], best
       fill(source, 'Nothing found.', async items => {
-        const above = await artists ?? await findArtists() ?? []
-        artists = []
-        return [...above, ...addPage(items)]
+        const tracks = items.map(item => toTrack(item)), others = () => tracks.filter(track => track.id !== best?.id)
+        if (!artists) return addPage(others())
+        const found = await artists ?? await findArtists() ?? [], known = found.map(toCard).filter(card => card.id)
+        artists = undefined
+        const isOpen = isSongs && viewing === mine && $('query').value.trim() === query // or more was typed, or something else clicked
+        best = isOpen ? await findOriginal(query, tracks, known).catch(() => originalOf(query, tracks)) : originalOf(query, tracks)
+        const [top] = tracks, typed = letters(query), names = known.map(({ title }) => letters(title))
+        // An artist who is called like a song.
+        if (known.some(({ sub }, i) => names[i] === typed && people(sub) > best?.plays)) best = undefined
+        // Only a cover is spelled the way it was typed, like "Staying Alive".
+        else if (top?.plays > best?.plays) best = names.some(name => name !== typed && letters(top.artist).includes(name)) ? top : undefined
+        if (!best) return [...cards(found), ...addPage(tracks)]
+        const [first, ...rest] = addPage([best, ...others()])
+        return [first, ...cards(found), ...rest]
       }, keepOld)
+      const mine = viewing
     }
     $('find').onsubmit = event => {
       event.preventDefault()
@@ -2182,18 +2250,24 @@
     document.addEventListener('contextmenu', event => event.preventDefault())
 
     /** Asks once each time the app starts. The version is in the installer's name, like "YTM.Tray_0.4.5_x64-setup.exe". */
-    async function checkUpdate() {
-      if (sessionStorage.trayChecked) return // the page also starts again after signing in or out
+    let isUpdating = false
+    /** `isAsked` is for the button in the settings: it always checks, and always says what came of it. */
+    async function checkUpdate(isAsked) {
+      if (isUpdating) return toast('Downloading the update…')
+      if (sessionStorage.trayChecked && !isAsked) return // the page also starts again after signing in or out
       try {
         const release = await (await fetch('https://api.github.com/repos/MatPicolli/ytmusic-desktop-app/releases/latest')).json()
         const version = release.assets.map(file => /^YTM\.Tray_(\d+\.\d+\.\d+)_x64-setup\.exe$/.exec(file.name)?.[1]).find(Boolean)
         const rank = version => version.split('.').reduce((sum, part) => sum * 1000 + Number(part), 0)
         sessionStorage.trayChecked = 1
-        if (!version || rank(version) <= rank(VERSION) || $('ask').open) return
+        if (!version || rank(version) <= rank(VERSION)) return isAsked && toast(`You have the newest version, ${VERSION}.`)
+        if ($('ask').open) return
         if (!await ask(`Version ${version} is out, and you have ${VERSION}. The update takes a few seconds and starts the app again.`, 'Update', undefined, 'Not now')) return
+        isUpdating = true
         toast('Downloading the update…')
         tellApp('update', version)
       } catch {
+        if (isAsked) return toast("Couldn't check for a new version. Try again later.")
         setTimeout(checkUpdate, 30 * 60000) // no network yet, or too many questions to GitHub from here: 60 an hour
       }
     }

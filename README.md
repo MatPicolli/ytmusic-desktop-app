@@ -18,7 +18,7 @@ The songs and covers in these pictures are made up. They show version 0.5.
 - Shrinks to a compact player with the cover behind the buttons (the button next to the pin). Drag it anywhere; the pin then holds it in place, and it comes back to the same spot. A setting turns the played part of its line into a moving wave.
 - Shows your playlists and your saved songs, albums and artists. No home feed, no suggestions.
 - Creates, renames and deletes playlists, and adds songs to them or takes them out. New playlists are private.
-- Searches as you type, also without signing in: songs and artists (marked with a microphone), albums, and playlists that other people made.
+- Searches as you type, also without signing in: songs and artists (marked with a microphone), videos, albums, and playlists that other people made.
 - Shows an artist's songs, albums and videos: click them in the search, or click their name under the song that plays.
 - Plays a whole playlist or album with **Play all**.
 - Adds songs to the queue with **+ Add**. They play right after the current song. The **×** in the queue takes a song out again.
@@ -28,7 +28,7 @@ The songs and covers in these pictures are made up. They show version 0.5.
 - Starts a radio of similar songs from any song (the button with the three dots, or a right click), or from a playlist or album with **Radio**.
 - Shows the lyrics, when YouTube Music has them.
 - Runs the name of the current song through its place when it is too long to fit. In lists, a name under the mouse does the same.
-- Asks when it opens if there is a new version, and installs it if you say so.
+- Asks when it opens if there is a new version, and installs it if you say so. **Check now** in Settings looks for one right away.
 - Lists the last 100 songs you played in the app (the clock button).
 - Shows the album cover round or as a full square, and enlarges covers under the mouse.
 - Has a dark theme, a translucent window, shuffle, repeat, a queue, volume, like and dislike. Like and dislike change your real account.
