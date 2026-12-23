@@ -27,10 +27,13 @@ The songs and covers in these pictures are made up. They show version 0.5.
 - Changes the order of the queue and of your own playlists: hold a song and drag it, or press Alt with an arrow key.
 - Starts a radio of similar songs from any song (the button with the three dots, or a right click), or from a playlist or album with **Radio**.
 - Shows the lyrics, when YouTube Music has them.
+- Has a visualizer that follows the real sound of the song (the button with the bars), in place of the cover. Click the picture for the next of its seven retro styles: Bars, Round bars, Scope, Ridges, Plasma, Tunnel and Stars. Colors, pixel size, strength and trails are in Settings. It only works while you can see it.
+- Plays a short sound when a question pops up, and when the other person leaves **Listen together**. Settings has its volume; 0 turns it off.
 - Runs the name of the current song through its place when it is too long to fit. In lists, a name under the mouse does the same.
 - Asks when it opens if there is a new version, and installs it if you say so. **Check now** in Settings looks for one right away.
 - Lists the last 100 songs you played in the app (the clock button).
 - Shows the album cover round or as a full square, and enlarges covers under the mouse.
+- Moves smoothly from one view to the next, unless animations are switched off in Windows.
 - Has a dark theme, a translucent window, shuffle, repeat, a queue, volume, like and dislike. Like and dislike change your real account.
 
 ### Mini-player
@@ -111,6 +114,7 @@ To offer a version to everyone, make a GitHub release with its installer attache
 
 - `src/main.rs`: the window, the tray icon, and which pages may load.
 - `src/panel.js`: the whole interface, the library requests and playback.
+- `src/visual.js`: the visualizer.
 - `src/room.js`: the encrypted connection for listening together.
 - `src/strip.rs`: the mini-player on the taskbar.
 - `src/startup.rs`: starting with Windows.

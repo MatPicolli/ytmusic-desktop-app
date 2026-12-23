@@ -32,13 +32,13 @@ use windows::{
             WindowsAndMessaging::{
                 CreateWindowExW, DefWindowProcW, DestroyWindow, FindWindowExW, FindWindowW,
                 GA_ROOT, GW_OWNER, GetAncestor, GetClientRect, GetCursorPos, GetWindow, GetWindowRect, HWND_TOPMOST, IDC_HAND, IsWindow, IsWindowVisible, KillTimer, LoadCursorW, MA_NOACTIVATE,
-                RegisterClassW, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SetTimer, SetWindowPos, ShowWindow, ULW_ALPHA,
+                RegisterClassW, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SPI_GETCLIENTAREAANIMATION, SetTimer, SetWindowPos, ShowWindow, SystemParametersInfoW, ULW_ALPHA,
                 UpdateLayeredWindow, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_TIMER,
                 WNDCLASSW, WS_EX_LAYERED, WindowFromPoint, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
             },
         },
     },
-    core::{PCWSTR, Result, w},
+    core::{BOOL, PCWSTR, Result, w},
 };
 
 const CLASS: PCWSTR = w!("ytm-tray-strip");
@@ -49,6 +49,9 @@ const EVERY_FRAME: usize = 2;
 const HIDE_VOLUME: usize = 3;
 const SHOW_TIP: usize = 4;
 const FOLLOW_TASKBAR: usize = 5;
+const APPEAR: usize = 6;
+/// How long the strip takes to fade in.
+const FADE: Duration = Duration::from_millis(180);
 /// The box that pops up above the buttons: its height with the volume bar, with a song, and the gap below it.
 const VOLUME_BOX: f32 = 24.0;
 const TIP_BOX: f32 = 42.0;
@@ -101,6 +104,8 @@ thread_local! {
     static SONG: RefCell<Vec<u16>> = const { RefCell::new(Vec::new()) };
     /// When the song last started to scroll by, or None while the buttons show.
     static SCROLL: Cell<Option<Instant>> = const { Cell::new(None) };
+    /// When the strip came up, while it fades in.
+    static APPEARED: Cell<Option<Instant>> = const { Cell::new(None) };
     static NEXT_SCROLL: Cell<Instant> = Cell::new(Instant::now());
     static TASKBAR_AREA: Cell<RECT> = Cell::default();
     static HOVER: Cell<usize> = const { Cell::new(NONE) };
@@ -180,12 +185,16 @@ fn follow_taskbar(window: HWND) {
         return;
     }
     let moved = TASKBAR_AREA.replace(bar) != bar;
+    if !shown {
+        APPEARED.set(animated().then(Instant::now));
+    }
     if (moved || !shown) && unsafe { draw(window) }.is_err() {
         return;
     }
     unsafe {
         if !shown {
             let _ = ShowWindow(window, SW_SHOWNOACTIVATE);
+            SetTimer(Some(window), APPEAR, 15, None);
             NEXT_SCROLL.set(Instant::now() + OPTIONS.get().delay); // the buttons first
         }
         let _ = GetWindowRect(window, &mut strip);
@@ -196,9 +205,17 @@ fn follow_taskbar(window: HWND) {
     }
 }
 
+/// Whether Windows is set to show animations.
+fn animated() -> bool {
+    let mut on = BOOL(1);
+    let _ = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some((&raw mut on).cast()), Default::default()) };
+    on.as_bool()
+}
+
 fn conceal(window: HWND) {
     unsafe {
         let _ = KillTimer(Some(window), HIDE_VOLUME);
+        let _ = KillTimer(Some(window), APPEAR);
         SHOW_VOLUME.set(false);
         HOVER.set(NONE);
         wait_for_tip(window);
@@ -401,6 +418,10 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
             WM_TIMER if w.0 == FOLLOW_TASKBAR => follow_taskbar(window),
             WM_TIMER if !is_visible() => {}
             WM_TIMER => {
+                if w.0 == APPEAR && APPEARED.get().is_none_or(|since| since.elapsed() >= FADE) {
+                    let _ = KillTimer(Some(window), APPEAR);
+                    APPEARED.set(None);
+                }
                 if w.0 == SHOW_TIP {
                     let _ = KillTimer(Some(window), SHOW_TIP);
                     TIP.set(true);
@@ -719,7 +740,7 @@ unsafe fn draw(window: HWND) -> Result<()> {
                 COLORREF(0),
                 Some(&BLENDFUNCTION {
                     BlendOp: AC_SRC_OVER as u8,
-                    SourceConstantAlpha: 255,
+                    SourceConstantAlpha: APPEARED.get().map_or(255, |since| (since.elapsed().as_millis() * 255 / FADE.as_millis()).min(255) as u8),
                     AlphaFormat: AC_SRC_ALPHA as u8,
                     ..Default::default()
                 }),

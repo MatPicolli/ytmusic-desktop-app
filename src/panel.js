@@ -2,7 +2,7 @@
 // address, so library requests carry the user's normal login and no cookie ever leaves the webview.
 (() => {
   const HOME = 'https://music.youtube.com/robots.txt'
-  if (window !== top) return
+  if (window !== top) return hear()
   if (location.href !== HOME) {
     // Sign-in ends on the full site: come back to the panel instead of loading it.
     const passing = location.pathname === '/signin'
@@ -41,16 +41,27 @@
     album: icon('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z', LINE),
     playlist: icon('M4 6h11M4 11h11M4 16h5M18 17V8l3 1.500M18 17a2.300 2.300 0 1 1-4.600 0 2.300 2.300 0 0 1 4.600 0z', LINE),
     mic: icon('M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4', LINE),
+    visualizer: icon('M4 20v-6M8 20V9M12 20V4M16 20v-9M20 20v-4', LINE),
     more: icon('M5 12h.01M12 12h.01M19 12h.01', 'class="line dots"'),
     repeat: icon('M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5', LINE),
   }
-  // Saved under these names. The ones with a range are numbers, the others are on or off.
+  // Saved under these names. The ones with a range are numbers, those with a list the number of the choice, the others are on or off.
   const SETTINGS = {
     Appearance: {
       trayDark: ['Dark theme', 0],
       trayGlass: ['Translucent window', 0],
       trayZoom: ['Enlarge covers under the mouse', 1],
       trayWave: ['Compact player: wavy line for the played part', 0],
+    },
+    Visualizer: {
+      trayVisualStyle: ['Style', 0, STYLES],
+      trayVisualColors: ['Colors', 0, Object.keys(PALETTES)],
+      trayVisualPixel: ['Pixel size', 3, 1, 12],
+      trayVisualGain: ['Strength in percent', 100, 20, 300],
+      trayVisualGlow: ['Trails, for Scope and Stars', 1],
+    },
+    'Sounds for pop-ups and when someone leaves': {
+      traySounds: ['Volume, 0 for none', 40, 0, 100],
     },
     'Mini-player': {
       trayStack: ['Always show the song, above the buttons', 0],
@@ -92,6 +103,8 @@
     font: 14px "Segoe UI Variable Text", "Segoe UI", sans-serif; background: var(--window, var(--bg)) }
   button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; place-items: center; min-width: 36px; height: 36px; border-radius: 18px }
   button:hover { background: var(--tint) }
+  button { transition: background-color .15s, color .15s, opacity .15s } button svg { transition: scale .1s }
+  button:active svg { scale: .85 } /* not the button, or a click on its edge would miss it */
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
   svg { width: 22px; height: 22px; fill: currentColor }
   svg.dots { stroke-width: 3.2 !important }
@@ -103,6 +116,19 @@
   main { flex: 1; min-height: 0; display: none; flex-direction: column }
   body.playing #player, body:not(.playing) #browse { display: flex }
 
+  main, #level { animation: appear .2s ease-out } .note { animation: appear .2s .15s ease-out backwards /* not when it is gone at once */ }
+  @keyframes appear { from { opacity: 0; translate: 0 8px } }
+  #play svg, .on svg { animation: pop .2s ease-out }
+  @keyframes pop { from { opacity: .3; scale: .6 } }
+  /* What opens and closes on top of the rest. */
+  #toast, #tip, #menu, #ask, #ask::backdrop, #words, #visual { transition: opacity .18s, translate .18s, display .18s allow-discrete, overlay .18s allow-discrete }
+  :is(#toast, #tip, #words, #visual)[hidden], #menu:not(:popover-open), #ask:not([open]), #ask:not([open])::backdrop { opacity: 0; pointer-events: none }
+  :is(#toast, #tip)[hidden], #menu:not(:popover-open), #ask:not([open]) { translate: 0 8px }
+  @starting-style {
+    #toast, #tip, #menu:popover-open, #ask[open] { opacity: 0; translate: 0 8px }
+    #words, #visual, #ask[open]::backdrop { opacity: 0 }
+  }
+
   #player { align-items: center; justify-content: space-evenly; padding: 0 24px 20px }
   .names { width: 100%; text-align: center }
   h2 { font-size: 21px; font-weight: 600; line-height: 1.4 }
@@ -112,12 +138,12 @@
   :has(> .belt) { text-overflow: clip !important }
   .belt { display: inline-block; animation: belt 2s infinite } .belt span { padding-right: 48px }
   @keyframes belt { to { transform: translateX(-50%) } }
-  @media (prefers-reduced-motion) { .belt, #wave svg { animation: none !important } }
+  @media (prefers-reduced-motion) { *, ::backdrop { animation: none !important; transition: none !important } }
   #times { font-size: 13px; opacity: .9; font-variant-numeric: tabular-nums }
   #times { display: block; padding: 0 12px; line-height: 36px; white-space: nowrap }
   #times span { color: var(--accent); pointer-events: none /* it is replaced all the time, which would lose clicks */ }
   #disc { position: relative; width: 304px; height: 304px; flex: none }
-  #ring { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-width: 4; stroke-linecap: round; touch-action: none; cursor: pointer; outline: none; pointer-events: none }
+  #ring { transition: opacity .2s; position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-width: 4; stroke-linecap: round; touch-action: none; cursor: pointer; outline: none; pointer-events: none }
   #ring * { pointer-events: auto } /* only the ring itself, so the cover below it notices the mouse */
   #ring .track { stroke: var(--line) } #ring .played { stroke: var(--accent) } #ring circle { fill: var(--accent) }
   #ring .hit { stroke: transparent; stroke-width: 26 }
@@ -128,13 +154,15 @@
   .compact.wavy .moving #wave { display: block } .compact.wavy .moving .played { display: none }
   @keyframes wave { to { transform: translateX(-20px) } }
   #ring:focus-visible circle { stroke: var(--ink) }
-  #cover { position: absolute; inset: 24px; overflow: hidden; border-radius: 50%; background: var(--tint); transition: scale .15s }
+  #cover { position: absolute; inset: 24px; overflow: hidden; border-radius: 50%; background: var(--tint); transition: scale .15s, opacity .2s, border-radius .2s }
   #disc.square #cover { border-radius: 14px }
   #disc.square #cover img { object-fit: contain } /* covers of music videos are wide */
   .zoom #cover:hover { scale: 1.12 } /* up to the ring */
   /* YouTube's player makes the sound. It stays behind the cover, at the smallest size YouTube supports. */
   #cover iframe { position: absolute; width: 200px; height: 200px; border: 0; visibility: hidden }
   #cover img { width: 100%; height: 100%; object-fit: cover }
+  /* Its two colors are the ends of the "Theme color" ones. */
+  #visual { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; cursor: pointer; color: var(--accent); background: var(--bg) }
   /* In place of the cover, which holds the player and has to stay on the page. */
   :root:not(.compact) #disc:has(#words:not([hidden])) :is(#cover, #ring) { opacity: 0 }
   #words { position: absolute; inset: 0; z-index: 1; overflow-y: auto; padding: 8px 4px; font-size: 15px; line-height: 1.7;
@@ -182,6 +210,7 @@
   .group .code { font-size: 24px; font-weight: 600; letter-spacing: 1.5px; text-align: center }
   .option { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; padding: 0 10px }
   .option input { flex: none; accent-color: var(--accent) } .option input[type=checkbox] { width: 20px; height: 20px }
+  .option select { height: 32px; max-width: 150px; padding: 0 8px; border: 0; border-radius: 10px; background: var(--bg); font: inherit; color: inherit }
   .option input[type=text] { width: 140px !important; text-align: center; cursor: pointer }
   .option input:is([type=number], [type=text]) { width: 72px; height: 32px; padding: 0 8px; border: 0; border-radius: 10px; background: var(--tint); font: inherit; color: inherit }
   .note { padding: 40px 24px; text-align: center; line-height: 1.5 }
@@ -200,7 +229,7 @@
   body:not(.playing) #compact { display: none }
   .compact body { position: relative; isolation: isolate } .compact.detached body { cursor: move }
   .compact header { gap: 4px; padding: 8px 14px 0 } .compact h1 { font-size: 12px; opacity: .7 }
-  .compact :is(#swap, #words, #lyrics, #more, #square) { display: none }
+  .compact :is(#swap, #words, #lyrics, #more, #square, #visualizer) { display: none }
   .compact #player { flex-flow: row wrap; align-items: center; justify-content: space-between; align-content: space-between; padding: 0 16px 10px }
   .compact .controls { display: contents }
   .compact .names { order: 1; width: calc(100% - 64px); text-align: left } .compact h2 { font-size: 17px } .compact #artist { padding: 0; font-size: 13px; opacity: .85 }
@@ -210,6 +239,8 @@
   .compact #shuffle { order: 6 } .compact #dislike { order: 7 } .compact :is(#times, #level) { order: 8; width: 96px; padding: 0; line-height: 32px; height: 32px }
   .compact #times span { color: inherit } .compact #player:has(#level:not([hidden])) #times { display: none }
   .compact #like { order: 9 } .compact #repeat { order: 10 } .compact #queue { order: 11 } .compact #volume { order: 12 }
+  .compact #words { transition: none } /* it would cover the buttons while it fades */
+  .compact #cover:has(#visual:not([hidden])) { opacity: .16 !important } /* it moves behind the words */
   .compact #cover { inset: 0; z-index: -1; border-radius: var(--round, 33px); opacity: .3 !important; pointer-events: none }
   [hidden] { display: none !important }
 </style></head>
@@ -219,7 +250,7 @@
     <div class="names"><h2 id="title"></h2><button type="button" class="artist" id="artist" title="Songs and albums by this artist"></button></div>
     <button type="button" id="times" title="Switch between total and remaining time"></button>
     <div id="disc">
-      <div id="cover"><img id="art" alt=""></div>
+      <div id="cover"><img id="art" alt=""><canvas id="visual" title="Next style" hidden></canvas></div>
       <div id="wave"><svg><path d="M-8 10q5 -6 10 0${'t10 0'.repeat(24)}"/></svg></div>
       <svg id="ring" viewBox="0 0 320 320" role="slider" tabindex="0" aria-label="Position in song" aria-valuemin="0">
         <path class="track" pathLength="1" stroke-dasharray="1 2"/><path class="played" pathLength="1" stroke-dasharray="1 2"/><path class="hit"/><circle r="8"/></svg>
@@ -227,7 +258,7 @@
     </div>
     <div class="controls">${button('dislike', 'Dislike', 'soft')}${button('previous', 'Previous')}${button('play', 'Play')}${button('next', 'Next')}${button('like', 'Like', 'soft')}</div>
     <input id="level" type="range" min="0" max="100" aria-label="Volume" hidden>
-    <div class="controls">${button('shuffle', 'Shuffle', 'soft')}${button('queue', 'Queue', 'soft')}${button('lyrics', 'Lyrics', 'soft')}${button('more', 'More', 'soft')}${button('square', 'Square cover', 'soft')}${button('volume', 'Volume', 'soft')}${button('repeat', 'Repeat', 'soft')}</div>
+    <div class="controls">${button('shuffle', 'Shuffle', 'soft')}${button('queue', 'Queue', 'soft')}${button('lyrics', 'Lyrics', 'soft')}${button('more', 'More', 'soft')}${button('square', 'Square cover', 'soft')}${button('visualizer', 'Visualizer', 'soft')}${button('volume', 'Volume', 'soft')}${button('repeat', 'Repeat', 'soft')}</div>
   </main>
   <main id="browse"><form id="find"><input id="query" type="search" placeholder="Search music" aria-label="Search music" autocomplete="off">${button('together', 'Listen together', 'soft')}${button('recent', 'Recently played', 'soft')}${button('options', 'Settings', 'soft')}</form><nav id="tabs"></nav><div id="list"></div></main>
   <div id="menu" popover></div>
@@ -445,7 +476,7 @@
     let volume = Number(localStorage.trayVolume ?? 60)
     const current = () => queue[at]
 
-    const post = message => frame?.contentWindow?.postMessage(JSON.stringify({ id: 1, channel: 'widget', ...message }), 'https://www.youtube.com')
+    const post = (message, text = JSON.stringify({ id: 1, channel: 'widget', ...message })) => frame?.contentWindow?.postMessage(text, 'https://www.youtube.com')
     const player = (func, ...args) => post({ event: 'command', func, args })
 
     function load(id, start = 0) {
@@ -463,6 +494,7 @@
 
     addEventListener('message', event => {
       if (!frame || event.source !== frame.contentWindow || event.origin !== 'https://www.youtube.com') return
+      if (event.data?.bands) return void (heard = { ...event.data, at: performance.now() }) // from hear() in visual.js
       let data
       try { data = JSON.parse(event.data) } catch { return }
       if (!ready) {
@@ -755,6 +787,78 @@
       hotkeyTaken: () => toast(`Another program already uses ${hotkeyName()}. Choose other keys in Settings.`),
     }
 
+    // ---------- movement and sounds ----------
+
+    const calm = matchMedia('(prefers-reduced-motion)')
+    const appear = (element, from = '0 8px', delay = 0) => {
+      if (!calm.matches) element.animate([{ opacity: 0, translate: from }, {}], { duration: 200, delay, easing: 'ease-out', fill: 'backwards' })
+    }
+    // The rows of a new list come in one after the other.
+    let turning = true // until the list that was just opened has something in it
+    new MutationObserver(changes => {
+      const rows = changes.flatMap(change => [...change.addedNodes]).filter(row => row.parentNode === $('list') && row.className !== 'note')
+      if (!turning || !rows.length || $('list').classList.contains('dragging')) return
+      turning = false
+      rows.slice(0, 12).forEach((row, i) => appear(row, '0 10px', i * 20))
+    }).observe($('list'), { childList: true })
+
+    const POPUP = [660, 880], LEFT = [587, 392]
+    function chime(tones) {
+      const loudness = option('traySounds') / 100 * .3
+      if (!loudness) return
+      const context = new AudioContext()
+      tones.forEach((frequency, i) => {
+        const tone = new OscillatorNode(context, { type: 'triangle', frequency }), fade = new GainNode(context, { gain: 0 }), start = context.currentTime + .05 + i * .13
+        fade.gain.setValueAtTime(0, start)
+        fade.gain.linearRampToValueAtTime(loudness, start + .015)
+        fade.gain.exponentialRampToValueAtTime(.0001, start + .5)
+        tone.connect(fade).connect(context.destination)
+        tone.start(start)
+        tone.stop(start + .5)
+        if (i === tones.length - 1) tone.onended = () => context.close()
+      })
+    }
+
+    // ---------- visualizer ----------
+
+    const drawSound = newVisual($('visual'))
+    let heard // the last answer of hear() in visual.js
+    let nextPicture, resting = 0 // pictures since the music stopped: a few more, until everything has come down
+    function visualize() {
+      if (nextPicture || resting > 90) return
+      if (document.hidden || !$('visual').checkVisibility() || !compact && !$('words').hidden) return // closed, off, or behind the lyrics
+      resting = isPlaying() ? 0 : resting + 1
+      post(undefined, ASK_SOUND)
+      const palette = Object.values(PALETTES)[option('trayVisualColors')], theme = getComputedStyle($('visual'))
+      drawSound(performance.now() - heard?.at < 300 ? heard : undefined, {
+        style: STYLES[option('trayVisualStyle')],
+        palette: palette.length ? palette : [theme.backgroundColor, theme.color, getComputedStyle(document.body).color],
+        size: option('trayVisualPixel'),
+        gain: option('trayVisualGain') / 100,
+        glow: option('trayVisualGlow') === 1,
+        round: !compact && localStorage.traySquare !== '1',
+        seconds: .033,
+      })
+      nextPicture = setTimeout(() => { nextPicture = 0; visualize() }, 33)
+    }
+    /** Also when paused: draws again after something about it changed. */
+    function redrawVisual() {
+      const on = localStorage.trayVisual === '1'
+      $('visual').hidden = !on
+      press('visualizer', on)
+      resting = 0
+      visualize()
+    }
+    $('visualizer').onclick = () => {
+      localStorage.trayVisual = localStorage.trayVisual === '1' ? 0 : 1
+      redrawVisual()
+    }
+    $('visual').onclick = () => {
+      localStorage.trayVisualStyle = (option('trayVisualStyle') + 1) % STYLES.length
+      toast(STYLES[option('trayVisualStyle')])
+      redrawVisual()
+    }
+
     // ---------- player view ----------
 
     let ringPoints
@@ -767,6 +871,7 @@
       const length = track.getTotalLength()
       ringPoints = Array.from({ length: STEPS + 1 }, (_, i) => track.getPointAtLength(length * i / STEPS))
       drawProgress()
+      redrawVisual()
     }
     /** How far into the song the point of the ring nearest to the mouse is, from 0 to 1. */
     function ringFraction(event) {
@@ -778,6 +883,8 @@
 
     function drawProgress() {
       if (document.hidden) return
+      if (isPlaying()) resting = 0
+      visualize()
       const f = duration ? Math.min(1, time / duration) : 0
       const { x, y } = ringPoints[Math.round(f * STEPS)]
       $('ring').querySelector('.played').setAttribute('stroke-dashoffset', 1 - f)
@@ -810,6 +917,7 @@
       if ($('art').dataset.id !== track.id) {
         $('art').dataset.id = track.id
         $('art').src = sized(track.thumb, 544) ?? ''
+        appear($('title').parentElement)
       }
       for (const [id, status] of [['like', 'LIKE'], ['dislike', 'DISLIKE']]) press(id, likeOf(track) === status)
       if (document.body.classList.contains('playing')) $('heading').textContent = from
@@ -817,6 +925,7 @@
       drawProgress()
       drawLyrics()
     }
+    $('art').onload = () => appear($('art'), '0 0')
     /** In the Queue view the entry counts, because the same song can be there twice. */
     function markCurrent(row) {
       const now = row.entry ? row.entry === current() : row.dataset.id === current()?.id, name = row.querySelector('b')
@@ -954,6 +1063,7 @@
       $('words').hidden = !$('words').hidden
       press('lyrics', !$('words').hidden)
       drawLyrics()
+      redrawVisual()
     }
     $('artist').onclick = () => attempt(async () => {
       const track = current(), song = find(await api('next', { videoId: track.id }), 'playlistPanelVideoRenderer')[0]
@@ -995,13 +1105,17 @@
       tellApp('hotkey', option('trayHotkey') ? hotkey().slice(0, 2) : '')
     }
     function optionRow(name) {
-      const [label, , min, max] = OPTIONS[name], input = document.createElement('input')
-      if (max) Object.assign(input, { type: 'number', min, max, value: option(name) })
+      const [label, , min, max] = OPTIONS[name], input = document.createElement(min?.map ? 'select' : 'input')
+      if (min?.map) {
+        input.append(...min.map((choice, i) => new Option(choice, i)))
+        input.value = option(name)
+      } else if (max) Object.assign(input, { type: 'number', min, max, value: option(name) })
       else Object.assign(input, { type: 'checkbox', checked: option(name) === 1 })
       input.onchange = () => {
         if (max) input.value = Math.min(max, Math.max(min, Math.round(input.value)))
-        localStorage[name] = max ? input.value : Number(input.checked)
+        localStorage[name] = input.type === 'checkbox' ? Number(input.checked) : input.value
         applyOptions()
+        redrawVisual()
         queueChanged()
         songChanged()
       }
@@ -1114,6 +1228,7 @@
       $('compact').title = on ? 'Full player' : 'Compact player'
       $('compact').setAttribute('aria-label', $('compact').title)
       hideTip()
+      appear(document.body, '0 0')
       drawShape()
       applyPin(localStorage[on ? 'trayCompactPlace' : 'trayPlace'])
     }
@@ -1459,8 +1574,9 @@
       else return
       drawRoom()
     }
-    function partnerLeft(why = `${room.partner.name} left`) {
+    function partnerLeft(why = `${room.partner.name} left`, quiet) {
       toast(why)
+      if (!quiet) chime(LEFT)
       if (room.host) room.partner = undefined
       else leaveRoom()
       drawRoom()
@@ -1660,7 +1776,7 @@
     /** A friend wants to listen together. */
     async function askedBy(friend) {
       const isBusy = () => Boolean(room?.partner || (room?.invited && room.invited !== friend))
-      if (room?.partner?.id === friend.id) partnerLeft() // their app was started again
+      if (room?.partner?.id === friend.id) partnerLeft(undefined, true) // their app was started again, and the question has its own sound
       if (isBusy()) return tell(friend, { type: 'no', busy: true })
       if (friend === asked) { // both asked at the same time: one of them makes the room
         // The other asks once more, in case its question got lost.
@@ -1687,6 +1803,7 @@
           $('ask').onclose()
         }
         watch()
+        chime(POPUP)
         const answer = ask(`${friend.name} wants to listen together with you.`, 'Join', undefined, 'Not now')
         // Not on a button, or typing in the panel would answer it. Elsewhere this would take the keyboard from another program.
         if (!hidden && !peeked && document.hasFocus()) $('question').focus()
@@ -1829,6 +1946,7 @@
       clearTimeout(searchSoon) // the user went somewhere else
       const playing = view === 'player'
       if (!playing) setCompact(false) // there is no room for lists
+      if (!playing && name !== heading) turning = true // not while typing a search
       if (!playing) heading = name
       document.body.classList.toggle('playing', playing)
       $('heading').textContent = playing ? from : heading
@@ -1836,6 +1954,7 @@
       $('swap').title = playing ? 'Library' : 'Now playing'
       $('swap').setAttribute('aria-label', $('swap').title)
       $('swap').style.visibility = playing || current() ? '' : 'hidden'
+      if (playing) redrawVisual()
     }
 
     function row(item, sub, extra, action) {
@@ -2148,6 +2267,7 @@
 
     function library(tab = 'Playlists') {
       show('browse', 'Library')
+      turning = true // also from one tab to another
       if (!loginKey()) {
         $('tabs').replaceChildren()
         sorting = undefined
@@ -2235,13 +2355,27 @@
       if (['Queue', 'Settings', 'Recently played', 'Listen together'].includes(heading)) return library()
       show('browse')
     }
-    const close = () => tellApp('hide')
+    let leaving
+    const stay = () => { leaving?.cancel(); leaving = undefined }
+    function close() {
+      if (document.hidden || calm.matches) return tellApp('hide')
+      leaving ??= document.body.animate([{}, { opacity: 0, translate: '0 16px' }], { duration: 120, easing: 'ease-in', fill: 'forwards' })
+      const mine = leaving
+      mine.onfinish = () => {
+        tellApp('hide')
+        setTimeout(() => { if (leaving === mine && !document.hidden) stay() }, 500) // it should be closed by now
+      }
+    }
     $('close').onclick = close
     addEventListener('keydown', event => {
       if (event.key === 'Escape' && event.target !== $('query') && !document.querySelector(':popover-open, dialog[open]')) close()
     })
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) peeked = false
+      if (!document.hidden) {
+        stay()
+        appear(document.body, '0 16px')
+      } else if (leaving?.playState !== 'finished') stay() // closed by something else, and it would close again after opening
       if (document.hidden && frame && !frame.played && !ranOut) tellApp('wake') // closed before the first song started: see load()
       drawProgress()
       drawLyrics()
@@ -2262,6 +2396,9 @@
         sessionStorage.trayChecked = 1
         if (!version || rank(version) <= rank(VERSION)) return isAsked && toast(`You have the newest version, ${VERSION}.`)
         if ($('ask').open) return
+        // With the panel closed, it can only be seen when that opens.
+        if (document.hidden) document.addEventListener('visibilitychange', () => chime(POPUP), { once: true })
+        else if (!isAsked) chime(POPUP)
         if (!await ask(`Version ${version} is out, and you have ${VERSION}. The update takes a few seconds and starts the app again.`, 'Update', undefined, 'Not now')) return
         isUpdating = true
         toast('Downloading the update…')

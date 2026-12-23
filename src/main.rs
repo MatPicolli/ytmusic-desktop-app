@@ -29,7 +29,7 @@ use windows::Win32::{
 // An almost empty page on YouTube Music's own address. panel.js draws the interface on it.
 const HOME: &str = "https://music.youtube.com/robots.txt";
 // The braces keep the scripts' names off the page.
-const PANEL: &str = concat!("{ const VERSION = '", env!("CARGO_PKG_VERSION"), "';\n", include_str!("room.js"), include_str!("panel.js"), "}");
+const PANEL: &str = concat!("{ const VERSION = '", env!("CARGO_PKG_VERSION"), "';\n", include_str!("room.js"), include_str!("visual.js"), include_str!("panel.js"), "}");
 const NAME: &str = "YouTube Music";
 const TRAY: &str = "tray";
 
