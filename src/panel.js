@@ -900,7 +900,10 @@
       else toast(`YouTube Music has no page for "${track.artist}"`)
     })
     $('more').onclick = () => { if (current()) songMenu($('more'), current()) }
-    $('volume').onclick = () => { $('level').hidden = !$('level').hidden }
+    $('volume').onclick = () => {
+      $('level').hidden = !$('level').hidden
+      press('volume', !$('level').hidden)
+    }
     $('level').value = volume
     $('level').oninput = () => setVolume(Number($('level').value))
     const hostOnly = () => toast(`${room.partner.name} has the queue, so only they can change this`)
@@ -1888,7 +1891,9 @@
         if (!await ask(`Version ${version} is out, and you have ${VERSION}. The update takes a few seconds and starts the app again.`, 'Update', undefined, 'Not now')) return
         toast('Downloading the update…')
         tellApp('update', version)
-      } catch {} // no network, or GitHub is down: it asks the next time
+      } catch {
+        setTimeout(checkUpdate, 30 * 60000) // no network yet, or too many questions to GitHub from here: 60 an hour
+      }
     }
 
     window.panel.open = open
