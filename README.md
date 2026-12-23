@@ -15,14 +15,17 @@ The songs and covers in these pictures are made up. They show version 0.2.
 - Opens as a small panel in the bottom right corner of the screen. The pin at the top detaches it, so you can drag it anywhere.
 - Shows your playlists and your saved songs, albums and artists. No home feed, no suggestions.
 - Creates, renames and deletes playlists, and adds songs to them or takes them out. New playlists are private.
-- Searches for songs as you type, also without signing in.
+- Searches as you type, also without signing in: songs and artists (marked with a microphone), albums, and playlists that other people made.
+- Shows an artist's songs, albums and videos: click them in the search, or click their name under the song that plays.
 - Plays a whole playlist or album with **Play all**.
 - Adds songs to the queue with **+ Add**. They play right after the current song. The **×** in the queue takes a song out again.
 - Shows which song comes next, or came before, when the mouse rests on the arrows.
 - Shows and hides with keys you choose, from any program. It starts switched off: turn it on in Settings.
 - Changes the order of the queue and of your own playlists: hold a song and drag it, or press Alt with an arrow key.
-- Starts a radio of similar songs from any song (the button with the three dots, or a right click).
+- Starts a radio of similar songs from any song (the button with the three dots, or a right click), or from a playlist or album with **Radio**.
 - Shows the lyrics, when YouTube Music has them.
+- Runs the name of the current song through its place when it is too long to fit.
+- Asks when it opens if there is a new version, and installs it if you say so.
 - Lists the last 100 songs you played in the app (the clock button).
 - Shows the album cover round or as a full square, and enlarges covers under the mouse.
 - Has a dark theme, a translucent window, shuffle, repeat, a queue, volume, like and dislike. Like and dislike change your real account.
@@ -66,6 +69,7 @@ You sign in on Google's own page. The app never sees your password, and the logi
 
 ## Limits
 
+- Each time it starts, the app asks GitHub for the newest version. GitHub can see your IP address.
 - Your library, search, radio and lyrics come from YouTube Music's private, undocumented API. A change on YouTube's side can break them.
 - That API, and playing music with the player hidden, may not fit YouTube's Terms of Service. Use it at your own risk.
 - Ads are not blocked. Without YouTube Premium they may play, and there is no video to skip them from.
@@ -85,7 +89,9 @@ cargo tauri build
 
 The app ends up in `target\release\ytm-tray.exe` and the installer in `target\release\bundle\nsis`.
 
-To update, run the installer of the newer version. It asks nothing: it closes the running app, replaces it in the same folder and opens the new version. You stay signed in.
+The app offers a new version when it opens (since 0.4.5). You can also run the installer of the newer version yourself. It asks nothing: it closes the running app, replaces it in the same folder and opens the new version. You stay signed in.
+
+To offer a version to everyone, make a GitHub release with its installer attached, and leave the installer's name as it is: the app reads the version from it.
 
 ## Code
 

@@ -5,6 +5,8 @@ mod strip;
 
 use std::{
     cell::{Cell, OnceCell},
+    os::windows::process::CommandExt,
+    process::Command,
     time::Duration,
 };
 use strip::Action;
@@ -169,6 +171,38 @@ fn set_startup(app: &AppHandle, wanted: &str) {
     run(app, &format!("panel.startup({})", startup::is_on(name)));
 }
 
+// The installer of each version, attached to the project's latest release on GitHub.
+const RELEASE: &str = "https://github.com/MatPicolli/ytmusic-desktop-app/releases/latest/download";
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/// Digits and dots only, because it becomes part of an address and of a file name.
+fn installer_name(version: &str) -> Option<String> {
+    let is_version = !version.is_empty() && version.bytes().all(|byte| byte.is_ascii_digit() || byte == b'.');
+    is_version.then(|| format!("YTM.Tray_{version}_x64-setup.exe"))
+}
+
+/// Downloads the installer of a newer version and runs it. It closes this app, replaces it and opens the new one.
+fn update(app: &AppHandle, version: &str) {
+    let Some(name) = installer_name(version) else { return };
+    let app = app.clone();
+    std::thread::spawn(move || {
+        // Windows' own curl, so the app needs no network code. It checks GitHub's certificate.
+        let curl = format!("{}\\System32\\curl.exe", std::env::var("SystemRoot").unwrap_or("C:\\Windows".into()));
+        let file = std::env::temp_dir().join(&name);
+        let loaded = Command::new(curl)
+            .args(["--fail", "--silent", "--location", "--proto", "=https", "--max-time", "300", "--output"])
+            .arg(&file)
+            .arg(format!("{RELEASE}/{name}"))
+            .creation_flags(CREATE_NO_WINDOW)
+            .status()
+            .is_ok_and(|status| status.success());
+        // Tauri's update mode: only a progress bar, and it opens the app at the end.
+        if !loaded || Command::new(&file).args(["/P", "/UPDATE", "/R"]).spawn().is_err() {
+            run(&app, "panel.updateFailed()");
+        }
+    });
+}
+
 /// Bottom right corner, above the taskbar. Done on every show, unless detached, because the screen may have changed.
 fn anchor(window: &WebviewWindow) {
     let Ok(Some(monitor)) = window.primary_monitor() else {
@@ -327,6 +361,7 @@ fn main() {
                             }
                             Some(("signout", _)) => with_main(&handle, sign_out),
                             Some(("hotkey", keys)) => with_main(&handle, |window| set_hotkey(window, keys)),
+                            Some(("update", version)) => update(&handle, version),
                             Some(("startup", wanted)) => set_startup(&handle, wanted),
                             Some(("together", on)) => strip::set_together(on == "1"),
                             Some(("around", _)) => {
@@ -464,6 +499,14 @@ mod tests {
         assert_eq!(read_hotkey("3,77"), Some((HOT_KEY_MODIFIERS(3), 77))); // Ctrl + Alt + M
         for bad in ["", ",", "3", "8,77", "3,0", "3,255", "-1,77", "a,b"] {
             assert_eq!(read_hotkey(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn only_versions_become_file_names() {
+        assert_eq!(installer_name("0.4.5").as_deref(), Some("YTM.Tray_0.4.5_x64-setup.exe"));
+        for bad in ["", "0.4.5/x", "..\\0.4.5", "0.4.5 -o", "0.4.5%2f"] {
+            assert_eq!(installer_name(bad), None, "{bad}");
         }
     }
 

@@ -35,6 +35,9 @@
     square: icon('M4 4h16v16H4zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', LINE),
     lyrics: icon('M5 5h14v11H11l-4 4v-4H5zM8.500 9h7M8.500 12h4', LINE),
     together: icon('M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19a6 6 0 0 1 12 0M16 5.200a3 3 0 0 1 0 5.600M18 13.500a6 6 0 0 1 3 5.500', LINE),
+    album: icon('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z', LINE),
+    playlist: icon('M4 6h11M4 11h11M4 16h5M18 17V8l3 1.500M18 17a2.300 2.300 0 1 1-4.600 0 2.300 2.300 0 0 1 4.600 0z', LINE),
+    mic: icon('M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4', LINE),
     more: icon('M5 12h.01M12 12h.01M19 12h.01', 'class="line dots"'),
     repeat: icon('M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5', LINE),
   }
@@ -99,6 +102,12 @@
   .names { width: 100%; text-align: center }
   h2 { font-size: 21px; font-weight: 600; line-height: 1.4 }
   .artist { font-size: 15px; opacity: .7 }
+  #artist { display: inline-block; max-width: 100%; height: auto; min-width: 0; padding: 1px 10px }
+  /* A name that is too long: twice in a row, moved by one of them. */
+  :has(> .belt) { text-overflow: clip !important }
+  .belt { display: inline-block; animation: belt 2s infinite } .belt span { padding-right: 48px }
+  @keyframes belt { to { transform: translateX(-50%) } }
+  @media (prefers-reduced-motion) { .belt { animation: none } }
   #times { font-size: 13px; opacity: .9; font-variant-numeric: tabular-nums }
   #times { display: block; padding: 0 12px; line-height: 36px; white-space: nowrap }
   #times span { color: var(--accent); pointer-events: none /* it is replaced all the time, which would lose clicks */ }
@@ -133,7 +142,7 @@
   #find { display: flex; gap: 6px; margin: 4px 8px 6px }
   #query { flex: 1; min-width: 0; height: 38px; padding: 0 16px; border: 0; border-radius: 19px; background: var(--tint); font: inherit; color: inherit }
   nav { display: flex; align-items: center; gap: 6px; padding: 4px 8px 10px }
-  nav button { padding: 0 11px; height: 30px; font-size: 13px; background: var(--tint) }
+  nav button { padding: 0 11px; height: 30px; font-size: 13px; background: var(--tint); grid-auto-flow: column; gap: 5px } nav button[aria-pressed] svg { width: 15px; height: 15px }
   nav button[aria-pressed=true] { background: var(--ink); color: var(--bg) }
   #list { flex: 1; overflow-y: auto; overflow-anchor: none; padding-bottom: 14px; scrollbar-width: thin; scrollbar-color: var(--line) transparent }
   .row { width: 100%; height: 56px; display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; padding: 0 10px; border-radius: 12px;
@@ -177,7 +186,7 @@
 <body>
   <header>${button('close', 'Close to tray')}<h1 id="heading">Library</h1>${button('pin', 'Detach, to move the window freely', 'soft')}${button('swap', 'Library')}</header>
   <main id="player">
-    <div class="names"><h2 id="title"></h2><p class="artist" id="artist"></p></div>
+    <div class="names"><h2 id="title"></h2><button type="button" class="artist" id="artist" title="Songs and albums by this artist"></button></div>
     <button type="button" id="times" title="Switch between total and remaining time"></button>
     <div id="disc">
       <div id="cover"><img id="art" alt=""></div>
@@ -189,7 +198,7 @@
     <input id="level" type="range" min="0" max="100" aria-label="Volume" hidden>
     <div class="controls">${button('shuffle', 'Shuffle', 'soft')}${button('queue', 'Queue', 'soft')}${button('lyrics', 'Lyrics', 'soft')}${button('more', 'More', 'soft')}${button('square', 'Square cover', 'soft')}${button('volume', 'Volume', 'soft')}${button('repeat', 'Repeat', 'soft')}</div>
   </main>
-  <main id="browse"><form id="find"><input id="query" type="search" placeholder="Search songs" aria-label="Search songs" autocomplete="off">${button('together', 'Listen together', 'soft')}${button('recent', 'Recently played', 'soft')}${button('options', 'Settings', 'soft')}</form><nav id="tabs"></nav><div id="list"></div></main>
+  <main id="browse"><form id="find"><input id="query" type="search" placeholder="Search music" aria-label="Search music" autocomplete="off">${button('together', 'Listen together', 'soft')}${button('recent', 'Recently played', 'soft')}${button('options', 'Settings', 'soft')}</form><nav id="tabs"></nav><div id="list"></div></main>
   <div id="menu" popover></div>
   <dialog id="ask" aria-labelledby="question"><form method="dialog"><p id="question"></p><input id="answer" class="field" maxlength="150" pattern="[^<>]*" title="Without < or >" autocomplete="off" aria-labelledby="question">
     <div><button type="button" id="no">Cancel</button><button id="yes" value="yes"></button></div></form></dialog>
@@ -236,11 +245,13 @@
   const thumb = node => find(node, 'thumbnails')[0]?.at(-1)?.url
   const sized = (url, px) => url?.replace(/=w\d+-h\d+/, `=w${px}-h${px}`)
 
-  const ONLY_SONGS = 'EgWKAQIIAWoKEAkQBRAKEAMQBA==' // the "Songs" filter of the site's own search
+  // The filters of the site's own search. The playlists are the ones that people made.
+  const ONLY_ARTISTS = 'EgWKAQIgAWoKEAkQBRAKEAMQBA=='
+  const FILTERS = { Songs: 'EgWKAQIIAWoKEAkQBRAKEAMQBA==', Albums: 'EgWKAQIYAWoKEAkQBRAKEAMQBA==', Playlists: 'EgeKAQQoAEABagwQDhAKEAMQBBAJEAU=' }
 
-  /** Calls `onPage(items, header, editable)` for each page of a playlist, album, library tab or `{ query }`, and waits for it. */
+  /** Calls `onPage(items, header, editable)` for each page of a playlist, album, library tab, `{ browseId, params }` or `{ query, params }`, and waits for it. */
   async function browse(source, onPage) {
-    let page = source.query ? await api('search', { query: source.query, params: ONLY_SONGS }) : await api('browse', { browseId: source })
+    let page = source.query ? await api('search', source) : await api('browse', source.browseId ? source : { browseId: source })
     const header = find(page, 'musicResponsiveHeaderRenderer')[0]
     // The user's own playlist. The songs can't be moved while it is sorted by something else.
     const editable = find(page, 'musicEditablePlaylistDetailHeaderRenderer').length > 0 && { sortable: find(page, 'contentsReorderable').length > 0 }
@@ -258,6 +269,9 @@
   }
 
   function toTrack(item, header) {
+    // Videos on the page of an artist come as cards.
+    const video = item.navigationEndpoint?.watchEndpoint?.videoId
+    if (video) return { id: video, title: text(item.title), artist: text(item.subtitle).split(' • ')[0], length: '', thumb: thumb(item.thumbnailRenderer), like: 'INDIFFERENT' }
     const column = n => text(item.flexColumns?.[n]?.musicResponsiveListItemFlexColumnRenderer.text)
     const details = column(1).split(' • ') // search results put "artist • album • length" in one column
     return {
@@ -277,9 +291,9 @@
     thumb: thumb(item.thumbnailRenderer ?? item.thumbnail),
   })
 
-  /** Songs like the one with this `id`, or the ones after them for a `token` from the page before. */
-  async function radioPage(id, token) {
-    const page = await api('next', token ? { continuation: token } : { videoId: id, playlistId: `RDAMVM${id}`, isAudioOnly: true })
+  /** Songs like the one with this `id`, or of the radio with this `radio` id. For a `token` from the page before, the ones after them. */
+  async function radioPage({ id, radio = `RDAMVM${id}` }, token) {
+    const page = await api('next', token ? { continuation: token } : { videoId: id, playlistId: radio, isAudioOnly: true })
     const panel = find(page, 'playlistPanelRenderer')[0] ?? find(page, 'playlistPanelContinuation')[0]
     // Some entries hold a song and its video: the first is the one to play.
     const songs = (panel?.contents ?? []).map(entry => find(entry, 'playlistPanelVideoRenderer')[0]).filter(song => song?.videoId && !song.unplayableText)
@@ -473,28 +487,29 @@
       if (tellHost('all', some)) return toast(`Sent ${some.length} songs to ${room.partner.name}`)
       playFrom(tracks, shuffle ? Math.floor(Math.random() * tracks.length) : 0, name)
     }
-    /** `quiet` leaves the view as it is, because the other person asked for it. */
-    async function startRadio(track, quiet) {
-      if (tellHost('radio', track)) return
+    /** `start` is a song, or the `{ radio, title }` of a playlist. `quiet` leaves the view as it is, because the other person asked for it. */
+    async function startRadio(start, quiet) {
+      if (start.id && tellHost('radio', start)) return
       const mine = ++started
       try {
-        const known = new Set([track.id])
+        const known = new Set([start.id])
         const unknown = songs => songs.filter(song => !known.has(song.id) && known.add(song.id))
-        let { tracks, token } = await radioPage(track.id)
+        let { tracks, token } = await radioPage(start)
         if (mine !== started) return
-        tracks = [{ ...track, added: false }, ...unknown(tracks)]
-        if (tracks.length < 2) return toast(`There is no radio for "${track.title}"`)
-        playFrom(tracks, 0, `Radio: ${track.title}`, current()?.id === track.id && isPlaying())
+        tracks = [...(start.id ? [{ ...start, added: false }] : []), ...unknown(tracks)]
+        if (tracks.length < 2) return toast(`There is no radio for "${start.title}"`)
+        if (isGuest()) return playAll(tracks) // only for a playlist, which the host may not be able to open
+        playFrom(tracks, 0, `Radio: ${start.title}`, start.id && current()?.id === start.id && isPlaying())
         if (!quiet) show('player')
         let loading = false
         more = async () => {
           if (loading) return
           loading = true
           try {
-            let page = await radioPage(tracks.at(-1).id, token), fresh = unknown(page.tracks)
+            let page = await radioPage(tracks.at(-1), token), fresh = unknown(page.tracks)
             // Radios repeat themselves more and more: go on with one that starts at the last song.
             if (!fresh.length) {
-              page = await radioPage(tracks.at(-1).id)
+              page = await radioPage(tracks.at(-1))
               fresh = unknown(page.tracks)
             }
             token = page.token
@@ -655,6 +670,7 @@
       louder: points => setVolume(volume + points),
       moved: (x, y) => { localStorage.trayPlace = `${x},${y}` },
       startup: on => { startup.checked = on },
+      updateFailed: () => toast("Couldn't download the update. It asks again the next time you open the app."),
       hotkeyTaken: () => toast(`Another program already uses ${hotkeyName()}. Choose other keys in Settings.`),
     }
 
@@ -704,7 +720,7 @@
       const track = current()
       if (!track) return
       $('swap').style.visibility = ''
-      $('title').textContent = track.title
+      loop($('title'), track.title)
       $('artist').textContent = track.artist
       if ($('art').dataset.id !== track.id) {
         $('art').dataset.id = track.id
@@ -717,7 +733,38 @@
       drawLyrics()
     }
     /** In the Queue view the entry counts, because the same song can be there twice. */
-    const markCurrent = row => row.setAttribute('aria-current', row.entry ? row.entry === current() : row.dataset.id === current()?.id)
+    function markCurrent(row) {
+      const now = row.entry ? row.entry === current() : row.dataset.id === current()?.id, name = row.querySelector('b')
+      if (row.getAttribute('aria-current') === String(now)) return
+      row.setAttribute('aria-current', now)
+      if (now) {
+        name.words ??= name.textContent
+        sizes.observe(name)
+      } else if (name.words) {
+        sizes.unobserve(name)
+        name.textContent = name.words
+        name.fits = undefined
+      }
+    }
+    /** Shows `words`, running through the element again and again if they are too long for it. */
+    function loop(element, words = element.words) {
+      const fits = `${element.clientWidth} ${words}`
+      if (element.fits === fits) return // or it would start over all the time
+      Object.assign(element, { words, fits, textContent: words })
+      if (element.scrollWidth <= element.clientWidth) return
+      const belt = document.createElement('span'), first = document.createElement('span'), second = document.createElement('span')
+      first.textContent = second.textContent = words
+      second.ariaHidden = true
+      belt.className = 'belt'
+      belt.append(first, second)
+      element.replaceChildren(belt)
+      const width = Math.round(first.getBoundingClientRect().width)
+      // One pixel at a time, 40 per second: less work than a smooth movement. It waits a little at the start.
+      Object.assign(belt.style, { animationDuration: `${width / 40}s`, animationTimingFunction: `steps(${width})`, animationDelay: '2s' })
+    }
+    // Also tells when something comes on screen, which is when it can be measured.
+    const sizes = new ResizeObserver(changes => changes.forEach(change => loop(change.target)))
+    sizes.observe($('title'))
     async function drawLyrics() {
       const box = $('words'), id = current()?.id
       if (box.hidden || document.hidden || !id || box.dataset.id === id) return
@@ -811,6 +858,16 @@
       press('lyrics', !$('words').hidden)
       drawLyrics()
     }
+    $('artist').onclick = () => attempt(async () => {
+      const track = current(), song = find(await api('next', { videoId: track.id }), 'playlistPanelVideoRenderer')[0]
+      if (track !== current() || !$('artist').checkVisibility()) return // the user went somewhere else
+      const artists = (song?.longBylineText?.runs ?? []).map(run => [run.text, run.navigationEndpoint?.browseEndpoint?.browseId]).filter(([, id]) => id?.startsWith('UC'))
+      const back = () => { library(); show('player') } // so that the button at the top leads to the library again
+      const entries = artists.map(([name, id]) => [name, () => openArtist(id, name, back)])
+      if (entries.length > 1) openMenu($('artist'), entries)
+      else if (entries.length) entries[0][1]()
+      else toast(`YouTube Music has no page for "${track.artist}"`)
+    })
     $('more').onclick = () => { if (current()) songMenu($('more'), current()) }
     $('volume').onclick = () => { $('level').hidden = !$('level').hidden }
     $('level').value = volume
@@ -1018,10 +1075,11 @@
       openMenu(anchor, entries)
     }
     /** Returns whether the user agreed or, when it asks for a text that starts as `value`, that text. */
-    function ask(question, yes, value) {
+    function ask(question, yes, value, no = 'Cancel') {
       const asksText = value !== undefined
       $('question').textContent = question
       $('yes').textContent = yes
+      $('no').textContent = no
       Object.assign($('answer'), { hidden: !asksText, required: asksText, value: value ?? '' })
       $('ask').returnValue = ''
       $('ask').showModal()
@@ -1418,9 +1476,9 @@
       if (!keepOld) note('Loading…')
       let drawn = 0
       try {
-        await browse(id, (items, header, editable) => {
-          const rows = add(items, header, editable)
-          if (viewing !== mine) return id.query && new Promise(() => {}) // a search has no end, so stop there
+        await browse(id, async (items, header, editable) => {
+          const rows = await add(items, header, editable)
+          if (viewing !== mine) return id.query ? new Promise(() => {}) : undefined // a search has no end, so stop there
           if (!drawn && rows.length) $('list').replaceChildren()
           drawn += rows.length
           $('list').append(...rows)
@@ -1511,7 +1569,13 @@
           if (tabs.isConnected) $('tabs').append(textButton('Rename', rename), textButton('Delete', remove))
         }
         const rows = addPage(items, header)
-        if (tracks.length && !all.isConnected && tabs.isConnected) tabs.after(all)
+        if (tracks.length && !all.isConnected && tabs.isConnected) {
+          // An album is known by another id there, which its page tells.
+          const radio = id.startsWith?.('VL') ? id.replace('VL', 'RDAMPL') : find(header, 'playlistId').find(other => other.startsWith('RDAMPL'))
+          const start = textButton('Radio', () => startRadio({ radio, title: name }))
+          start.title = 'Play songs like these'
+          tabs.after(all, ...(radio ? [start] : []))
+        }
         return rows
       })
       // Only once all songs are there: "after the last one" would mean another place before.
@@ -1531,6 +1595,51 @@
         const mine = viewing
         if (!await ask(`Delete the playlist "${name}" from your account? This can't be undone.`, 'Delete')) return
         if (await attempt(() => api('playlist/delete', { playlistId: id.replace(/^VL/, '') }))) redraw(mine, back)
+      }
+    }
+
+    /** An album, a playlist or an artist, with a sign for which one it is. */
+    function cardRow(card, back) {
+      const artist = card.id.startsWith('UC'), kind = /^(UC|MPLA)/.test(card.id) ? 'mic' : card.id.startsWith('MPREb') ? 'album' : 'playlist'
+      const element = row(card, card.sub, '', () => (artist ? openArtist : open)(card.id, card.title, back))
+      element.lastChild.innerHTML = ICONS[kind]
+      return element
+    }
+    /** What an artist made. What YouTube Music suggests on their page is left out. */
+    async function openArtist(id, name, back) {
+      const again = () => openArtist(id, name, back)
+      show('browse', name)
+      backTo(back)
+      const mine = viewing = {}
+      note('Loading…')
+      try {
+        const page = await api('browse', { browseId: id })
+        if (viewing !== mine) return
+        const rows = [...find(page, 'musicShelfRenderer'), ...find(page, 'musicCarouselShelfRenderer')].flatMap(shelf => {
+          const top = shelf.header?.musicCarouselShelfBasicHeaderRenderer, title = text(shelf.title ?? top?.title)
+          const items = [...find(shelf.contents, 'musicResponsiveListItemRenderer'), ...find(shelf.contents, 'musicTwoRowItemRenderer')]
+          const tracks = items.map(item => toTrack(item)).filter(track => track.id)
+          const isMade = card => card.id?.startsWith('MPREb') || title.startsWith('Playlists') && card.id?.startsWith('VL')
+          const cards = tracks.length ? [] : items.map(toCard).filter(isMade)
+          if (!tracks.length && !cards.length) return []
+          const { browseId, params } = (shelf.bottomEndpoint ?? top?.moreContentButton?.buttonRenderer.navigationEndpoint)?.browseEndpoint ?? {}
+          const rest = browseId?.startsWith('VL') ? browseId : { browseId, params }, label = `${name}: ${title === 'Top songs' ? 'Songs' : title}`
+          // Some of these links lead back to the artist, and to an empty page.
+          const all = browseId && browseId !== id && textButton('Show all', () => {
+            if (tracks.length) return open(rest, label, again)
+            show('browse', label)
+            backTo(again)
+            fill(rest, 'Nothing in here.', items => items.map(toCard).filter(isMade).map(card => cardRow(card, again)))
+          }, 'add')
+          if (all) all.setAttribute('aria-label', `Show all: ${title}`)
+          return [line(title, all || ''), ...(tracks.length ? songRows(tracks, 0, `${name}: ${title}`) : cards.map(card => cardRow(card, again)))]
+        })
+        if (rows.length) $('list').replaceChildren(...rows)
+        else note('Nothing playable in here.')
+      } catch (error) {
+        if (viewing !== mine) return
+        if (error === SIGNED_OUT) askSignIn(error.message)
+        else note(`Couldn't load this. ${error.message}`, 'Try again', again)
       }
     }
 
@@ -1617,6 +1726,13 @@
 
     const askSignIn = message => note(message, 'Sign in with Google', () => { location.href = SIGN_IN })
 
+    /** One button for each name. `pick` gets the name of the one that was clicked. */
+    const chips = (names, chosen, pick) => names.map(name => {
+      const chip = textButton(name, () => pick(name))
+      chip.setAttribute('aria-pressed', name === chosen)
+      return chip
+    })
+
     function library(tab = 'Playlists') {
       show('browse', 'Library')
       if (!loginKey()) {
@@ -1625,13 +1741,7 @@
         viewing = {}
         return askSignIn('Sign in to see your playlists and saved music.')
       }
-      $('tabs').replaceChildren(...Object.keys(TABS).map(name => {
-        const chip = document.createElement('button')
-        chip.textContent = name
-        chip.setAttribute('aria-pressed', name === tab)
-        chip.onclick = () => library(name)
-        return chip
-      }))
+      $('tabs').replaceChildren(...chips(Object.keys(TABS), tab, library))
       sorting = undefined
       if (tab === 'Playlists') {
         const plus = textButton('+', () => newPlaylist())
@@ -1641,17 +1751,33 @@
       }
       const empty = `No saved ${tab.toLowerCase()} yet.`
       if (tab === 'Songs') return fill(TABS.Songs, empty, trackPages('Saved songs'))
-      return fill(TABS[tab], empty, items => items.map(toCard).filter(card => card.id)
-        .map(card => row(card, card.sub, '', () => open(card.id, card.title, () => library(tab)))))
+      return fill(TABS[tab], empty, items => items.map(toCard).filter(card => card.id).map(card => cardRow(card, () => library(tab))))
     }
 
+    let searchFor = 'Songs' // or another one of the filters
     function search() {
       const query = $('query').value.trim()
       if (!query) return library()
       const keepOld = heading === 'Search' // until the new results arrive, so typing doesn't make the list flicker
       show('browse', 'Search')
       backTo(() => library())
-      fill({ query }, 'No songs found.', trackPages(`Search: ${query}`), keepOld)
+      const tabs = chips(Object.keys(FILTERS), searchFor, name => {
+        searchFor = name
+        search()
+      })
+      tabs.forEach((tab, i) => tab.insertAdjacentHTML('afterbegin', [ICONS.note, ICONS.album, ICONS.playlist][i]))
+      $('tabs').append(...tabs)
+      const source = { query, params: FILTERS[searchFor] }, cards = items => items.map(toCard).filter(card => card.id).map(card => cardRow(card, search))
+      if (searchFor !== 'Songs') return fill(source, 'Nothing found.', cards, keepOld)
+      const findArtists = () => api('search', { query, params: ONLY_ARTISTS })
+        .then(page => cards(find(page, 'musicResponsiveListItemRenderer').slice(0, 3)), () => undefined) // the songs are still there
+      let artists = findArtists()
+      const addPage = trackPages(`Search: ${query}`)
+      fill(source, 'Nothing found.', async items => {
+        const above = await artists ?? await findArtists() ?? []
+        artists = []
+        return [...above, ...addPage(items)]
+      }, keepOld)
     }
     $('find').onsubmit = event => {
       event.preventDefault()
@@ -1696,10 +1822,26 @@
     })
     document.addEventListener('contextmenu', event => event.preventDefault())
 
+    /** Asks once each time the app starts. The version is in the installer's name, like "YTM.Tray_0.4.5_x64-setup.exe". */
+    async function checkUpdate() {
+      if (sessionStorage.trayChecked) return // the page also starts again after signing in or out
+      try {
+        const release = await (await fetch('https://api.github.com/repos/MatPicolli/ytmusic-desktop-app/releases/latest')).json()
+        const version = release.assets.map(file => /^YTM\.Tray_(\d+\.\d+\.\d+)_x64-setup\.exe$/.exec(file.name)?.[1]).find(Boolean)
+        const rank = version => version.split('.').reduce((sum, part) => sum * 1000 + Number(part), 0)
+        sessionStorage.trayChecked = 1
+        if (!version || rank(version) <= rank(VERSION) || $('ask').open) return
+        if (!await ask(`Version ${version} is out, and you have ${VERSION}. The update takes a few seconds and starts the app again.`, 'Update', undefined, 'Not now')) return
+        toast('Downloading the update…')
+        tellApp('update', version)
+      } catch {} // no network, or GitHub is down: it asks the next time
+    }
+
     window.panel.open = open
     library()
     drawRoom()
     tellApp('sleep') // if the app started in the tray
+    checkUpdate()
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start)
