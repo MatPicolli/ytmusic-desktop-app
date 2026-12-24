@@ -14,8 +14,8 @@ The songs and covers in these pictures are made up. They show version 0.5.
 
 ## What it does
 
-- Opens as a small panel in the bottom right corner of the screen. The pin at the top detaches it, so you can drag it anywhere.
-- Shrinks to a compact player with the cover behind the buttons (the button next to the pin). Drag it anywhere; the pin then holds it in place, and it comes back to the same spot. A setting turns the played part of its line into a moving wave.
+- Opens as a small panel in a corner of the screen, the bottom right one at first. Drag it by its top: let go early and it springs back, drag it further and it moves to another corner. The pin detaches it, so that it stays wherever you put it.
+- Shrinks to a compact player with the cover behind the buttons (the button next to the pin). It sits in the same corner and moves the same way; drag it by any free spot. A setting turns the played part of its line into a moving wave.
 - Shows your playlists and your saved songs, albums and artists. No home feed, no suggestions.
 - Creates, renames and deletes playlists, and adds songs to them or takes them out. New playlists are private.
 - Searches as you type, also without signing in: songs and artists (marked with a microphone), videos, albums, and playlists that other people made.
@@ -25,6 +25,8 @@ The songs and covers in these pictures are made up. They show version 0.5.
 - Adds songs to the queue with **+ Add**. They play right after the current song. The **×** in the queue takes a song out again.
 - Shows the time a click on the time bar leads to, when the mouse is on it.
 - Shows which song comes next, or came before, when the mouse rests on the arrows.
+- Comes in sizes from 75 % to 200 %, with sharp text and covers (**Size of the player** in Settings).
+- With more than one monitor, Settings has a choice of monitor for the player and one for the mini-player. You can also just drag the player to another monitor.
 - Shows and hides with keys you choose, from any program. It starts switched off: turn it on in Settings.
 - Changes the order of the queue and of your own playlists: hold a song and drag it, or press Alt with an arrow key.
 - Starts a radio of similar songs from any song (the button with the three dots, or a right click), or from a playlist or album with **Radio**.

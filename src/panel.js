@@ -45,11 +45,13 @@
     more: icon('M5 12h.01M12 12h.01M19 12h.01', 'class="line dots"'),
     repeat: icon('M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5', LINE),
   }
+  const SCALES = ['75 %', '90 %', '100 %', '110 %', '125 %', '150 %', '175 %', '200 %']
   // Saved under these names. The ones with a range are numbers, those with a list the number of the choice, the others are on or off.
   const SETTINGS = {
     Appearance: {
       trayDark: ['Dark theme', 0],
       trayGlass: ['Translucent window', 0],
+      trayScale: ['Size of the player (DPI scale)', 2, SCALES],
       trayZoom: ['Enlarge covers under the mouse', 1],
       trayWave: ['Compact player: wavy line for the played part', 0],
     },
@@ -112,7 +114,7 @@
   svg.dots { stroke-width: 3.2 !important }
   svg.line { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
   header { display: flex; align-items: center; gap: 8px; padding: 22px 22px 8px }
-  .detached header { cursor: move }
+  header { cursor: move }
   header h1 { flex: 1; font-size: 15px; font-weight: 600; text-align: center }
   h1, h2, .artist, .row b, .row small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   main { flex: 1; min-height: 0; display: none; flex-direction: column }
@@ -191,11 +193,13 @@
   nav button[aria-pressed=true] { background: var(--ink); color: var(--bg) }
   #list { flex: 1; overflow-y: auto; overflow-anchor: none; padding-bottom: 14px; scrollbar-width: thin; scrollbar-color: var(--line) transparent }
   .row { width: 100%; height: 56px; display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; padding: 0 10px; border-radius: 12px;
-    place-items: center start; content-visibility: auto; contain-intrinsic-height: 56px }
+    place-items: center start }
+  /* Rows out of sight then take a sixth of the memory. It cuts off what sticks out, so the focus ring goes inside. */
+  .row, .item { content-visibility: auto; contain-intrinsic-height: 56px } .item :focus-visible { outline-offset: -2px }
   .row img, .row i { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; background: var(--tint) }
   .row img { transform-origin: left; transition: scale .15s; z-index: 1 /* above the names when enlarged */ } .zoom .row img:hover { scale: 2 }
   #list > :first-child img { transform-origin: left top } /* the list cuts off what sticks out above it */
-  .row:has(img:hover) { content-visibility: visible; position: relative; z-index: 1 }
+  .row:has(img:hover), .item:has(img:hover) { content-visibility: visible; position: relative; z-index: 1 }
   .item { display: flex; align-items: center } .item .row { flex: 1; min-width: 0 }
   .row[aria-current=true] + .drop { visibility: hidden }
   .drop { font-size: 17px !important }
@@ -237,7 +241,7 @@
   #tip * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } #tip b { font-weight: 500 } #tip small { opacity: .7 }
   /* The compact player: the same buttons in three rows, in front of the cover. main.rs has the size of its window. */
   body:not(.playing) #compact { display: none }
-  .compact body { position: relative; isolation: isolate } .compact.detached body { cursor: move }
+  .compact body { position: relative; isolation: isolate } .compact body { cursor: move }
   .compact header { gap: 4px; padding: 8px 14px 0 } .compact h1 { font-size: 12px; opacity: .7 }
   .compact :is(#swap, #words, #lyrics, #more, #square, #visualizer) { display: none }
   .compact #player { flex-flow: row wrap; align-items: center; justify-content: space-between; align-content: space-between; padding: 0 16px 10px }
@@ -336,9 +340,11 @@
     let box = ['musicPlaylistShelfRenderer', 'musicShelfRenderer', 'gridRenderer'].map(key => find(page, key)[0]).find(Boolean)
     if (!box) await onPage([], header, editable)
     while (box) {
-      await onPage([...find(box, 'musicResponsiveListItemRenderer'), ...find(box, 'musicTwoRowItemRenderer')], header, editable)
+      const items = [...find(box, 'musicResponsiveListItemRenderer'), ...find(box, 'musicTwoRowItemRenderer')]
       const token = find(find(box, 'continuationItemRenderer'), 'token')[0]
       const older = encodeURIComponent(find(box, 'nextContinuationData')[0]?.continuation ?? '')
+      page = box = undefined // a search waits in onPage until the user scrolls, maybe for hours, and would keep the whole answer
+      await onPage(items.splice(0), header, editable)
       if (!token && !older) break
       page = token ? await api('browse', { continuation: token }) : await api(source.query ? 'search' : 'browse', {}, `&ctoken=${older}&continuation=${older}&type=next`)
       box = page.onResponseReceivedActions ?? page.continuationContents
@@ -349,13 +355,13 @@
   const linksOf = (...texts) => texts.flatMap(t => t?.runs ?? []).map(run => [run.text, run.navigationEndpoint?.browseEndpoint?.browseId]).filter(([, id]) => /^(UC|MPREb)/.test(id))
   const isAlbum = ([, id]) => id.startsWith('MPREb')
 
-  /** `mixed` is for an unfiltered search, which also says what each result is: "Song • artist". */
+  /** `mixed` is for an unfiltered search, which also says what each result is: "Song - artist". */
   function toTrack(item, header, mixed) {
     // Videos on the page of an artist come as cards.
     const video = item.navigationEndpoint?.watchEndpoint?.videoId
-    if (video) return { id: video, title: text(item.title), artist: text(item.subtitle).split(' • ')[0], length: '', thumb: thumb(item.thumbnailRenderer), like: 'INDIFFERENT', links: linksOf(item.subtitle) }
+    if (video) return { id: video, title: text(item.title), artist: text(item.subtitle).split(' \u2022 ')[0], length: '', thumb: thumb(item.thumbnailRenderer), like: 'INDIFFERENT', links: linksOf(item.subtitle) }
     const columns = (item.flexColumns ?? []).map(column => column.musicResponsiveListItemFlexColumnRenderer.text), column = n => text(columns[n])
-    const details = column(1).split(' • ') // search results put "artist • album • length" in one column
+    const details = column(1).split(' \u2022 ') // search results put "artist - album - length" in one column
     const isMusic = !mixed || ['Song', 'Video'].includes(details.shift())
     return {
       id: isMusic ? item.playlistItemData?.videoId : undefined,
@@ -616,7 +622,7 @@
     }
     function report(now = status) {
       status = now
-      document.title = `${status} ${volume} ${[current()?.title, current()?.artist].filter(Boolean).join(' – ')}`
+      document.title = `${status} ${volume} ${[current()?.title, current()?.artist].filter(Boolean).join(' \u2013 ')}`
     }
     let back = false // whether the current song came before the last one, for swipe()
     function play(index, start = 0, isBack = index < at) {
@@ -845,7 +851,14 @@
     window.panel = {
       ...pressed,
       louder: points => setVolume(volume + points),
-      moved: (x, y) => { if (!compact || !ad || adDragged) localStorage[compact ? 'trayCompactPlace' : 'trayPlace'] = `${x},${y}` },
+      moved: (x, y) => { if (!compact || !ad || adDragged) localStorage[placeName()] = `${x},${y}` },
+      /** The window was dragged to another corner, or to another monitor. */
+      anchored: (corner, screen) => {
+        Object.assign(localStorage, { trayCorner: corner, trayScreen: screen })
+        const field = screensGroup.querySelector('[name=trayScreen]')
+        if (field) field.value = screen
+      },
+      screens: drawScreens,
       startup: on => { startup.checked = on },
       peeked: () => { peeked = true },
       updateFailed: () => {
@@ -859,7 +872,7 @@
 
     const calm = matchMedia('(prefers-reduced-motion)')
     const appear = (element, from = '0 8px', delay = 0) => {
-      if (!calm.matches) element.animate([{ opacity: 0, translate: from }, {}], { duration: 200, delay, easing: 'ease-out', fill: 'backwards' })
+      if (!calm.matches && !document.hidden) element.animate([{ opacity: 0, translate: from }, {}], { duration: 200, delay, easing: 'ease-out', fill: 'backwards' })
     }
     // The rows of a new list come in one after the other.
     let turning = true // until the list that was just opened has something in it
@@ -1078,7 +1091,7 @@
       const box = $('words'), id = current()?.id
       if (box.hidden || document.hidden || !id || box.dataset.id === id) return
       box.dataset.id = id
-      box.textContent = 'Loading…'
+      box.textContent = 'Loading\u2026'
       box.scrollTop = 0
       let words, failed, source = document.createElement('small')
       try {
@@ -1249,6 +1262,7 @@
       drawAccent()
       tellApp('glass', `${option('trayGlass')}${option('trayDark')}`)
       tellApp('options', ['traySong', 'trayCover', 'trayRest', 'traySpeed', 'trayStep', 'trayStack', 'trayTips', 'trayTipRest'].map(option))
+      tellApp('strip', localStorage.trayStripScreen ?? 0)
       tellApp('hotkey', option('trayHotkey') ? hotkey().slice(0, 2) : '')
     }
     function optionRow(name) {
@@ -1263,6 +1277,7 @@
         if (max) input.value = Math.min(max, Math.max(min, Math.round(input.value)))
         localStorage[name] = input.type === 'checkbox' ? Number(input.checked) : input.value
         applyOptions()
+        if (name === 'trayScale') applyPin(localStorage[placeName()])
         redrawVisual()
         queueChanged()
         songChanged()
@@ -1338,9 +1353,9 @@
       if (loginKey()) myName().then(name => { if (accountName) account.firstChild.textContent = `Signed in as ${name}` })
       $('list').replaceChildren(
         group('Account', account),
-        ...Object.entries(SETTINGS).map(([title, options]) => group(title, ...Object.keys(options).map(optionRow),
+        ...Object.entries(SETTINGS).flatMap(([title, options]) => [...(title === 'Visualizer' ? [screensGroup] : []), group(title, ...Object.keys(options).map(optionRow),
           ...(title === 'Appearance' ? [line('Accent color', fields(accentReset, accentField))] : []), ...(title === 'Visualizer' ? [ownColorsRow()] : []),
-          ...(title === 'Windows' ? [line('Keys', keyField), line('Start with Windows, in the tray', startup)] : []))),
+          ...(title === 'Windows' ? [line('Keys', keyField), line('Start with Windows, in the tray', startup)] : []))]),
         group('About', line('YTM Tray', VERSION), line('New versions', textButton('Check now', async ({ target }) => {
           target.disabled = true
           await checkUpdate(true)
@@ -1348,30 +1363,29 @@
         }))),
       )
       tellApp('startup') // the app answers how it is now
+      tellApp('screens') // and this too
     }
     applyOptions()
 
-    // The compact player can always be moved, until the pin holds it. The panel stays in its corner until the pin detaches it.
+    // Both players sit in the same corner of the screen. Dragged far enough, they go to another one, and the pin detaches them from it.
     let compact = false // not kept for the next start, because that one begins without a song
     const pinName = () => compact ? 'trayCompactPin' : 'trayPin'
+    const placeName = () => compact ? 'trayCompactPlace' : 'trayPlace' // where it was last, while detached
     const isPinned = () => localStorage[pinName()] === '1'
     /** `place` is where the window was, or empty to leave it where it is. */
     function applyPin(place = '') {
-      const movable = isPinned() !== compact
       press('pin', isPinned())
-      $('pin').title = compact ? 'Hold it in this place' : 'Detach, to move the window freely'
-      $('pin').setAttribute('aria-label', $('pin').title)
-      document.documentElement.classList.toggle('detached', movable)
-      tellApp('window', `${compact ? 1 + ad : 0}${Number(compact || movable)},${place}`)
+      tellApp('window', [compact ? 1 + ad : 0, Number(isPinned()), localStorage.trayCorner ?? 0, localStorage.trayScreen ?? 0, parseInt(SCALES[option('trayScale')]), place])
     }
     $('pin').onclick = () => {
       localStorage[pinName()] = Number(!isPinned())
-      if (!compact) delete localStorage.trayPlace // from the last time it was detached
+      delete localStorage[placeName()] // from the last time it was detached
       applyPin()
     }
     function setCompact(on) {
       if (compact === on) return
       compact = on
+      adDragged = false
       document.documentElement.classList.toggle('compact', on)
       $('compact').innerHTML = on ? ICONS.expand : ICONS.compact
       $('compact').title = on ? 'Full player' : 'Compact player'
@@ -1379,14 +1393,39 @@
       hideTip()
       appear(document.body, '0 0')
       drawShape()
-      applyPin(localStorage[on ? 'trayCompactPlace' : 'trayPlace'])
+      applyPin(localStorage[placeName()])
+    }
+    /** Settings for which monitor to use. Only there with more than one. */
+    const screensGroup = group('Monitors')
+    screensGroup.hidden = true
+    /** `all` has the number, width and height of each monitor, and whether it is the main one. */
+    function drawScreens(all) {
+      const note = Object.assign(document.createElement('p'), { textContent: 'For the mini-player, Windows has to show the taskbar on that monitor too.' })
+      const rows = Object.entries({ trayScreen: 'Player and compact player', trayStripScreen: 'Mini-player' }).map(([name, label]) => {
+        const input = document.createElement('select'), main = all.find(([, , , isMain]) => isMain)?.[0]
+        const saved = localStorage[name] === String(main) ? '0' : localStorage[name] ?? '0'
+        input.append(new Option('Main monitor', 0), ...all.filter(([, , , isMain]) => !isMain).map(([number, width, height]) => new Option(`Monitor ${number}, ${width} \u00d7 ${height}`, number)))
+        if (![...input.options].some(({ value }) => value === saved)) input.append(new Option(`Monitor ${saved}, not connected`, saved))
+        Object.assign(input, { name, value: saved, ariaLabel: `Monitor for: ${label}` })
+        input.onchange = () => {
+          localStorage[name] = input.value
+          applyOptions()
+          if (name !== 'trayScreen') return
+          delete localStorage.trayPlace // a detached one goes there as well
+          delete localStorage.trayCompactPlace
+          applyPin()
+        }
+        return line(label, input)
+      })
+      screensGroup.replaceChildren(screensGroup.firstChild, ...rows, note)
+      screensGroup.hidden = all.length < 2
     }
     $('compact').onclick = () => setCompact(!compact)
     document.body.onpointerdown = event => {
       const handle = event.target.closest(compact ? 'body' : 'header')
-      if (event.button === 0 && handle && isPinned() !== compact && !event.target.closest('button, input, #ring, #ask') &&
+      if (event.button === 0 && handle && !event.target.closest('button, input, #ring, #ask') &&
         !document.querySelector(':popover-open')) {
-        adDragged = ad
+        adDragged = ad && compact
         tellApp('drag')
       } // a click outside a menu only closes it
     }
@@ -1428,7 +1467,7 @@
       }
     }
     function queueRow(track) {
-      const cross = textButton('×', () => {
+      const cross = textButton('\u00d7', () => {
         const beside = item.nextElementSibling ?? item.previousElementSibling
         item.remove()
         beside?.querySelector('.row[aria-current=true], .drop').focus() // the current song has no cross
@@ -1463,7 +1502,7 @@
     /** `remove` is the entry that takes the song out of the list it is in, if it can. */
     function songMenu(anchor, track, remove) {
       const entries = [['Start radio', () => startRadio(track)]]
-      if (loginKey()) entries.push(['Add to playlist…', () => choosePlaylist(anchor, track)])
+      if (loginKey()) entries.push(['Add to playlist\u2026', () => choosePlaylist(anchor, track)])
       if (remove) entries.push(remove)
       entries.push(['Go to artist', () => goTo(track, false, anchor)])
       if (!track.links?.length || track.links.some(isAlbum)) entries.push(['Go to album', () => goTo(track, true, anchor)])
@@ -1801,7 +1840,7 @@
           : room.songs ? 'You share one queue: both of you can change it.' : 'The queue is theirs. You can play, pause, skip and add songs too.'
         $('list').replaceChildren(group(`Listening with ${room.partner.name}`, words(how), leave('Leave'), room.host ? optionRow('trayShare') : ''), friendsGroup)
       } else {
-        const status = !room.isOnline() ? 'Connecting…' : room.host ? 'Waiting for the other person…' : 'Looking for the other person… If this takes long, check the code, and that the clock is right on both PCs.'
+        const status = !room.isOnline() ? 'Connecting\u2026' : room.host ? 'Waiting for the other person\u2026' : 'Looking for the other person\u2026 If this takes long, check the code, and that the clock is right on both PCs.'
         const copy = textButton('Copy', () => copyCode(room.code))
         $('list').replaceChildren(group('Your code', words(inGroups(room.code), 'code'), ...(room.host ? [copy] : []), words(status), leave('Cancel')), friendsGroup)
       }
@@ -1851,7 +1890,7 @@
       input.click()
     }
     function faceRow() {
-      const { picture } = myFace(), choose = textButton(picture ? 'Change…' : 'Choose…', chooseFace)
+      const { picture } = myFace(), choose = textButton(picture ? 'Change\u2026' : 'Choose\u2026', chooseFace)
       choose.setAttribute('aria-label', `${choose.textContent} Your picture for friends`)
       return line('Your picture', fields(...(picture ? [Object.assign(new Image(), { className: 'face', src: picture, alt: '' }), textButton('Remove', () => setFace())] : []), choose))
     }
@@ -1938,7 +1977,7 @@
       stopAsking()
       asked = friend
       tell(friend, { type: 'ask' })
-      toast(`Asked ${friend.name}. Waiting for the answer…`)
+      toast(`Asked ${friend.name}. Waiting for the answer\u2026`)
       askedTimer = setTimeout(() => {
         asked = undefined
         toast(`No answer from ${friend.name}`)
@@ -2091,7 +2130,7 @@
         show('player')
       }])
       if (isOnline(friend) && !room?.partner) entries.push(['Ask to listen together', () => askFriend(friend)])
-      openMenu(anchor, [...entries, ['Rename…', () => renameFriend(friend)], ['Remove…', () => removeFriend(friend)]])
+      openMenu(anchor, [...entries, ['Rename\u2026', () => renameFriend(friend)], ['Remove\u2026', () => removeFriend(friend)]])
     }
     let drawnFriends
     function drawFriends() {
@@ -2102,7 +2141,7 @@
       const words = (value, cls = '') => Object.assign(document.createElement('p'), { textContent: value, className: cls })
       const rows = friends.map(friend => {
         const online = isOnline(friend), song = online && friend.track
-        const element = row({ title: friend.name, thumb: friend.face?.picture ?? song?.thumb }, !online ? 'Offline' : !song ? 'Online' : `${friend.playing ? '' : 'Paused: '}${song.title} – ${song.artist}`, '', () => friendMenu(element, friend))
+        const element = row({ title: friend.name, thumb: friend.face?.picture ?? song?.thumb }, !online ? 'Offline' : !song ? 'Online' : `${friend.playing ? '' : 'Paused: '}${song.title} \u2013 ${song.artist}`, '', () => friendMenu(element, friend))
         element.classList.add('friend')
         element.classList.toggle('offline', !online)
         if (friend.face) element.firstChild.className = 'face'
@@ -2120,7 +2159,7 @@
       ]), 'strong')
       friendsGroup.replaceChildren(friendsGroup.firstChild, ...rows,
         ...(waiting ? [
-          words(pairing.maker ? 'Send this code to your friend. It works once.' : 'Looking for your friend… They must keep the app open.'),
+          words(pairing.maker ? 'Send this code to your friend. It works once.' : 'Looking for your friend\u2026 They must keep the app open.'),
           words(inGroups(pairing.code), 'code'),
           ...(pairing.maker ? [textButton('Copy', () => copyCode(pairing.code))] : []),
           textButton('Cancel', stopPairing),
@@ -2185,7 +2224,7 @@
         rest = rest.slice(place + name.length)
       }
       under.append(under.hasChildNodes() ? rest : link(rest, () => goTo(track, false, element)))
-      if (album) under.append(' • ', link(album[0], () => open(album[1], album[0], wayBack())))
+      if (album) under.append(' \u2022 ', link(album[0], () => open(album[1], album[0], wayBack())))
       element.dataset.id = track.id
       markCurrent(element)
       return element
@@ -2210,6 +2249,7 @@
       back.onclick = action
       $('tabs').replaceChildren(back)
       $('list').scrollTop = 0
+      $('list').onscroll = null // or it would keep what a search left behind
       sorting = undefined
     }
 
@@ -2236,11 +2276,12 @@
     /** Draws a list page by page. `add` turns a page of raw items into rows. Returns what `viewing` is for it, once all of it is loaded. */
     async function fill(id, empty, add, keepOld = false) {
       const mine = viewing = {}
-      if (!keepOld) note('Loading…')
+      if (!keepOld) note('Loading\u2026')
       let drawn = 0
       try {
         await browse(id, async (items, header, editable) => {
           const rows = await add(items, header, editable)
+          items = header = undefined
           if (viewing !== mine) { // the user may come back, see wayBack()
             if (!id.query) return void (mine.missed ??= []).push(...rows)
             await new Promise(goOn => { mine.goOn = goOn }) // a search has no end, so stop there
@@ -2398,7 +2439,7 @@
       show('browse', name)
       backTo(back)
       const mine = viewing = {}
-      note('Loading…')
+      note('Loading\u2026')
       try {
         const page = await api('browse', { browseId: id })
         if (viewing !== mine) return
@@ -2446,7 +2487,7 @@
       await attempt(async () => {
         const answer = await api('playlist/get_add_to_playlist', { videoIds: [track.id], excludeWatchLater: true })
         if (!anchor.checkVisibility()) return // the user went somewhere else
-        openMenu(anchor, [['New playlist…', () => newPlaylist(track)], ...find(answer, 'playlistAddToOptionRenderer').map(list => {
+        openMenu(anchor, [['New playlist\u2026', () => newPlaylist(track)], ...find(answer, 'playlistAddToOptionRenderer').map(list => {
           const name = text(list.title), change = { action: 'ACTION_ADD_VIDEO', addedVideoId: track.id }
           return [name, async () => {
             if (await attempt(() => editPlaylist(list.playlistId, change))) toast(`Added "${track.title}" to "${name}"`)
@@ -2522,6 +2563,7 @@
 
     function library(tab = 'Playlists') {
       show('browse', 'Library')
+      $('list').onscroll = null
       turning = true // also from one tab to another
       if (!loginKey()) {
         $('tabs').replaceChildren()
@@ -2611,10 +2653,12 @@
       show('browse')
     }
     let leaving
+    /** Away from the edge of the screen that the window sits at, or back from there. */
+    const outwards = () => isPinned() || !(localStorage.trayCorner & 2) ? '0 16px' : '0 -16px'
     const stay = () => { leaving?.cancel(); leaving = undefined }
     function close() {
       if (document.hidden || calm.matches) return tellApp('hide')
-      leaving ??= document.body.animate([{}, { opacity: 0, translate: '0 16px' }], { duration: 120, easing: 'ease-in', fill: 'forwards' })
+      leaving ??= document.body.animate([{}, { opacity: 0, translate: outwards() }], { duration: 120, easing: 'ease-in', fill: 'forwards' })
       const mine = leaving
       mine.onfinish = () => {
         tellApp('hide')
@@ -2629,7 +2673,7 @@
       if (document.hidden) peeked = false
       if (!document.hidden) {
         stay()
-        appear(document.body, '0 16px')
+        appear(document.body, outwards())
       } else if (leaving?.playState !== 'finished') stay() // closed by something else, and it would close again after opening
       if (document.hidden && frame && !frame.played && !ranOut) tellApp('wake') // closed before the first song started: see load()
       drawProgress()
@@ -2643,7 +2687,7 @@
     let isUpdating = false
     /** `isAsked` is for the button in the settings: it always checks, and always says what came of it. */
     async function checkUpdate(isAsked) {
-      if (isUpdating) return toast('Downloading the update…')
+      if (isUpdating) return toast('Downloading the update\u2026')
       if (sessionStorage.trayChecked && !isAsked) return // the page also starts again after signing in or out
       try {
         const release = await (await fetch('https://api.github.com/repos/MatPicolli/ytmusic-desktop-app/releases/latest')).json()
@@ -2657,7 +2701,7 @@
         else if (!isAsked) chime(POPUP)
         if (!await ask(`Version ${version} is out, and you have ${VERSION}. The update takes a few seconds and starts the app again.`, 'Update', undefined, 'Not now')) return
         isUpdating = true
-        toast('Downloading the update…')
+        toast('Downloading the update\u2026')
         tellApp('update', version)
       } catch {
         if (isAsked) return toast("Couldn't check for a new version. Try again later.")

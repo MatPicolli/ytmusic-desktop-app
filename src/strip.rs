@@ -18,7 +18,7 @@ use windows::{
             AC_SRC_ALPHA, AC_SRC_OVER, ANTIALIASED_QUALITY, BI_RGB, BLACKNESS, BITMAPINFO, BITMAPINFOHEADER,
             BLENDFUNCTION, CreateCompatibleDC, CreateDIBSection, CreateFontW, DEFAULT_CHARSET,
             DIB_RGB_COLORS, DT_CALCRECT, DT_CENTER, DT_END_ELLIPSIS, DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, DeleteDC, DeleteObject,
-            DrawTextW, GdiFlush, GetDC, HALFTONE, PatBlt, ReleaseDC, SRCCOPY, SelectObject, SetBkMode, SetStretchBltMode, SetTextColor, SetViewportOrgEx, StretchDIBits,
+            DrawTextW, GdiFlush, GetDC, GetMonitorInfoW, HALFTONE, MONITOR_DEFAULTTONEAREST, MONITORINFOEXW, MonitorFromWindow, PatBlt, ReleaseDC, SRCCOPY, SelectObject, SetBkMode, SetStretchBltMode, SetTextColor, SetViewportOrgEx, StretchDIBits,
             TRANSPARENT,
         },
         System::{
@@ -31,7 +31,7 @@ use windows::{
             Input::KeyboardAndMouse::{TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent},
             WindowsAndMessaging::{
                 CreateWindowExW, DefWindowProcW, DestroyWindow, FindWindowExW, FindWindowW,
-                GA_ROOT, GW_OWNER, GetAncestor, GetClientRect, GetCursorPos, GetWindow, GetWindowRect, HWND_TOPMOST, IDC_HAND, IsWindow, IsWindowVisible, KillTimer, LoadCursorW, MA_NOACTIVATE,
+                GA_ROOT, GetAncestor, GetClientRect, GetCursorPos, GetWindowRect, HWND_TOPMOST, IDC_HAND, IsWindow, IsWindowVisible, KillTimer, LoadCursorW, MA_NOACTIVATE,
                 RegisterClassW, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SPI_GETCLIENTAREAANIMATION, SetTimer, SetWindowPos, ShowWindow, SystemParametersInfoW, ULW_ALPHA,
                 UpdateLayeredWindow, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_TIMER,
                 WNDCLASSW, WS_EX_LAYERED, WindowFromPoint, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
@@ -90,6 +90,8 @@ pub enum Action {
 
 thread_local! {
     static WINDOW: Cell<HWND> = const { Cell::new(HWND(std::ptr::null_mut())) };
+    /// The taskbar that it was made for. Not asked from Windows, which sometimes makes it without an owner.
+    static TASKBAR: Cell<HWND> = const { Cell::new(HWND(std::ptr::null_mut())) };
     static PLAYING: Cell<bool> = const { Cell::new(false) };
     static VOLUME: Cell<i32> = const { Cell::new(0) };
     /// Whether someone is listening together with the user.
@@ -107,6 +109,8 @@ thread_local! {
     /// When the strip came up, while it fades in.
     static APPEARED: Cell<Option<Instant>> = const { Cell::new(None) };
     static NEXT_SCROLL: Cell<Instant> = Cell::new(Instant::now());
+    /// The number of the monitor whose taskbar it is on, or 0 for the main one.
+    static SCREEN: Cell<u32> = const { Cell::new(0) };
     static TASKBAR_AREA: Cell<RECT> = Cell::default();
     static HOVER: Cell<usize> = const { Cell::new(NONE) };
     /// Wheel movement too small to count yet: touchpads send it in small pieces.
@@ -127,6 +131,31 @@ pub fn init(on_action: impl Fn(Action) + 'static) {
     }
 }
 
+/// The strip isn't there while the user changes this. It goes to the other taskbar when it comes up again.
+pub fn set_screen(number: u32) {
+    SCREEN.set(number);
+}
+
+/// The taskbar on the monitor that the user chose, or the main one if there is none: Windows may be set to have only that.
+fn find_taskbar() -> Result<HWND> {
+    let main = unsafe { FindWindowW(w!("Shell_TrayWnd"), None) }?;
+    let wanted = SCREEN.get();
+    let (mut bar, mut before) = (main, None);
+    while wanted > 0 && screen_of(bar) != wanted {
+        let Ok(next) = (unsafe { FindWindowExW(None, before, w!("Shell_SecondaryTrayWnd"), None) }) else { return Ok(main) };
+        (bar, before) = (next, Some(next));
+    }
+    Ok(bar)
+}
+
+fn screen_of(window: HWND) -> u32 {
+    let mut info = MONITORINFOEXW::default();
+    info.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
+    let _ = unsafe { GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), (&raw mut info).cast()) };
+    let name = String::from_utf16_lossy(&info.szDevice);
+    crate::place::number(name.trim_end_matches('\0'))
+}
+
 pub fn show() {
     // Without a taskbar to sit on there is no strip; the tray menu has the same buttons.
     let _ = try_show();
@@ -139,9 +168,10 @@ pub fn is_visible() -> bool {
 fn try_show() -> Result<()> {
     unsafe {
         let mut window = WINDOW.get();
-        let taskbar = FindWindowW(w!("Shell_TrayWnd"), None)?;
+        let taskbar = find_taskbar()?;
         // shortcut: if Explorer restarts, the strip stays behind the new taskbar until the panel next closes.
-        if GetWindow(window, GW_OWNER).ok() != Some(taskbar) {
+        if TASKBAR.replace(taskbar) != taskbar || !IsWindow(Some(window)).as_bool() {
+            conceal(window); // its timers go with it, so nothing may count on them
             let _ = DestroyWindow(window);
             // Owned by the taskbar, so it stays above it and goes behind full-screen apps with it.
             window = CreateWindowExW(
@@ -172,7 +202,10 @@ fn try_show() -> Result<()> {
 /// back, so it has to come and go by itself.
 fn follow_taskbar(window: HWND) {
     let shown = is_visible();
-    let taskbar = unsafe { FindWindowW(w!("Shell_TrayWnd"), None) }.unwrap_or_default();
+    let taskbar = find_taskbar().unwrap_or_default();
+    if !taskbar.is_invalid() && TASKBAR.get() != taskbar {
+        return show(); // the monitor was connected again
+    }
     let (mut bar, mut strip) = (RECT::default(), RECT::default());
     let taskbar_at = |x, y| unsafe { GetAncestor(WindowFromPoint(POINT { x, y }), GA_ROOT) } == taskbar;
     let _ = unsafe { GetWindowRect(taskbar, &mut bar) };
@@ -206,7 +239,7 @@ fn follow_taskbar(window: HWND) {
 }
 
 /// Whether Windows is set to show animations.
-fn animated() -> bool {
+pub fn animated() -> bool {
     let mut on = BOOL(1);
     let _ = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some((&raw mut on).cast()), Default::default()) };
     on.as_bool()
@@ -512,7 +545,8 @@ fn edge(x: i32, y: i32, width: i32, height: i32, radius: f32) -> f32 {
     let (half_w, half_h) = (width as f32 / 2.0, height as f32 / 2.0);
     let dx = (x as f32 + 0.5 - half_w).abs() - (half_w - radius);
     let dy = (y as f32 + 0.5 - half_h).abs() - (half_h - radius);
-    dx.max(0.0).hypot(dy.max(0.0)) + dx.max(dy).min(0.0) - radius
+    // The square root only where it is round: this runs for every pixel, 32 times a second while a song scrolls by.
+    (if dx > 0.0 && dy > 0.0 { dx.hypot(dy) } else { dx.max(dy) }) - radius
 }
 
 /// A pixel of the box above the buttons: opaque, because it floats over whatever is above the taskbar.
@@ -551,11 +585,14 @@ fn box_alpha(x: i32, y: i32, width: i32, height: i32, scale: f32, hovered: bool)
 
 unsafe fn draw(window: HWND) -> Result<()> {
     unsafe {
-        let taskbar = FindWindowW(w!("Shell_TrayWnd"), None)?;
-        let tray = FindWindowExW(Some(taskbar), None, w!("TrayNotifyWnd"), None)?;
+        let taskbar = find_taskbar()?;
         let (mut bar_area, mut tray_area) = (RECT::default(), RECT::default());
         GetWindowRect(taskbar, &mut bar_area)?;
-        GetWindowRect(tray, &mut tray_area)?;
+        match FindWindowExW(Some(taskbar), None, w!("TrayNotifyWnd"), None) {
+            Ok(tray) => GetWindowRect(tray, &mut tray_area)?,
+            // shortcut: on other monitors there is only a clock, and no window that tells its place. This is wide enough for it.
+            Err(_) => tray_area.left = bar_area.right - (130.0 * GetDpiForWindow(taskbar) as f32 / 96.0) as i32,
+        }
         // A vertical taskbar has no room for the strip; the tray menu has the same buttons.
         if bar_area.bottom - bar_area.top > bar_area.right - bar_area.left {
             let _ = ShowWindow(window, SW_HIDE);
@@ -764,6 +801,15 @@ unsafe fn draw(window: HWND) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_the_edge_of_a_rounded_box() {
+        let at = |x, y| edge(x, y, 40, 20, 6.0);
+        assert_eq!([at(0, 10), at(39, 10), at(20, 0), at(20, 19)], [-0.5; 4]); // half a pixel inside each side
+        assert_eq!(at(20, 10), -9.5); // the middle
+        assert!((at(0, 0) - (5.5f32.hypot(5.5) - 6.0)).abs() < 0.001); // round, so the corner is outside
+        assert_eq!(at(-2, 10), 1.5);
+    }
 
     #[test]
     fn reads_options() {

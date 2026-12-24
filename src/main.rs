@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod place;
 mod startup;
 mod strip;
 
@@ -7,8 +8,10 @@ use std::{
     cell::{Cell, OnceCell},
     os::windows::process::CommandExt,
     process::Command,
-    time::Duration,
+    sync::atomic::{AtomicU32, Ordering::Relaxed},
+    time::{Duration, Instant},
 };
+use place::{Corner, LEFT, Screen, TOP};
 use strip::Action;
 use tauri::{
     AppHandle, Manager, PhysicalPosition, PhysicalSize, Theme, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
@@ -22,7 +25,10 @@ use windows::Win32::{
     UI::{
         Input::KeyboardAndMouse::{HOT_KEY_MODIFIERS, MOD_NOREPEAT, RegisterHotKey, UnregisterHotKey},
         Shell::{DefSubclassProc, SetWindowSubclass},
-        WindowsAndMessaging::{DefWindowProcW, IsWindowVisible, SC_KEYMENU, SetForegroundWindow, WM_HOTKEY, WM_NCACTIVATE, WM_SYSCOMMAND},
+        WindowsAndMessaging::{
+            DefWindowProcW, IsWindowVisible, KillTimer, SC_KEYMENU, SetForegroundWindow, SetTimer, WM_DISPLAYCHANGE, WM_EXITSIZEMOVE, WM_HOTKEY,
+            WM_NCACTIVATE, WM_SYSCOMMAND, WM_TIMER,
+        },
     },
 };
 
@@ -30,6 +36,7 @@ use windows::Win32::{
 const HOME: &str = "https://music.youtube.com/robots.txt";
 // The braces keep the scripts' names off the page.
 const PANEL: &str = concat!("{ const VERSION = '", env!("CARGO_PKG_VERSION"), "';\n", include_str!("room.js"), include_str!("visual.js"), include_str!("panel.js"), "}");
+const _: () = assert!(PANEL.is_ascii(), "one other letter makes the browser keep the script in twice the memory: write it as \\u2026");
 const NAME: &str = "YouTube Music";
 const TRAY: &str = "tray";
 
@@ -38,11 +45,10 @@ const TRAY: &str = "tray";
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
     --autoplay-policy=no-user-gesture-required --disable-gpu";
 
-// Size of the panel and of the compact player, and the distance from the screen corner, in logical pixels.
+// Size of the panel and of the compact player, in logical pixels.
 const SIZE: (f64, f64) = (364.0, 740.0);
 const COMPACT_SIZE: (f64, f64) = (364.0, 180.0);
 const AD_SIZE: (f64, f64) = (364.0, 380.0); // the compact player with room for YouTube's ad
-const MARGIN: f64 = 12.0;
 
 // Google's own list, from https://www.google.com/supported_domains. Sign-in passes through country domains.
 const GOOGLE_DOMAINS: &str = include_str!("google_domains.txt");
@@ -127,6 +133,8 @@ fn set_glass(window: &WebviewWindow, on: bool, dark: bool) {
     }
 }
 
+const SCREENS_CHANGED: usize = 0x59_54_4D; // a timer, with a number that nobody else uses
+
 /// Sees the window's messages first.
 unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM, _: usize, _: usize) -> LRESULT {
     let w = match message {
@@ -142,9 +150,29 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
             APP.with(|app| if let Some(app) = app.get() { with_main(app, toggle) });
             return LRESULT(0);
         }
+        // Windows needs a moment to put the taskbars in place.
+        WM_DISPLAYCHANGE => {
+            unsafe { SetTimer(Some(window), SCREENS_CHANGED, 1500, None) };
+            w
+        }
+        WM_TIMER if w.0 == SCREENS_CHANGED => {
+            let _ = unsafe { KillTimer(Some(window), SCREENS_CHANGED) };
+            APP.with(|app| if let Some(app) = app.get() { with_main(app, |window| {
+                if !window.is_visible().unwrap_or(true) {
+                    strip::show();
+                } else if !LOOK.get().detached {
+                    anchor(window);
+                }
+            }) });
+            return LRESULT(0);
+        }
         _ => w,
     };
-    unsafe { DefSubclassProc(window, message, w, l) }
+    let result = unsafe { DefSubclassProc(window, message, w, l) };
+    if message == WM_EXITSIZEMOVE {
+        APP.with(|app| if let Some(app) = app.get() { with_main(app, settle) });
+    }
+    result
 }
 
 /// Reads "modifiers,key": the sum of 1 for Alt, 2 for Ctrl and 4 for Shift, and Windows' number of the key.
@@ -205,77 +233,195 @@ fn update(app: &AppHandle, version: &str) {
     });
 }
 
-/// Bottom right corner, above the taskbar. Done on every show, unless detached, because the screen may have changed.
-fn anchor(window: &WebviewWindow) {
-    let Ok(Some(monitor)) = window.primary_monitor() else {
-        return;
-    };
-    let (area, scale) = (monitor.work_area(), monitor.scale_factor());
-    let margin = (MARGIN * scale) as i32;
-    let size = LOOK.get();
-    let width = (size.0 * scale) as i32;
-    let height = ((size.1 * scale) as i32).min(area.size.height as i32 - 2 * margin);
-    let place = PhysicalPosition::new(
-        area.position.x + area.size.width as i32 - width - margin,
-        area.position.y + area.size.height as i32 - height - margin,
-    );
-    // Move first: coming from a monitor with another scale, Windows resizes the window and may shift it.
-    let _ = window.set_position(place);
-    let _ = window.set_size(PhysicalSize::new(width, height));
-    let _ = window.set_position(place);
+/// How the page wants the window.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Look {
+    size: (f64, f64),
+    /// Whether it stays where the user puts it, instead of in a corner.
+    detached: bool,
+    corner: Corner,
+    /// The number of the monitor, or 0 for the main one.
+    screen: u32,
+    zoom: f64,
 }
 
-/// Whether the bar that the window is dragged by would be on a screen, with the window at this place.
-fn reachable(window: &WebviewWindow, place: PhysicalPosition<i32>) -> bool {
-    let width = window.outer_size().map_or(0, |size| size.width as i32);
-    let (x, y) = (place.x + width / 2, place.y + 20);
-    window.available_monitors().unwrap_or_default().iter().any(|monitor| {
-        let (at, size) = (monitor.position(), monitor.size());
-        (at.x..at.x + size.width as i32).contains(&x) && (at.y..at.y + size.height as i32).contains(&y)
-    })
-}
-
-/// How far down the window can be with an ad in it, so that all of it is on the screen that has this place.
-fn lowest(window: &WebviewWindow, place: PhysicalPosition<i32>) -> i32 {
-    let monitors = window.available_monitors().unwrap_or_default();
-    let here = |monitor: &&tauri::Monitor| {
-        let (at, size) = (monitor.position(), monitor.size());
-        let x = place.x + (AD_SIZE.0 * monitor.scale_factor() / 2.0) as i32;
-        (at.x..at.x + size.width as i32).contains(&x) && (at.y..at.y + size.height as i32).contains(&(place.y + 20))
-    };
-    monitors.iter().find(here).map_or(place.y, |monitor| {
-        let area = monitor.work_area();
-        area.position.y + area.size.height as i32 - (AD_SIZE.1 * monitor.scale_factor()) as i32
-    })
-}
-
-/// `look` is two digits, whether the window is compact (2: with an ad) and whether it is detached, and then the place for it: "11,x,y".
-/// Without a place, a detached window stays where it is, unless its size changes.
-fn arrange(window: &WebviewWindow, look: &str) {
-    let (look, place) = look.split_once(',').unwrap_or((look, ""));
-    let size = match look.as_bytes().first() {
-        Some(b'1') => COMPACT_SIZE,
-        Some(b'2') => AD_SIZE,
+/// Reads "shape,detached,corner,screen,zoom" and maybe ",x,y", the place for a detached window. The shape is 1 for the
+/// compact player and 2 for the one with an ad. The zoom is in percent.
+fn read_look(numbers: &str) -> Option<(Look, Option<(i32, i32)>)> {
+    let numbers: Vec<i32> = numbers.split(',').map_while(|number| number.parse().ok()).collect();
+    let [shape, detached, corner, screen, zoom, ref place @ ..] = numbers[..] else { return None };
+    let size = match shape {
+        1 => COMPACT_SIZE,
+        2 => AD_SIZE,
         _ => SIZE,
     };
-    let resized = LOOK.replace(size) != size;
-    DETACHED.set(look.ends_with('1'));
-    if resized || !DETACHED.get() {
+    let look = Look {
+        size,
+        detached: detached == 1,
+        corner: corner as Corner & (LEFT | TOP),
+        screen: screen.try_into().unwrap_or(0),
+        zoom: f64::from(zoom.clamp(50, 300)) / 100.0,
+    };
+    Some((look, if let [x, y] = *place { Some((x, y)) } else { None }))
+}
+
+fn screen_of(monitor: &tauri::Monitor) -> Screen {
+    let area = monitor.work_area();
+    Screen {
+        number: place::number(monitor.name().map_or("", |name| name)),
+        x: area.position.x,
+        y: area.position.y,
+        width: area.size.width as i32,
+        height: area.size.height as i32,
+        scale: monitor.scale_factor(),
+    }
+}
+
+fn main_screen(window: &WebviewWindow) -> Option<Screen> {
+    window.primary_monitor().ok().flatten().as_ref().map(screen_of)
+}
+
+/// The monitor that the user chose, or the main one while that isn't connected.
+fn home(window: &WebviewWindow) -> Option<Screen> {
+    let chosen = LOOK.get().screen;
+    let all = window.available_monitors().unwrap_or_default();
+    all.iter().map(screen_of).find(|screen| screen.number == chosen).or_else(|| main_screen(window))
+}
+
+/// Puts the window at a place, in the size for that monitor.
+fn put(window: &WebviewWindow, screen: Screen, (x, y): (i32, i32)) {
+    GLIDE.fetch_add(1, Relaxed); // or it would go on from where it was
+    let look = LOOK.get();
+    let (width, height) = screen.fit(look.size, look.zoom);
+    // Move first, and all of it twice: when another monitor has another scale, Windows resizes the window and may shift it.
+    for _ in 0..2 {
+        let _ = window.set_position(PhysicalPosition::new(x, y));
+        let _ = window.set_size(PhysicalSize::new(width, height));
+    }
+    let _ = window.set_position(PhysicalPosition::new(x, y));
+    let zoom = screen.zoom(look.zoom);
+    if ZOOM.replace(zoom) != zoom {
+        let _ = window.set_zoom(zoom);
+    }
+}
+
+/// Puts the window into its corner. Done on every show, unless detached, because the screen may have changed.
+fn anchor(window: &WebviewWindow) {
+    if let (Some(screen), look) = (home(window), LOOK.get()) {
+        put(window, screen, screen.spot(look.corner, screen.fit(look.size, look.zoom)));
+    }
+}
+
+/// Lets the window swing into its corner from where it is, like on a rubber band.
+fn glide(window: &WebviewWindow) {
+    use windows::Win32::Graphics::Dwm::DwmFlush;
+    use windows::Win32::UI::WindowsAndMessaging::{SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos};
+    let (Some(screen), Ok(from), Ok(handle), look) = (home(window), window.outer_position(), window.hwnd(), LOOK.get()) else { return };
+    let to = screen.spot(look.corner, screen.fit(look.size, look.zoom));
+    if !window.is_visible().unwrap_or(false) || !strip::animated() {
+        return anchor(window);
+    }
+    let turn = GLIDE.fetch_add(1, Relaxed) + 1;
+    let (app, handle) = (window.app_handle().clone(), handle.0 as isize);
+    let away = (f64::from(from.x - to.0), f64::from(from.y - to.1));
+    std::thread::spawn(move || {
+        let start = Instant::now();
+        while let Some(left) = place::swing(away.0.hypot(away.1), 10.0 * screen.scale, start.elapsed().as_secs_f64()) {
+            if GLIDE.load(Relaxed) != turn {
+                return; // the user took it again, or it goes somewhere else
+            }
+            let left = left / away.0.hypot(away.1);
+            let (x, y) = (to.0 + (away.0 * left).round() as i32, to.1 + (away.1 * left).round() as i32);
+            let how = SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS;
+            let _ = unsafe { SetWindowPos(HWND(handle as _), None, x, y, 0, 0, how) };
+            // Waits for the next picture of the screen.
+            if unsafe { DwmFlush() }.is_err() {
+                std::thread::sleep(Duration::from_millis(15));
+            }
+        }
+        let main = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            if GLIDE.load(Relaxed) == turn {
+                with_main(&main, anchor);
+            }
+        });
+    });
+}
+
+/// The user let go of the window. Far enough from its corner it gets another one, also on another monitor.
+fn settle(window: &WebviewWindow) {
+    let mut look = LOOK.get();
+    let (Some(home), Ok(at), Ok(size)) = (home(window), window.outer_position(), window.outer_size()) else { return };
+    let at = (at.x, at.y);
+    if look.detached {
+        // Another monitor may have room for less or for more of it.
+        if let Some(screen) = screen_at(window, at) && (screen.fit(look.size, look.zoom) != (size.width as i32, size.height as i32) || screen.zoom(look.zoom) != ZOOM.get()) {
+            put(window, screen, screen.keep(at, screen.fit(look.size, look.zoom)));
+        }
+        return;
+    }
+    let (x, y) = (at.0 + size.width as i32 / 2, at.1 + size.height as i32 / 2);
+    match on_screen(window, x, y).filter(|screen| screen.number != home.number) {
+        Some(other) => {
+            look.corner = other.closest(x, y);
+            look.screen = if main_screen(window).is_some_and(|main| main.number == other.number) { 0 } else { other.number };
+        }
+        None => look.corner = home.dropped(look.corner, home.fit(look.size, look.zoom), at),
+    }
+    if LOOK.replace(look) != look {
+        let _ = window.eval(format!("panel.anchored({}, {})", look.corner, look.screen));
+    }
+    glide(window);
+}
+
+/// The monitor with this point, also where its taskbar is.
+fn on_screen(window: &WebviewWindow, x: i32, y: i32) -> Option<Screen> {
+    window.monitor_from_point(x.into(), y.into()).ok().flatten().as_ref().map(screen_of)
+}
+
+/// The monitor that has the bar which the window is dragged by, with the window at this place.
+fn screen_at(window: &WebviewWindow, (x, y): (i32, i32)) -> Option<Screen> {
+    let width = window.outer_size().map_or(0, |size| size.width as i32);
+    on_screen(window, x + width / 2, y + 20)
+}
+
+/// See `read_look`.
+fn arrange(window: &WebviewWindow, look: &str) {
+    let Some((look, place)) = read_look(look) else { return };
+    let old = LOOK.replace(look);
+    let released = !look.detached && Look { detached: true, ..look } == old;
+    if released {
+        return glide(window); // from the pin
+    }
+    if look.detached && let Some(place) = place && let Some(screen) = screen_at(window, place) {
+        // Bigger than when it was put there, so all of it has to stay on the screen.
+        let grown = look.size == AD_SIZE || old.zoom != look.zoom;
+        return put(window, screen, if grown { screen.keep(place, screen.fit(look.size, look.zoom)) } else { place });
+    }
+    if (Look { detached: false, ..look }) != old {
         anchor(window);
     }
-    let place = place.split_once(',').and_then(|(x, y)| Some(PhysicalPosition::new(x.parse().ok()?, y.parse().ok()?)));
-    if let Some(mut place) = place.filter(|place| DETACHED.get() && reachable(window, *place)) {
-        if size == AD_SIZE {
-            place.y = place.y.min(lowest(window, place));
-        }
-        let _ = window.set_position(place);
+    if look.detached && let Ok(place) = window.outer_position() {
+        let _ = window.eval(format!("panel.moved({}, {})", place.x, place.y)); // it was pinned where it is
     }
+}
+
+/// Tells the page which monitors there are: the number, the size, and whether it is the main one.
+fn tell_screens(window: &WebviewWindow) {
+    let main = main_screen(window).map(|screen| screen.number);
+    let all = window.available_monitors().unwrap_or_default();
+    let all: Vec<_> = all.iter().map(|monitor| {
+        let (number, size) = (screen_of(monitor).number, monitor.size());
+        format!("[{number}, {}, {}, {}]", size.width, size.height, main == Some(number))
+    }).collect();
+    let _ = window.eval(format!("panel.screens([{}])", all.join(", ")));
 }
 
 fn drag(window: &WebviewWindow) {
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
     // Only while a button is still down, or the window would stick to the mouse. The right one: some people swap them.
     if [VK_LBUTTON, VK_RBUTTON].iter().any(|key| unsafe { GetAsyncKeyState(key.0.into()) } < 0) {
+        GLIDE.fetch_add(1, Relaxed); // it may still be on its way
         let _ = window.start_dragging();
     }
 }
@@ -302,7 +448,7 @@ fn show(window: &WebviewWindow) {
 
 fn reveal(window: &WebviewWindow) {
     strip::hide();
-    if !DETACHED.get() || !window.outer_position().is_ok_and(|place| reachable(window, place)) {
+    if !LOOK.get().detached || !window.outer_position().is_ok_and(|place| screen_at(window, (place.x, place.y)).is_some()) {
         anchor(window);
     }
     set_background(window, false);
@@ -324,13 +470,15 @@ fn toggle(window: &WebviewWindow) {
     }
 }
 
+/// Counts what moves the window, so that a movement can tell when it is over.
+static GLIDE: AtomicU32 = AtomicU32::new(0);
+
 thread_local! {
     /// Whether a song has been opened. Until then the strip's buttons open the panel instead.
     static HAS_SONG: Cell<bool> = const { Cell::new(false) };
-    /// Whether the window stays where the user puts it, instead of in the corner.
-    static DETACHED: Cell<bool> = const { Cell::new(false) };
-    /// The size of the window, which tells whether it is the compact player.
-    static LOOK: Cell<(f64, f64)> = const { Cell::new(SIZE) };
+    static LOOK: Cell<Look> = const { Cell::new(Look { size: SIZE, detached: false, corner: 0, screen: 0, zoom: 1.0 }) };
+    /// How much the page is enlarged now.
+    static ZOOM: Cell<f64> = const { Cell::new(1.0) };
     /// For the hotkey, which arrives as a message to the window.
     static APP: OnceCell<AppHandle> = const { OnceCell::new() };
 }
@@ -401,6 +549,8 @@ fn main() {
                                 }
                             }),
                             Some(("window", look)) => with_main(&handle, |window| arrange(window, look)),
+                            Some(("screens", _)) => with_main(&handle, tell_screens),
+                            Some(("strip", screen)) => strip::set_screen(screen.parse().unwrap_or(0)),
                             Some(("drag", _)) => with_main(&handle, drag),
                             Some(("glass", look)) => {
                                 // Two digits: whether it is on, and whether the theme is dark.
@@ -518,7 +668,7 @@ fn main() {
                 with_main(window.app_handle(), hide);
             }
             // The page remembers it for the next start.
-            WindowEvent::Moved(place) if DETACHED.get() => {
+            WindowEvent::Moved(place) if LOOK.get().detached => {
                 run(window.app_handle(), &format!("panel.moved({}, {})", place.x, place.y));
             }
             _ => {}
@@ -546,6 +696,18 @@ mod tests {
         assert_eq!(read_hotkey("3,77"), Some((HOT_KEY_MODIFIERS(3), 77))); // Ctrl + Alt + M
         for bad in ["", ",", "3", "8,77", "3,0", "3,255", "-1,77", "a,b"] {
             assert_eq!(read_hotkey(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn reads_how_the_window_is_to_look() {
+        let look = Look { size: SIZE, detached: false, corner: 0, screen: 0, zoom: 1.0 };
+        assert_eq!(read_look("0,0,0,0,100,"), Some((look, None)));
+        let compact = Look { size: COMPACT_SIZE, detached: true, corner: LEFT | TOP, screen: 2, zoom: 1.25 };
+        assert_eq!(read_look("1,1,3,2,125,-300,40"), Some((compact, Some((-300, 40)))));
+        assert_eq!(read_look("2,0,1,-1,9999,5").map(|(look, place)| (look.size, look.screen, look.zoom, place)), Some((AD_SIZE, 0, 3.0, None)));
+        for bad in ["", "0,0,0,0", "a,0,0,0,100"] {
+            assert_eq!(read_look(bad), None, "{bad}");
         }
     }
 

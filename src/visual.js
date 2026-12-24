@@ -138,7 +138,8 @@ function shadesOf(colors, change, turn) {
 /** Returns what draws one picture on the canvas. `round`: its corners can't be seen. */
 function newVisual(canvas) {
   const pen = canvas.getContext('2d', { alpha: false })
-  let width, height, image, pixels, map // for each pixel its distance from the middle and its angle
+  let width, height, image, pixels
+  let far, angle // for each pixel its distance from the middle and its angle, for the styles that need it
   let shades, css, numbers, settled, turn = 0 // settled: the palette that is fully on screen, if it doesn't change
   let time = 0, loud = 0, bass = 0, levels = [], wave = []
   const peaks = [], ridges = []
@@ -151,10 +152,17 @@ function newVisual(canvas) {
     canvas.height = height = h
     image = pen.createImageData(w, h)
     pixels = new Uint32Array(image.data.buffer)
-    map = Array.from({ length: w * h }, (_, i) => {
-      const x = i % w - w / 2 + .5, y = Math.floor(i / w) - h / 2 + .5
-      return [Math.hypot(x, y) / Math.max(w, h), (Math.atan2(y, x) / Math.PI + 1) / 2]
-    })
+    far = undefined
+  }
+  function findPlaces() {
+    if (far) return
+    far = new Float32Array(pixels.length)
+    angle = new Float32Array(pixels.length)
+    for (let i = 0; i < far.length; i++) {
+      const x = i % width - width / 2 + .5, y = Math.floor(i / width) - height / 2 + .5
+      far[i] = Math.hypot(x, y) / Math.max(width, height)
+      angle[i] = (Math.atan2(y, x) / Math.PI + 1) / 2
+    }
   }
   const clear = (strength = 1) => {
     pen.globalAlpha = strength
@@ -234,18 +242,20 @@ function newVisual(canvas) {
       }
     },
     Plasma() {
+      findPlaces()
       const sway = 1 + bass * .5
       paint(i => {
-        const [far, angle] = map[i], x = i % width / width, y = Math.floor(i / width) / width
-        const sum = Math.sin(x * 9 * sway + time) + Math.sin(y * 8 - time * .8) + Math.sin((x + y) * 7 + time * .6) + Math.sin(far * 22 - time * 2 + Math.sin(angle * 2 * Math.PI) * 2)
+        const x = i % width / width, y = Math.floor(i / width) / width
+        const sum = Math.sin(x * 9 * sway + time) + Math.sin(y * 8 - time * .8) + Math.sin((x + y) * 7 + time * .6) + Math.sin(far[i] * 22 - time * 2 + Math.sin(angle[i] * 2 * Math.PI) * 2)
         return (.12 + loud * .6) * (sum / 4 + 1) * .85 + .04
       })
     },
     Tunnel() {
+      findPlaces()
       paint(i => {
-        const [far, angle] = map[i], deep = .35 / (far + .02) + time * 1.6
-        const tile = (Math.floor(deep * 2) + Math.floor((angle + time * .03) * 16)) & 1
-        return Math.min(1, far * 2.4) * (tile ? .3 + loud * .75 : .1 + bass * .22)
+        const deep = .35 / (far[i] + .02) + time * 1.6
+        const tile = (Math.floor(deep * 2) + Math.floor((angle[i] + time * .03) * 16)) & 1
+        return Math.min(1, far[i] * 2.4) * (tile ? .3 + loud * .75 : .1 + bass * .22)
       })
     },
     Stars(round, glow) {

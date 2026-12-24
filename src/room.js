@@ -37,9 +37,13 @@ async function newSigner() {
     const x = mod(slope * slope - a[0] - b[0])
     return [x, mod(slope * (a[0] - x) - a[1])]
   }
+  const doubled = [G] // G times 1, 2, 4 and so on: kept, because they are most of the work
   const times = n => {
     let sum
-    for (let point = G; n; n >>= 1n, point = plus(point, point)) if (n & 1n) sum = plus(sum, point)
+    for (let i = 0; n; n >>= 1n, i++) {
+      doubled[i] ??= plus(doubled[i - 1], doubled[i - 1])
+      if (n & 1n) sum = plus(sum, doubled[i])
+    }
     return sum
   }
   const number = bytes => BigInt('0x' + hex(bytes))
