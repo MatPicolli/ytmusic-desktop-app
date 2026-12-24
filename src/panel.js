@@ -205,11 +205,13 @@
   .dragging * { cursor: grabbing } .dragging .row img { pointer-events: none /* or it would enlarge on the way */ }
   .row div { min-width: 0; width: 100%; display: grid } .row b { font-weight: 500 } .row small { opacity: .7 }
   .row[aria-current=true] b { color: var(--accent) }
+  .link:hover { text-decoration: underline }
   .group { display: flow-root; margin: 0 8px 16px; border-radius: 14px; background: var(--tint) } .group h3 { padding: 12px 14px 2px; font-size: 13px; font-weight: 600; opacity: .7 }
   .group > :not(h3) { padding: 0 14px } .group .option input:is([type=number], [type=text]) { background: var(--bg) }
   .group button, #ask button { height: 32px; padding: 0 14px; background: var(--bg) } .option span { min-width: 0; overflow: hidden; text-overflow: ellipsis }
   .group p { padding-block: 6px; line-height: 1.5; user-select: text } .group > button { margin: 6px 14px 14px; padding: 0 16px } .group .field { margin: 6px 14px 4px; width: calc(100% - 28px); background: var(--bg) }
   .group > .row { height: 56px; margin: 0; padding: 0 14px; background: none }
+  .friend i, .row .face, .face { border-radius: 50% } .fields .face { width: 32px; height: 32px }
   .friend i { display: grid; place-items: center; font-size: 17px; font-weight: 600; font-style: normal; background: var(--bg) } .friend.offline { opacity: .5 }
   .group .code { font-size: 24px; font-weight: 600; letter-spacing: 1.5px; text-align: center }
   .option { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; padding: 0 10px }
@@ -250,6 +252,10 @@
   .compact #words { transition: none } /* it would cover the buttons while it fades */
   .compact #cover:has(#visual:not([hidden])) { opacity: .16 !important } /* it moves behind the words */
   .compact #cover { inset: 0; z-index: -1; border-radius: var(--round, 33px); opacity: .3 !important; pointer-events: none }
+  /* While YouTube plays an ad, its player is in front of the cover. The compact window makes room for it. */
+  .ad :is(#ring, #wave, #visual, #words) { display: none !important }
+  .ad #disc #cover { inset: 38px 0; border-radius: 0; opacity: 1 !important; scale: none; transition: none } .ad #cover iframe { visibility: visible; z-index: 1; width: 100%; height: 100% }
+  .compact.ad #player { padding-top: 200px } .compact.ad #disc #cover { opacity: 1 !important; inset: 44px 0 auto; height: 200px; z-index: 0; pointer-events: auto }
   [hidden] { display: none !important }
 </style></head>
 <body>
@@ -339,12 +345,16 @@
     }
   }
 
+  /** The artists and the album that YouTube's texts lead to: pairs of a name and an id. */
+  const linksOf = (...texts) => texts.flatMap(t => t?.runs ?? []).map(run => [run.text, run.navigationEndpoint?.browseEndpoint?.browseId]).filter(([, id]) => /^(UC|MPREb)/.test(id))
+  const isAlbum = ([, id]) => id.startsWith('MPREb')
+
   /** `mixed` is for an unfiltered search, which also says what each result is: "Song • artist". */
   function toTrack(item, header, mixed) {
     // Videos on the page of an artist come as cards.
     const video = item.navigationEndpoint?.watchEndpoint?.videoId
-    if (video) return { id: video, title: text(item.title), artist: text(item.subtitle).split(' • ')[0], length: '', thumb: thumb(item.thumbnailRenderer), like: 'INDIFFERENT' }
-    const column = n => text(item.flexColumns?.[n]?.musicResponsiveListItemFlexColumnRenderer.text)
+    if (video) return { id: video, title: text(item.title), artist: text(item.subtitle).split(' • ')[0], length: '', thumb: thumb(item.thumbnailRenderer), like: 'INDIFFERENT', links: linksOf(item.subtitle) }
+    const columns = (item.flexColumns ?? []).map(column => column.musicResponsiveListItemFlexColumnRenderer.text), column = n => text(columns[n])
     const details = column(1).split(' • ') // search results put "artist • album • length" in one column
     const isMusic = !mixed || ['Song', 'Video'].includes(details.shift())
     return {
@@ -352,6 +362,7 @@
       setId: item.playlistItemData?.playlistSetVideoId, // its place in a playlist
       title: column(0),
       artist: details[0] || text(header?.straplineTextOne),
+      links: linksOf(...columns.slice(1), ...(details[0] ? [] : [header?.straplineTextOne])),
       length: text(item.fixedColumns?.[0]?.musicResponsiveListItemFixedColumnRenderer.text) || details.find(detail => /^[\d:]+:\d\d$/.test(detail)) || '',
       thumb: thumb(item.thumbnail) ?? thumb(header?.thumbnail),
       like: find(item.menu, 'likeStatus')[0] ?? 'INDIFFERENT',
@@ -419,6 +430,7 @@
         id: song.videoId,
         title: text(song.title),
         artist: text(song.shortBylineText),
+        links: linksOf(song.longBylineText),
         length: text(song.lengthText),
         thumb: thumb(song.thumbnail),
         // Here it is what a click on the menu would change it to: "no longer liked" means that it is liked now.
@@ -479,6 +491,10 @@
     let removed = new Set() // what was taken out of the queue, so that switching shuffle doesn't bring it back
     const likes = {} // what was pressed here, by song: the same song can be in several lists
     let shuffle = false, repeat = 'off', failures = 0
+    let ad = false // whether YouTube plays an advertisement in place of the song
+    let afterAd // the song that was chosen meanwhile: the id and where to start
+    let adEnded = false // until the player has told where the song goes on
+    let adDragged = false // the window, during the ad
     let frame, ready = false, state = -1, time = 0, duration = 0
     let holdUntil = 0 // the player's own position is ignored until then, so it can't move the dot being dragged
     let timeAt = 0 // when `time` was right
@@ -486,9 +502,10 @@
     const current = () => queue[at]
 
     const post = (message, text = JSON.stringify({ id: 1, channel: 'widget', ...message })) => frame?.contentWindow?.postMessage(text, 'https://www.youtube.com')
-    const player = (func, ...args) => post({ event: 'command', func, args })
+    const player = (func, ...args) => { if (!ad || func !== 'seekTo') post({ event: 'command', func, args }) } // no jumping over an ad
 
     function load(id, start = 0) {
+      if (ad) return void (afterAd = [id, start]) // an ad plays to its end
       if (document.hidden && !frame?.played) tellApp('wake') // a new player doesn't start on a page that is hidden
       if (ready) return player('loadVideoById', id, start)
       // A new frame each time until one answers: a reused one can answer for the page it is leaving.
@@ -501,9 +518,31 @@
       frame.src = `https://www.youtube.com/embed/${id}?enablejsapi=1&autoplay=1&controls=0&playsinline=1&rel=0&start=${Math.round(start)}&origin=${location.origin}`
     }
 
+    /** Brings YouTube's player to the front while it plays an ad, so that it can be seen, clicked and, if YouTube allows it, skipped. */
+    function showAd(on) {
+      if (on) $('ring').onpointercancel?.() // the dot can't be held any more
+      ad = on
+      adEnded = !on
+      adDragged = false
+      document.documentElement.classList.toggle('ad', on)
+      if (compact) applyPin(localStorage.trayCompactPlace)
+      hideAt()
+      if (on && !document.body.classList.contains('playing')) toast('YouTube is playing an ad. You can see it in the player.')
+      if (!on) {
+        holdUntil = 0
+        if (isGuest()) room.settled = 0
+        if (afterAd) load(...afterAd)
+        else post({ event: 'listening' }) // YouTube then tells everything again, also what was left out during the ad
+        afterAd = undefined
+      } else share()
+      drawProgress()
+      redrawVisual()
+    }
+
     addEventListener('message', event => {
       if (!frame || event.source !== frame.contentWindow || event.origin !== 'https://www.youtube.com') return
       if (event.data?.bands) return void (heard = { ...event.data, at: performance.now() }) // from hear() in visual.js
+      if (typeof event.data?.ad === 'boolean') return showAd(event.data.ad) // from tellAds() in visual.js
       let data
       try { data = JSON.parse(event.data) } catch { return }
       if (!ready) {
@@ -511,12 +550,24 @@
         player('addEventListener', 'onError')
         player('setVolume', volume)
       }
-      if (data.event === 'onError') return failed()
+      if (data.event === 'onError') {
+        if (ad) showAd(false)
+        return failed()
+      }
       const info = data.info
       if (!info || typeof info !== 'object') return
+      if (ad) { // the time and the end of the ad are not those of the song
+        delete info.currentTime
+        delete info.duration
+        if (info.playerState === 0) return
+      }
       if (Date.now() > holdUntil && info.currentTime !== undefined) {
         time = info.currentTime
         timeAt = info.currentTimeLastUpdated_ * 1000 || Date.now()
+        if (adEnded) {
+          adEnded = false
+          share()
+        }
       }
       duration = info.duration ?? duration
       if (info.playerState !== undefined && info.playerState !== state) {
@@ -721,10 +772,10 @@
     const isPlaying = () => state === 1 || state === 3
     function toggle() {
       if (!current()) return
-      if (!duration && !isPlaying()) load(current().id) // it never loaded, for example because the network was down
+      if (!duration && !isPlaying() && !ad) load(current().id) // it never loaded, for example because the network was down
       else player(isPlaying() ? 'pauseVideo' : 'playVideo')
     }
-    addEventListener('online', () => { if (current() && !duration && state !== 2) load(current().id) })
+    addEventListener('online', () => { if (current() && !duration && !ad && state !== 2) load(current().id) })
     /** Returns whether there was a next song. */
     function next() {
       if (at + 1 < queue.length) play(at + 1)
@@ -773,9 +824,9 @@
     const recentSongs = () => JSON.parse(localStorage.trayRecent ?? '[]')
     /** Keeps the last 100 songs played in this app, newest first and each one once. */
     function remember(track) {
-      const { id, title, artist, length, thumb } = track
+      const { id, title, artist, length, thumb, links } = track
       const older = recentSongs().filter(other => other.id !== id)
-      localStorage.trayRecent = JSON.stringify([{ id, title, artist, length, thumb, like: likeOf(track) }, ...older].slice(0, 100))
+      localStorage.trayRecent = JSON.stringify([{ id, title, artist, length, thumb, links, like: likeOf(track) }, ...older].slice(0, 100))
     }
 
     function setVolume(level) {
@@ -787,14 +838,14 @@
 
     // The tray menu and the taskbar strip call these.
     const pressed = {
-      toggle: () => tellHost('toggle', !isPlaying()) || toggle(),
+      toggle: () => ad ? toggle() : tellHost('toggle', !isPlaying()) || toggle(),
       next: () => tellHost('next') || next(),
       previous: () => tellHost('previous') || previous(),
     }
     window.panel = {
       ...pressed,
       louder: points => setVolume(volume + points),
-      moved: (x, y) => { localStorage[compact ? 'trayCompactPlace' : 'trayPlace'] = `${x},${y}` },
+      moved: (x, y) => { if (!compact || !ad || adDragged) localStorage[compact ? 'trayCompactPlace' : 'trayPlace'] = `${x},${y}` },
       startup: on => { startup.checked = on },
       peeked: () => { peeked = true },
       updateFailed: () => {
@@ -919,7 +970,8 @@
       $('ring').setAttribute('aria-valuetext', `${clock(time)} of ${clock(duration)}`)
       const countdown = localStorage.trayCountdown === '1', other = document.createElement('span')
       other.textContent = clock(countdown ? Math.max(0, duration - time) : duration)
-      $('times').replaceChildren(clock(time), countdown ? '  |  ' : '  /  ', other)
+      if (ad) $('times').textContent = 'Ad'
+      else $('times').replaceChildren(clock(time), countdown ? '  |  ' : '  /  ', other)
       const label = isPlaying() ? 'Pause' : 'Play'
       if ($('play').title !== label || !$('play').dataset.drawn) {
         $('play').dataset.drawn = true
@@ -1126,16 +1178,7 @@
       drawLyrics()
       redrawVisual()
     }
-    $('artist').onclick = () => attempt(async () => {
-      const track = current(), song = find(await api('next', { videoId: track.id }), 'playlistPanelVideoRenderer')[0]
-      if (track !== current() || !$('artist').checkVisibility()) return // the user went somewhere else
-      const artists = (song?.longBylineText?.runs ?? []).map(run => [run.text, run.navigationEndpoint?.browseEndpoint?.browseId]).filter(([, id]) => id?.startsWith('UC'))
-      const back = () => { library(); show('player') } // so that the button at the top leads to the library again
-      const entries = artists.map(([name, id]) => [name, () => openArtist(id, name, back)])
-      if (entries.length > 1) openMenu($('artist'), entries)
-      else if (entries.length) entries[0][1]()
-      else toast(`YouTube Music has no page for "${track.artist}"`)
-    })
+    $('artist').onclick = () => goTo(current(), false, $('artist'))
     $('more').onclick = () => { if (current()) songMenu($('more'), current()) }
     $('volume').onclick = () => {
       $('level').hidden = !$('level').hidden
@@ -1319,7 +1362,7 @@
       $('pin').title = compact ? 'Hold it in this place' : 'Detach, to move the window freely'
       $('pin').setAttribute('aria-label', $('pin').title)
       document.documentElement.classList.toggle('detached', movable)
-      tellApp('window', `${Number(compact)}${Number(compact || movable)},${place}`)
+      tellApp('window', `${compact ? 1 + ad : 0}${Number(compact || movable)},${place}`)
     }
     $('pin').onclick = () => {
       localStorage[pinName()] = Number(!isPinned())
@@ -1342,7 +1385,10 @@
     document.body.onpointerdown = event => {
       const handle = event.target.closest(compact ? 'body' : 'header')
       if (event.button === 0 && handle && isPinned() !== compact && !event.target.closest('button, input, #ring, #ask') &&
-        !document.querySelector(':popover-open')) tellApp('drag') // a click outside a menu only closes it
+        !document.querySelector(':popover-open')) {
+        adDragged = ad
+        tellApp('drag')
+      } // a click outside a menu only closes it
     }
     applyPin(localStorage.trayPlace)
     drawShape()
@@ -1419,6 +1465,8 @@
       const entries = [['Start radio', () => startRadio(track)]]
       if (loginKey()) entries.push(['Add to playlist…', () => choosePlaylist(anchor, track)])
       if (remove) entries.push(remove)
+      entries.push(['Go to artist', () => goTo(track, false, anchor)])
+      if (!track.links?.length || track.links.some(isAlbum)) entries.push(['Go to album', () => goTo(track, true, anchor)])
       openMenu(anchor, entries)
     }
     /** Returns whether the user agreed or, when it asks for a text that starts as `value`, that text. */
@@ -1478,7 +1526,7 @@
     /** A guest's player was paused or started by something else than this panel, like the keyboard's media keys. */
     function pressedElsewhere(now) {
       const last = isGuest() && room.last
-      if (!last?.track || Date.now() < holdUntil || Date.now() - room.ordered < 1000) return
+      if (!last?.track || ad || Date.now() < holdUntil || Date.now() - room.ordered < 1000) return
       const paused = now === 2 && state === 1 && last.playing && time < duration - 2
       const resumed = (now === 1 || now === 3) && state === 2 && !last.playing
       if (!paused && !resumed) return
@@ -1546,15 +1594,15 @@
       songChanged()
       if (!room?.host || !room.partner) return
       const { id, title, artist, length, thumb } = current() ?? {}
-      const running = state === 1
+      const running = state === 1 && !ad
       const now = Date.now(), at = time + (running ? (now - timeAt) / 1000 : 0)
-      room.send({ from: me, type: 'state', track: id && { id, title, artist, length, thumb, key: keyOf(current()) }, back, number: room.number, playing: !ranOut && state !== 2 && state !== 0, running, at, now: steady() })
+      room.send({ from: me, type: 'state', track: id && { id, title, artist, length, thumb, key: keyOf(current()) }, back, number: room.number, playing: !ranOut && !ad && state !== 2 && state !== 0, running, at, now: steady() })
     }
 
     /** Brings a guest's player to where the host's is. */
     function keepUp() {
       const last = isGuest() && room.last
-      if (!last || !current() || last.track?.id !== current().id || state === -1 || state === 3 || state === 5) return
+      if (!last || ad || !current() || last.track?.id !== current().id || state === -1 || state === 3 || state === 5) return
       const wanted = last.at + (last.running ? (steady() + room.clock.ahead - last.now) / 1000 : 0)
       if (state === 0 && wanted > duration - 2) return // the next song is about to come
       if (last.playing !== isPlaying()) {
@@ -1741,7 +1789,7 @@
         }
         field.onkeydown = event => { if (event.key === 'Enter') join() }
         const about = words('')
-        myName().then(name => { about.textContent = `The other person sees you as "${name}". Songs and names are sent encrypted, through public relay servers that can see your IP address, and for friends also when your app is open.` })
+        myName().then(name => { about.textContent = `The other person sees you as "${name}". Songs, names and pictures are sent encrypted, through public relay servers that can see your IP address, and for friends also when your app is open.` })
         $('list').replaceChildren(
           friendsGroup,
           group('Start', words(`Make a code and send it to the other person. Both need version ${VERSION} of the app.`), textButton('Create a code', () => enterRoom(true, newCode()), 'strong'), optionRow('trayShare')),
@@ -1777,13 +1825,42 @@
     let asked // the friend who was asked to listen together and hasn't answered yet
     let askedTimer, songSoon, toldSong
     const isOnline = friend => steady() - friend.seen < 200000
-    const saveFriends = () => { localStorage.trayFriends = JSON.stringify(friends.map(({ id, name, secret }) => ({ id, name, secret }))) }
+    const saveFriends = () => { localStorage.trayFriends = JSON.stringify(friends.map(({ id, name, secret, face }) => ({ id, name, secret, face }))) }
+    /** The user's own picture, for the friends: its id, which is new for each picture, and the picture. */
+    const myFace = () => JSON.parse(localStorage.trayFace ?? '{}')
+    function setFace(picture) {
+      if (picture) localStorage.trayFace = JSON.stringify({ id: hex(random(4)), picture })
+      else delete localStorage.trayFace
+      tellNow()
+      drawFriends()
+    }
+    function chooseFace() {
+      const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' })
+      input.onchange = async () => {
+        try {
+          // Small, because it goes through the relays: the middle of it, about 5 kB.
+          const image = await createImageBitmap(input.files[0]), side = Math.min(image.width, image.height), canvas = new OffscreenCanvas(128, 128), pen = canvas.getContext('2d')
+          pen.imageSmoothingQuality = 'high'
+          pen.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 128, 128)
+          const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: 'image/webp', quality: .8 })).arrayBuffer())
+          setFace(`data:image/webp;base64,${btoa(String.fromCharCode(...bytes))}`)
+        } catch {
+          toast("This file can't be used as a picture.")
+        }
+      }
+      input.click()
+    }
+    function faceRow() {
+      const { picture } = myFace(), choose = textButton(picture ? 'Change…' : 'Choose…', chooseFace)
+      choose.setAttribute('aria-label', `${choose.textContent} Your picture for friends`)
+      return line('Your picture', fields(...(picture ? [Object.assign(new Image(), { className: 'face', src: picture, alt: '' }), textButton('Remove', () => setFace())] : []), choose))
+    }
     const tell = (friend, message) => friendLine?.send({ from: me, sent: Date.now(), ...message }, friend.channel)
 
     /** `hello` asks for an answer of the same kind. */
     function tellNow(to = friends, hello = false) {
       const { id, title, artist, length, thumb } = option('trayShow') && current() || {}
-      for (const friend of to) if (friend.channel) tell(friend, { type: 'now', hello, version: VERSION, track: id && { id, title, artist, length, thumb }, playing: Boolean(id) && isPlaying() })
+      for (const friend of to) if (friend.channel) tell(friend, { type: 'now', hello, version: VERSION, face: myFace().id, track: id && { id, title, artist, length, thumb }, playing: Boolean(id) && isPlaying() })
     }
     /** Tells the friends, once for several changes in a row, like the short gap between two songs. */
     function songChanged() {
@@ -1832,6 +1909,16 @@
       if (message.type === 'now' && !(message.sent < friend.sent)) {
         Object.assign(friend, { sent: message.sent, version: String(message.version).slice(0, 20), track: safeTrack(message.track), playing: message.playing === true })
         if (message.hello === true) tellNow([friend])
+        if (friend.face && !message.face) {
+          delete friend.face
+          saveFriends()
+        } else if (message.face && message.face !== friend.face?.id) tell(friend, { type: 'look' })
+      } else if (message.type === 'look') tell(friend, { type: 'face', ...myFace() })
+      else if (message.type === 'face') {
+        const { id, picture } = message
+        if (typeof id !== 'string' || typeof picture !== 'string' || !/^[0-9a-f]{8}$/.test(id) || picture.length > 50000 || !/^data:image\/webp;base64,[\w+/=]+$/.test(picture)) return
+        friend.face = { id, picture }
+        saveFriends()
       } else if (message.type === 'ask') askedBy(friend)
       else if (message.type === 'gone') {
         friends.splice(friends.indexOf(friend), 1)
@@ -2009,16 +2096,17 @@
     let drawnFriends
     function drawFriends() {
       if (heading !== 'Listen together') return
-      const state = JSON.stringify([friends.map(friend => [friend.id, friend.name, isOnline(friend), friend.track, friend.playing]), pairing?.code, pairing?.other, option('trayShow')])
+      const state = JSON.stringify([friends.map(friend => [friend.id, friend.name, isOnline(friend), friend.track, friend.playing, friend.face?.id]), pairing?.code, pairing?.other, option('trayShow'), myFace().id])
       if (state === drawnFriends) return
       drawnFriends = state
       const words = (value, cls = '') => Object.assign(document.createElement('p'), { textContent: value, className: cls })
       const rows = friends.map(friend => {
         const online = isOnline(friend), song = online && friend.track
-        const element = row({ title: friend.name, thumb: song?.thumb }, !online ? 'Offline' : !song ? 'Online' : `${friend.playing ? '' : 'Paused: '}${song.title} – ${song.artist}`, '', () => friendMenu(element, friend))
+        const element = row({ title: friend.name, thumb: friend.face?.picture ?? song?.thumb }, !online ? 'Offline' : !song ? 'Online' : `${friend.playing ? '' : 'Paused: '}${song.title} – ${song.artist}`, '', () => friendMenu(element, friend))
         element.classList.add('friend')
         element.classList.toggle('offline', !online)
-        if (!song?.thumb) element.firstChild.textContent = [...friend.name][0].toUpperCase()
+        if (friend.face) element.firstChild.className = 'face'
+        else if (!song?.thumb) element.firstChild.textContent = [...friend.name][0].toUpperCase()
         return element
       })
       const waiting = pairing && !pairing.other
@@ -2037,7 +2125,7 @@
           ...(pairing.maker ? [textButton('Copy', () => copyCode(pairing.code))] : []),
           textButton('Cancel', stopPairing),
         ] : [...(friends.length ? [] : [words('See what your friends listen to, and listen together without a code.')]), add]),
-        ...(friends.length ? [optionRow('trayShow')] : []))
+        faceRow(), ...(friends.length ? [optionRow('trayShow')] : []))
     }
     callFriends()
 
@@ -2079,7 +2167,25 @@
       return element
     }
     function trackRow(track, action) {
-      const element = row(track, track.artist, track.length, action)
+      const element = row(track, '', track.length, action), under = element.querySelector('small'), album = track.links?.find(isAlbum)
+      // Not buttons, which can't be inside of another one. The keyboard has the same in the menu of the song.
+      const link = (name, open) => {
+        const part = Object.assign(document.createElement('span'), { textContent: name, title: name, className: 'link' })
+        part.onclick = event => {
+          event.stopPropagation()
+          open()
+        }
+        return part
+      }
+      let rest = track.artist ?? ''
+      for (const [name, id] of track.links ?? []) {
+        const place = rest.indexOf(name)
+        if (place < 0 || isAlbum([name, id])) continue
+        under.append(rest.slice(0, place), link(name, () => openArtist(id, name, wayBack())))
+        rest = rest.slice(place + name.length)
+      }
+      under.append(under.hasChildNodes() ? rest : link(rest, () => goTo(track, false, element)))
+      if (album) under.append(' • ', link(album[0], () => open(album[1], album[0], wayBack())))
       element.dataset.id = track.id
       markCurrent(element)
       return element
@@ -2107,7 +2213,27 @@
       sorting = undefined
     }
 
-    /** Draws a list page by page. `add` turns a page of raw items into rows. Returns whether all of it is on screen. */
+    /** Leads back to what is on screen now. A list comes back as it was, at the same place. */
+    function wayBack() {
+      if (document.body.classList.contains('playing')) return () => { library(); show('player') } // so that the button at the top leads to the library again
+      const box = $('list'), name = heading, view = viewing, sorter = sorting, { scrollTop, onscroll } = box, tabs = [...$('tabs').childNodes], rows = [...box.childNodes]
+      return () => {
+        show('browse', name)
+        viewing = view
+        sorting = view.sorter ?? sorter
+        rows.push(...view.missed ?? [])
+        delete view.missed
+        $('tabs').replaceChildren(...tabs)
+        box.replaceChildren(...rows.filter(row => !row.gone))
+        box.querySelectorAll('[data-id]').forEach(markCurrent)
+        Object.assign(box, { scrollTop, onscroll })
+        view.goOn?.()
+        drawQueue() // if it is the queue
+        if (view.failed) toast(`Couldn't load the whole list. ${view.failed}`)
+      }
+    }
+
+    /** Draws a list page by page. `add` turns a page of raw items into rows. Returns what `viewing` is for it, once all of it is loaded. */
     async function fill(id, empty, add, keepOld = false) {
       const mine = viewing = {}
       if (!keepOld) note('Loading…')
@@ -2115,16 +2241,19 @@
       try {
         await browse(id, async (items, header, editable) => {
           const rows = await add(items, header, editable)
-          if (viewing !== mine) return id.query ? new Promise(() => {}) : undefined // a search has no end, so stop there
+          if (viewing !== mine) { // the user may come back, see wayBack()
+            if (!id.query) return void (mine.missed ??= []).push(...rows)
+            await new Promise(goOn => { mine.goOn = goOn }) // a search has no end, so stop there
+          }
           if (!drawn && rows.length) $('list').replaceChildren()
           drawn += rows.length
           $('list').append(...rows)
           if (id.query) return nearEnd(mine)
         })
         if (viewing === mine && !drawn) note(empty)
-        return viewing === mine
+        return mine
       } catch (error) {
-        if (viewing !== mine) return
+        if (viewing !== mine) return void (mine.failed = error.message)
         if (error === SIGNED_OUT) return askSignIn(error.message)
         if (drawn) toast(`Couldn't load the whole list. ${error.message}`)
         else return new Promise(done => note(`Couldn't load this. ${error.message}`, 'Try again', () => done(fill(id, empty, add))))
@@ -2169,6 +2298,7 @@
           if (!await attempt(() => editPlaylist(tracks.playlist, change))) return
           if (last === track) last = tracks[tracks.indexOf(track) - 1] // the list goes on from there
           tracks.splice(tracks.indexOf(track), 1)
+          item.gone = true // wayBack() may hold it
           item.remove()
         }])
         return item
@@ -2201,13 +2331,14 @@
         playAll(tracks, name)
         show('player')
       })
-      const complete = await fill(id, 'Nothing playable in here.', (items, header, editable) => {
+      const view = await fill(id, 'Nothing playable in here.', (items, header, editable) => {
         if (editable && !tracks.playlist) {
           tracks.playlist = id
           tracks.sortable = editable.sortable
           if (tabs.isConnected) $('tabs').append(textButton('Rename', rename), textButton('Delete', remove))
         }
         const rows = addPage(items, header)
+        if (id.startsWith?.('MPREb')) for (const track of tracks) if (!track.links.some(isAlbum)) track.links.push([name, id]) // for the queue and the last songs
         if (tracks.length && !all.isConnected && tabs.isConnected) {
           // An album is known by another id there, which its page tells.
           const radio = id.startsWith?.('VL') ? id.replace('VL', 'RDAMPL') : find(header, 'playlistId').find(other => other.startsWith('RDAMPL'))
@@ -2218,12 +2349,14 @@
         return rows
       })
       // Only once all songs are there: "after the last one" would mean another place before.
-      if (complete && tracks.sortable && tracks.every(track => track.setId)) sorting = (track, before) => {
+      if (!view || !tracks.sortable || !tracks.every(track => track.setId)) return
+      view.sorter = (track, before) => {
         moveAfter(tracks, track, before)
         const next = tracks[tracks.indexOf(track) + 1]
         const change = { action: 'ACTION_MOVE_VIDEO_BEFORE', setVideoId: track.setId, movedSetVideoIdSuccessor: next?.setId }, mine = viewing
         attempt(() => editPlaylist(id, change)).then(done => { if (!done) redraw(mine, () => open(id, name, back)) })
       }
+      if (viewing === view) sorting = view.sorter
 
       async function rename() {
         const mine = viewing, title = await ask('New name of the playlist', 'Rename', name)
@@ -2245,6 +2378,21 @@
       return element
     }
     /** What an artist made. What YouTube Music suggests on their page is left out. */
+    /** Opens the page of a song's album or artist, or asks which artist. */
+    function goTo(track, album, anchor) {
+      return attempt(async () => {
+        const fits = link => isAlbum(link) === album
+        if (!track.links?.some(fits)) {
+          const song = find(await api('next', { videoId: track.id }), 'playlistPanelVideoRenderer')[0]
+          track.links = linksOf(song?.longBylineText)
+          if (!anchor.checkVisibility() || anchor === $('artist') && track !== current()) return // the user went somewhere else
+        }
+        const entries = track.links.filter(fits).map(([name, id]) => [name, () => (album ? open : openArtist)(id, name, wayBack())])
+        if (entries.length > 1) openMenu(anchor, entries)
+        else if (entries.length) entries[0][1]()
+        else toast(`YouTube Music has no page for ${album ? 'the album of ' : ''}"${album ? track.title : track.artist}"`)
+      })
+    }
     async function openArtist(id, name, back) {
       const again = () => openArtist(id, name, back)
       show('browse', name)

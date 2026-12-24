@@ -41,6 +41,7 @@ const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreen
 // Size of the panel and of the compact player, and the distance from the screen corner, in logical pixels.
 const SIZE: (f64, f64) = (364.0, 740.0);
 const COMPACT_SIZE: (f64, f64) = (364.0, 180.0);
+const AD_SIZE: (f64, f64) = (364.0, 380.0); // the compact player with room for YouTube's ad
 const MARGIN: f64 = 12.0;
 
 // Google's own list, from https://www.google.com/supported_domains. Sign-in passes through country domains.
@@ -211,7 +212,7 @@ fn anchor(window: &WebviewWindow) {
     };
     let (area, scale) = (monitor.work_area(), monitor.scale_factor());
     let margin = (MARGIN * scale) as i32;
-    let size = if COMPACT.get() { COMPACT_SIZE } else { SIZE };
+    let size = LOOK.get();
     let width = (size.0 * scale) as i32;
     let height = ((size.1 * scale) as i32).min(area.size.height as i32 - 2 * margin);
     let place = PhysicalPosition::new(
@@ -234,18 +235,39 @@ fn reachable(window: &WebviewWindow, place: PhysicalPosition<i32>) -> bool {
     })
 }
 
-/// `look` is two digits, whether the window is compact and whether it is detached, and then the place for it: "11,x,y".
+/// How far down the window can be with an ad in it, so that all of it is on the screen that has this place.
+fn lowest(window: &WebviewWindow, place: PhysicalPosition<i32>) -> i32 {
+    let monitors = window.available_monitors().unwrap_or_default();
+    let here = |monitor: &&tauri::Monitor| {
+        let (at, size) = (monitor.position(), monitor.size());
+        let x = place.x + (AD_SIZE.0 * monitor.scale_factor() / 2.0) as i32;
+        (at.x..at.x + size.width as i32).contains(&x) && (at.y..at.y + size.height as i32).contains(&(place.y + 20))
+    };
+    monitors.iter().find(here).map_or(place.y, |monitor| {
+        let area = monitor.work_area();
+        area.position.y + area.size.height as i32 - (AD_SIZE.1 * monitor.scale_factor()) as i32
+    })
+}
+
+/// `look` is two digits, whether the window is compact (2: with an ad) and whether it is detached, and then the place for it: "11,x,y".
 /// Without a place, a detached window stays where it is, unless its size changes.
 fn arrange(window: &WebviewWindow, look: &str) {
     let (look, place) = look.split_once(',').unwrap_or((look, ""));
-    let compact = look.starts_with('1');
-    let resized = COMPACT.replace(compact) != compact;
+    let size = match look.as_bytes().first() {
+        Some(b'1') => COMPACT_SIZE,
+        Some(b'2') => AD_SIZE,
+        _ => SIZE,
+    };
+    let resized = LOOK.replace(size) != size;
     DETACHED.set(look.ends_with('1'));
     if resized || !DETACHED.get() {
         anchor(window);
     }
     let place = place.split_once(',').and_then(|(x, y)| Some(PhysicalPosition::new(x.parse().ok()?, y.parse().ok()?)));
-    if let Some(place) = place.filter(|place| DETACHED.get() && reachable(window, *place)) {
+    if let Some(mut place) = place.filter(|place| DETACHED.get() && reachable(window, *place)) {
+        if size == AD_SIZE {
+            place.y = place.y.min(lowest(window, place));
+        }
         let _ = window.set_position(place);
     }
 }
@@ -307,8 +329,8 @@ thread_local! {
     static HAS_SONG: Cell<bool> = const { Cell::new(false) };
     /// Whether the window stays where the user puts it, instead of in the corner.
     static DETACHED: Cell<bool> = const { Cell::new(false) };
-    /// Whether the window is the small player.
-    static COMPACT: Cell<bool> = const { Cell::new(false) };
+    /// The size of the window, which tells whether it is the compact player.
+    static LOOK: Cell<(f64, f64)> = const { Cell::new(SIZE) };
     /// For the hotkey, which arrives as a message to the window.
     static APP: OnceCell<AppHandle> = const { OnceCell::new() };
 }

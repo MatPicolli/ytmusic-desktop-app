@@ -19,7 +19,8 @@ The songs and covers in these pictures are made up. They show version 0.5.
 - Shows your playlists and your saved songs, albums and artists. No home feed, no suggestions.
 - Creates, renames and deletes playlists, and adds songs to them or takes them out. New playlists are private.
 - Searches as you type, also without signing in: songs and artists (marked with a microphone), videos, albums, and playlists that other people made.
-- Shows an artist's songs, albums and videos: click them in the search, or click their name under the song that plays.
+- Shows an artist's songs, albums and videos: click them in the search, or click their name under a song.
+- Shows the album of each song in lists. Click it to open the album; the arrow at the top brings you back to the same place.
 - Plays a whole playlist or album with **Play all**.
 - Adds songs to the queue with **+ Add**. They play right after the current song. The **×** in the queue takes a song out again.
 - Shows the time a click on the time bar leads to, when the mouse is on it.
@@ -64,11 +65,13 @@ Both can play, pause, skip, jump within a song, and add songs. Both also see the
 
 You then see in **Listen together** what your friends are playing. Click a friend to play the same song, or to ask to listen together: they get a question on their screen, and don't need a code. The question doesn't take the keyboard away from what they are doing, and doesn't open over a full-screen app. It goes away after two minutes.
 
+**Your picture** shows a picture of yours in your friends' lists. The app makes a small copy of it (128 by 128 pixels) and sends only that, to your friends' PCs.
+
 **Friends see what I listen to** hides your song; your friends then only see that your app is open. Removing a friend also removes you from their list, if their app is open at that moment.
 
 #### How it connects
 
-The two apps talk through public [Nostr](https://github.com/nostr-protocol/nips) relays: nos.lol, relay.primal.net and relay.nostr.net. Songs and names are encrypted with a key made from the code or, for friends, with a random key that only your two PCs have. The relays can see both IP addresses and when messages are sent. With friends that is once a minute for as long as the app is open, and when your song changes or pauses, if friends can see it.
+The two apps talk through public [Nostr](https://github.com/nostr-protocol/nips) relays: nos.lol, relay.primal.net and relay.nostr.net. Songs, names and pictures are encrypted with a key made from the code or, for friends, with a random key that only your two PCs have. The relays can see both IP addresses and when messages are sent. With friends that is once a minute for as long as the app is open, and when your song changes or pauses, if friends can see it.
 
 ## Memory use
 
@@ -90,8 +93,8 @@ You sign in on Google's own page. The app never sees your password, and the logi
 - Each time it starts, the app asks GitHub for the newest version. GitHub can see your IP address.
 - Your library, search, radio and lyrics come from YouTube Music's private, undocumented API. A change on YouTube's side can break them.
 - That API, and playing music with the player hidden, may not fit YouTube's Terms of Service. Use it at your own risk.
-- Ads are not blocked. Without YouTube Premium they may play, and there is no video to skip them from.
-- Listening together depends on free public servers that promise nothing. An advertisement on one side puts the two out of step until it ends.
+- Ads are not blocked. YouTube alone decides whether a song gets one. When it does, YouTube's player comes to the front, so you can see the ad, click it, and skip it if YouTube allows that. The app never cuts an ad short: a song you choose meanwhile starts after it.
+- Listening together depends on free public servers that promise nothing. While an ad plays for the person who made the code, the music waits for the other one. An ad on the other side puts the two out of step until it ends.
 - Of a long shared queue, the other person sees the last 20 songs and about the next 80. If they press **Play all**, up to 100 songs are sent.
 - With an account that has more than one channel, the app always uses the main one.
 

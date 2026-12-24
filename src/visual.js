@@ -4,9 +4,24 @@
 const ASK_SOUND = '{"sound":1}'
 const BANDS = 32, WAVE = 128
 
+/** In YouTube's frame: tells the panel when an advertisement starts and ends. */
+function tellAds() {
+  const player = document.querySelector('.html5-video-player')
+  if (!player) return
+  removeEventListener('timeupdate', tellAds, true)
+  let told = false
+  const look = () => {
+    const ad = player.classList.contains('ad-showing')
+    if (ad !== told) parent.postMessage({ ad: told = ad }, 'https://music.youtube.com')
+  }
+  new MutationObserver(look).observe(player, { attributeFilter: ['class'] })
+  look()
+}
+
 /** In YouTube's frame: answers the panel with how the music sounds now. Doesn't change what is played. */
 function hear() {
   if (location.hostname !== 'www.youtube.com' || !location.pathname.startsWith('/embed/')) return
+  addEventListener('timeupdate', tellAds, true) // the player isn't there yet
   let context, meter, video, stream, track, input, tired
   // From 40 Hz to 16 kHz, each band as many times higher than the one before, like the ear hears it.
   const edge = i => Math.round(40 * 400 ** (i / BANDS) / (context.sampleRate / meter.fftSize))
