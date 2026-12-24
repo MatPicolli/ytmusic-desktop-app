@@ -60,6 +60,10 @@ const BUTTONS: [Action; 4] = [Action::Previous, Action::Toggle, Action::Next, Ac
 const WHEEL_CLICK: i32 = 120;
 /// Width and height of the cover that the page sends.
 const COVER: i32 = 64;
+/// For the pill while there is no cover.
+const NO_COLOR: u32 = 0x606060;
+/// Between the end of a song that scrolls through the pill and its beginning.
+const PILL_GAP: f32 = 40.0;
 
 /// What the user chose on the Settings page. panel.js has the starting values and sends them at once.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -76,6 +80,8 @@ struct Options {
     /// Whether resting the mouse on an arrow shows the song it leads to, and for how many milliseconds.
     tips: bool,
     tip_delay: u32,
+    /// The song in a pill with the color of its cover, and the buttons only under the mouse.
+    pill: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -103,6 +109,10 @@ thread_local! {
     static AROUND: RefCell<[[Vec<u16>; 2]; 2]> = RefCell::default();
     static OPTIONS: Cell<Options> = Cell::default();
     static COVER_PIXELS: RefCell<Vec<u32>> = const { RefCell::new(Vec::new()) };
+    /// The strongest color of the cover, as 0xRRGGBB.
+    static COLOR: Cell<u32> = const { Cell::new(NO_COLOR) };
+    /// Whether the song is too long for the pill, so that it has to scroll.
+    static LONG: Cell<bool> = const { Cell::new(false) };
     static SONG: RefCell<Vec<u16>> = const { RefCell::new(Vec::new()) };
     /// When the song last started to scroll by, or None while the buttons show.
     static SCROLL: Cell<Option<Instant>> = const { Cell::new(None) };
@@ -275,8 +285,12 @@ pub fn set_song(playing: bool, volume: i32, song: &str) {
     let changed = SONG.with_borrow(|old| *old != song);
     SONG.set(song);
     if !has_song() {
+        COLOR.set(NO_COLOR);
         AROUND.take(); // the page started again, for example after signing out
         stop_scroll(WINDOW.get()); // DrawTextW crashes on an empty text
+    } else if changed && OPTIONS.get().pill {
+        stop_scroll(WINDOW.get());
+        NEXT_SCROLL.set(Instant::now() + OPTIONS.get().delay); // its beginning first
     } else if changed && SCROLL.get().is_some() {
         SCROLL.set(Some(Instant::now())); // the new song comes in from the right
     }
@@ -308,7 +322,7 @@ fn redraw() {
 
 fn read_options(numbers: &str) -> Option<Options> {
     let numbers: Vec<u32> = numbers.split(',').map(|n| n.parse().ok()).collect::<Option<_>>()?;
-    let [song, cover, delay, speed, step, stacked, tips, tip_delay] = numbers[..] else {
+    let [song, cover, delay, speed, step, stacked, tips, tip_delay, style] = numbers[..] else {
         return None;
     };
     Some(Options {
@@ -320,13 +334,16 @@ fn read_options(numbers: &str) -> Option<Options> {
         stacked: stacked == 1,
         tips: tips == 1,
         tip_delay,
+        pill: style == 1,
     })
 }
 
 pub fn set_options(numbers: &str) {
     if let Some(options) = read_options(numbers) {
         OPTIONS.set(options);
+        stop_scroll(WINDOW.get()); // the styles don't scroll the same way
         NEXT_SCROLL.set(Instant::now() + options.delay);
+        redraw();
     }
 }
 
@@ -337,13 +354,61 @@ pub fn set_cover(pixels: &str) {
     COVER_PIXELS.set(if pixels.len() == (COVER * COVER) as usize { pixels } else { Vec::new() });
 }
 
+/// `color` has 6 hex digits, or none without a cover.
+pub fn set_color(color: &str) {
+    COLOR.set(u32::from_str_radix(color, 16).ok().filter(|_| color.len() == 6).unwrap_or(NO_COLOR));
+    redraw();
+}
+
+/// The colors of the pill and of what is written on it, for this color of a cover. They are always easy to read.
+fn pill_colors(color: u32) -> (u32, u32) {
+    let [_, parts @ ..] = color.to_be_bytes();
+    let scaled = |by: f32| parts.iter().fold(0, |all, part| all << 8 | (f32::from(*part) * by).round().min(255.0) as u32);
+    // How bright it looks, from 0 to 1.
+    let [red, green, blue] = parts.map(|part| (f32::from(part) / 255.0).powf(2.2));
+    let light = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    let strongest = parts.into_iter().max().unwrap_or(0);
+    let weakest = parts.into_iter().min().unwrap_or(0);
+    if weakest > 215 {
+        (scaled(215.0 / f32::from(weakest)), 0x000000) // or it can't be told from a light taskbar
+    } else if light > 0.4 {
+        (color, 0x000000)
+    } else if light > 0.17 {
+        (scaled((0.17 / light).powf(1.0 / 2.2)), 0xFFFFFF) // a little darker, for white letters
+    } else if strongest < 96 {
+        (if strongest == 0 { NO_COLOR } else { scaled(96.0 / f32::from(strongest)) }, 0xFFFFFF) // or it can't be told from the taskbar
+    } else {
+        (color, 0xFFFFFF)
+    }
+}
+
+/// A round sign with a play symbol, like the one of YouTube Music: how much of a pixel it covers, from 0 to 1.
+fn sign(x: i32, y: i32, size: i32) -> f32 {
+    let half = size as f32 / 2.0;
+    let (x, y) = ((x as f32 + 0.5) / half - 1.0, (y as f32 + 0.5) / half - 1.0); // -1 to 1
+    let covers = |inside: f32| (inside * half + 0.5).clamp(0.0, 1.0);
+    let away = x.hypot(y);
+    let ring = covers(0.07 - (away - 0.68).abs());
+    let play = covers((x + 0.22).min(0.511 * (0.42 - x) - 0.86 * y.abs()));
+    covers(1.0 - away) * (1.0 - ring.max(play))
+}
+
+/// A pixel with `ink` on `color`, where `covered` is how much of it the ink takes, and `inside` how much of it there is.
+fn pill_pixel((color, ink): (u32, u32), covered: f32, inside: f32) -> u32 {
+    let part = |shift: u32| {
+        let [back, front] = [color, ink].map(|color| (color >> shift & 0xFF) as f32);
+        (((back + (front - back) * covered) * inside).round() as u32) << shift
+    };
+    ((inside * 255.0).round() as u32) << 24 | part(16) | part(8) | part(0)
+}
+
 fn has_song() -> bool {
     SONG.with_borrow(|song| !song.is_empty())
 }
 
 /// Whether the song shows above the buttons now.
 fn stacked() -> bool {
-    OPTIONS.get().stacked && has_song()
+    OPTIONS.get().stacked && !OPTIONS.get().pill && has_song()
 }
 
 /// Height of the song's row while it is above the buttons.
@@ -464,7 +529,7 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
                     SHOW_VOLUME.set(false);
                 }
                 if w.0 == EVERY_SECOND
-                    && (mouse_away(window) && OPTIONS.get().song || stacked())
+                    && (mouse_away(window) && if OPTIONS.get().pill { LONG.get() } else { OPTIONS.get().song } || stacked())
                     && SCROLL.get().is_none()
                     && PLAYING.get()
                     && has_song()
@@ -567,15 +632,21 @@ fn popup_pixel(x: i32, y: i32, width: i32, height: i32, scale: f32, light: bool,
     ((alpha * 255.0) as u32) << 24 | grey * 0x010101
 }
 
-/// Opacity (0 to 255) of the rounded box at a pixel, before the icons are added. The tab is left of 0.
-fn box_alpha(x: i32, y: i32, width: i32, height: i32, scale: f32, hovered: bool) -> u8 {
-    let mut edge = edge(x, y, width, height, 10.0 * scale);
+/// Like `edge`, for the box together with its tab, which is left of 0.
+fn box_edge(x: i32, y: i32, width: i32, height: i32, radius: f32, scale: f32) -> f32 {
+    let edge = edge(x, y, width, height, radius);
     let tab = tab_width(scale);
     if tab > 0 {
         // It reaches into the box, so that there is no line between them.
         let (tab_height, inside) = ((26.0 * scale).round() as i32, (10.0 * scale) as i32);
-        edge = edge.min(self::edge(x + tab, y - (height - tab_height) / 2, tab + inside, tab_height, 4.0 * scale));
+        return edge.min(self::edge(x + tab, y - (height - tab_height) / 2, tab + inside, tab_height, 4.0 * scale));
     }
+    edge
+}
+
+/// Opacity (0 to 255) of the rounded box at a pixel, before the icons are added. The tab is left of 0.
+fn box_alpha(x: i32, y: i32, width: i32, height: i32, scale: f32, hovered: bool) -> u8 {
+    let edge = box_edge(x, y, width, height, 10.0 * scale, scale);
     let inside = (0.5 - edge).clamp(0.0, 1.0);
     let border = inside * (edge + 0.5 + scale).clamp(0.0, 1.0);
     let fill = if hovered { 46.0 } else { 16.0 };
@@ -638,13 +709,17 @@ unsafe fn draw(window: HWND) -> Result<()> {
             let scroll = SCROLL.get();
             let cover = COVER_PIXELS.with_borrow(|pixels| pixels.clone());
             let stacked = stacked();
-            let show_song = stacked || scroll.is_some();
-            let show_cover = show_song && OPTIONS.get().cover && !cover.is_empty();
+            let pill = OPTIONS.get().pill;
+            let show_song = if pill { has_song() && HOVER.get() == NONE } else { stacked || scroll.is_some() };
+            let show_cover = show_song && !pill && OPTIONS.get().cover && !cover.is_empty();
             let song_height = if stacked { song_row(height, scale) } else { height };
             // The cover's place in the box. Above the buttons it has to stay clear of the round corner.
             let (cover_left, cover_top) = if stacked { (px(8.0), px(3.0)) } else { (px(5.0), px(5.0)) };
             let side = if stacked { song_height - px(4.0) } else { height - 2 * cover_top };
-            let song_left = if show_cover { cover_left + side } else { 0 };
+            // In the pill, the round sign is left of the song.
+            let (sign_left, sign_size) = (height * 9 / 25, height * 3 / 5);
+            let song_left = if pill { height * 6 / 5 } else if show_cover { cover_left + side } else { 0 };
+            let song_right = width - height / 3; // of the pill
             let make_font = |size: f32, name: PCWSTR| CreateFontW(
                 -px(size),
                 0,
@@ -676,13 +751,27 @@ unsafe fn draw(window: HWND) -> Result<()> {
                 let mut area = RECT::default();
                 DrawTextW(dc, &mut song, &mut area, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
                 let length = area.right;
+                let moved = |start: Instant| px(start.elapsed().as_secs_f32() * OPTIONS.get().speed as f32);
+                if pill {
+                    LONG.set(length > song_right - song_left);
+                }
                 let left = match scroll {
-                    Some(start) => width - px(start.elapsed().as_secs_f32() * OPTIONS.get().speed as f32),
+                    Some(start) if pill => song_left - moved(start),
+                    Some(start) => width - moved(start),
+                    None if pill => song_left,
                     None => song_left + px(8.0), // paused: it stands still
                 };
                 area = RECT { left, top, right: left + length, bottom: top + song_height };
                 DrawTextW(dc, &mut song, &mut area, DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-                if scroll.is_some() && area.right < song_left {
+                if pill && scroll.is_some() {
+                    // It leaves at one end and comes back at the other. There it stands still for a while.
+                    let round = length + px(PILL_GAP);
+                    area = RECT { left: left + round, right: left + round + length, ..area };
+                    DrawTextW(dc, &mut song, &mut area, DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+                    if area.left <= song_left {
+                        stop_scroll(window);
+                    }
+                } else if scroll.is_some() && area.right < song_left {
                     if PLAYING.get() && (stacked || OPTIONS.get().song) {
                         SCROLL.set(Some(Instant::now())); // once more
                     } else {
@@ -737,6 +826,7 @@ unsafe fn draw(window: HWND) -> Result<()> {
 
             let light = light_taskbar();
             let ink = if light { 0 } else { 0x010101 };
+            let colors = pill_colors(COLOR.get());
             let pixels =
                 std::slice::from_raw_parts_mut(pixels.cast::<u32>(), (full_width * (top + height)) as usize);
             for (i, pixel) in pixels.iter_mut().enumerate() {
@@ -744,6 +834,25 @@ unsafe fn draw(window: HWND) -> Result<()> {
                 if y < 0 {
                     let y = y + top;
                     *pixel = if y < popup { popup_pixel(x, y, width, popup, scale, light, *pixel & 0xFF) } else { 0 };
+                    continue;
+                }
+                if pill {
+                    let mut covered = (*pixel & 0xFF) as f32 / 255.0;
+                    if show_song && x >= 0 {
+                        // The song fades out before the sign, and at the other end if there is more of it.
+                        let left = (x - song_left + px(8.0)) as f32 / px(8.0) as f32;
+                        let right = if LONG.get() { (song_right - x) as f32 / px(26.0) as f32 } else { 1.0 };
+                        covered *= left.min(right).clamp(0.0, 1.0);
+                        if (0..sign_size).contains(&(x - sign_left)) {
+                            covered = sign(x - sign_left, y - (height - sign_size) / 2, sign_size);
+                        }
+                    } else if x >= 0 && HOVER.get() == (x / button) as usize {
+                        let (gap, size) = (px(3.0), height - 2 * px(3.0));
+                        let round = edge(x % button - gap, y - gap, button - 2 * gap, size, size as f32 / 2.0);
+                        covered = covered.max(0.18 * (0.5 - round).clamp(0.0, 1.0));
+                    }
+                    let inside = (0.5 - box_edge(x, y, width, height, height as f32 / 2.0, scale)).clamp(0.0, 1.0);
+                    *pixel = pill_pixel(colors, covered, inside);
                     continue;
                 }
                 let in_song = show_song && x >= 0 && y < song_height;
@@ -813,13 +922,50 @@ mod tests {
 
     #[test]
     fn reads_options() {
-        let options = read_options("1,0,5,60,5,1,1,500").unwrap();
-        assert!(options.song && !options.cover && options.stacked && options.tips);
+        let options = read_options("1,0,5,60,5,1,1,500,0").unwrap();
+        assert!(options.song && !options.cover && options.stacked && options.tips && !options.pill);
+        assert!(read_options("1,0,5,60,5,1,1,500,1").unwrap().pill);
         assert_eq!((options.delay.as_secs(), options.speed, options.volume_step, options.tip_delay), (5, 60, 5, 500));
-        assert_eq!(read_options("1,1,5,0,0,0,0,0").unwrap().speed, 20); // 0 would never finish scrolling
-        for bad in ["", "1,1,5,60,5,0,1", "1,1,-5,60,5,0,1,500", "1,1,5,60,5,0,1,500,9", "a,b,c,d,e,f,g,h"] {
+        assert_eq!(read_options("1,1,5,0,0,0,0,0,0").unwrap().speed, 20); // 0 would never finish scrolling
+        for bad in ["", "1,1,5,60,5,0,1,500", "1,1,-5,60,5,0,1,500,0", "1,1,5,60,5,0,1,500,0,9", "a,b,c,d,e,f,g,h,i"] {
             assert_eq!(read_options(bad), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn the_pill_can_always_be_read() {
+        let light = |color: u32| {
+            let [_, red, green, blue] = color.to_be_bytes().map(|part| {
+                let part = f32::from(part) / 255.0;
+                if part <= 0.04045 { part / 12.92 } else { ((part + 0.055) / 1.055).powf(2.4) }
+            });
+            0.2126 * red + 0.7152 * green + 0.0722 * blue
+        };
+        for i in 0..4096u32 {
+            let cover = [i >> 8, i >> 4 & 15, i & 15].iter().fold(0, |all, part| all << 8 | part * 17);
+            let (color, ink) = pill_colors(cover);
+            let (a, b) = (light(color), light(ink));
+            assert!((a.max(b) + 0.05) / (a.min(b) + 0.05) >= 4.5, "{cover:06x} {color:06x} {ink:06x}");
+        }
+        assert_eq!(pill_colors(0xAA0000), (0xAA0000, 0xFFFFFF)); // as it is
+        assert_eq!(pill_colors(0xFFE040), (0xFFE040, 0x000000));
+        assert_eq!(pill_colors(0xFFFFFF), (0xD7D7D7, 0x000000));
+        assert_eq!(pill_colors(0x0A0A26), (0x191960, 0xFFFFFF));
+        assert_eq!(pill_colors(0), (NO_COLOR, 0xFFFFFF));
+        for bad in ["", "12345", "1234567", "xxxxxx"] {
+            set_color("aa0000");
+            set_color(bad);
+            assert_eq!(COLOR.get(), NO_COLOR, "{bad}");
+        }
+    }
+
+    #[test]
+    fn mixes_the_pixels_of_the_pill() {
+        let colors = (0x800000, 0xFFFFFF);
+        assert_eq!([0.0, 1.0].map(|covered| pill_pixel(colors, covered, 1.0)), [0xFF80_0000, 0xFFFF_FFFF]);
+        assert_eq!(pill_pixel(colors, 0.0, 0.5), 0x8040_0000); // Windows wants the colors already dimmed
+        assert_eq!(pill_pixel(colors, 1.0, 0.0), 0);
+        assert_eq!([sign(0, 0, 22), sign(11, 11, 22), sign(1, 11, 22)], [0.0, 0.0, 1.0]); // outside, the symbol, the rim
     }
 
     #[test]
@@ -828,8 +974,9 @@ mod tests {
         SCROLL.set(Some(Instant::now()));
         set_song(true, 50, "Other");
         assert!(SCROLL.get().is_some());
+        COLOR.set(0xAA0000);
         set_song(false, 50, "");
-        assert!(SCROLL.get().is_none());
+        assert!(SCROLL.get().is_none() && COLOR.get() == NO_COLOR);
     }
 
     #[test]

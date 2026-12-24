@@ -49,6 +49,8 @@ Close the panel and the music goes on, with a mini-player on the taskbar:
 - A few seconds after the mouse leaves it, the song scrolls across it with its cover, until the mouse is back on it.
 - It goes away while the taskbar can't be seen, for example behind a full-screen game.
 
+It has a second style, **Song in its color** in Settings: a pill in the color of the song's cover, with the song's name on it. The buttons take its place while the mouse is on it.
+
 How soon the song shows, how fast it scrolls and more can be changed in Settings (the button with the sliders). That is also where you can make the song always show above the buttons, start the app with Windows, and sign out.
 
 ### Listen together

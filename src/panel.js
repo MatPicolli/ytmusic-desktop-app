@@ -68,10 +68,11 @@
       traySounds: ['Volume, 0 for none', 40, 0, 100],
     },
     'Mini-player': {
+      trayStripStyle: ['Style', 0, ['Buttons', 'Song in its color']],
       trayStack: ['Always show the song, above the buttons', 0],
       traySong: ['Show the song while the mouse is elsewhere', 1],
       trayCover: ['Show its cover too', 1],
-      trayRest: ['Seconds until it shows after the mouse leaves', 5, 1, 600],
+      trayRest: ['Seconds until the song scrolls after the mouse leaves', 5, 1, 600],
       traySpeed: ['Scrolling speed', 60, 20, 300],
       trayStep: ['Volume change per wheel click', 5, 1, 50],
     },
@@ -213,6 +214,7 @@
   .group { display: flow-root; margin: 0 8px 16px; border-radius: 14px; background: var(--tint) } .group h3 { padding: 12px 14px 2px; font-size: 13px; font-weight: 600; opacity: .7 }
   .group > :not(h3) { padding: 0 14px } .group .option input:is([type=number], [type=text]) { background: var(--bg) }
   .group button, #ask button { height: 32px; padding: 0 14px; background: var(--bg) } .option span { min-width: 0; overflow: hidden; text-overflow: ellipsis }
+  .pill .option.buttons { display: none } /* only for the other style of the mini-player */
   .group p { padding-block: 6px; line-height: 1.5; user-select: text } .group > button { margin: 6px 14px 14px; padding: 0 16px } .group .field { margin: 6px 14px 4px; width: calc(100% - 28px); background: var(--bg) }
   .group > .row { height: 56px; margin: 0; padding: 0 14px; background: none }
   .friend i, .row .face, .face { border-radius: 50% } .fields .face { width: 32px; height: 32px }
@@ -601,7 +603,7 @@
     /** The cover for the taskbar strip: 64 by 64 pixels, 6 hex digits each. Empty when it can't be loaded. */
     let coverColors // of the current song, for the visualizer
     async function sendCover(track) {
-      let pixels = '', colors
+      let pixels = '', colors, color = ''
       try {
         const image = new Image(), pen = new OffscreenCanvas(64, 64).getContext('2d')
         image.crossOrigin = 'anonymous'
@@ -613,10 +615,12 @@
         pen.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, 64, 64)
         const data = pen.getImageData(0, 0, 64, 64).data
         colors = colorsOf(data)
+        color = strongColors(data, -1)[0].map(value => Math.round(value).toString(16).padStart(2, '0')).join('')
         for (let i = 0; i < data.length; i += 4) pixels += (data[i] << 16 | data[i + 1] << 8 | data[i + 2]).toString(16).padStart(6, '0')
       } catch {}
       if (track !== current()) return
       tellApp('cover', pixels)
+      tellApp('color', color)
       coverColors = colors
       redrawVisual()
     }
@@ -1261,7 +1265,8 @@
       document.documentElement.classList.toggle('wavy', option('trayWave') === 1)
       drawAccent()
       tellApp('glass', `${option('trayGlass')}${option('trayDark')}`)
-      tellApp('options', ['traySong', 'trayCover', 'trayRest', 'traySpeed', 'trayStep', 'trayStack', 'trayTips', 'trayTipRest'].map(option))
+      tellApp('options', ['traySong', 'trayCover', 'trayRest', 'traySpeed', 'trayStep', 'trayStack', 'trayTips', 'trayTipRest', 'trayStripStyle'].map(option))
+      document.documentElement.classList.toggle('pill', option('trayStripStyle') === 1)
       tellApp('strip', localStorage.trayStripScreen ?? 0)
       tellApp('hotkey', option('trayHotkey') ? hotkey().slice(0, 2) : '')
     }
@@ -1282,7 +1287,9 @@
         queueChanged()
         songChanged()
       }
-      return line(label, input)
+      const element = line(label, input)
+      element.classList.toggle('buttons', ['trayStack', 'traySong', 'trayCover'].includes(name))
+      return element
     }
     /** A line of a group: a text with something at its right end. */
     function line(label, end) {

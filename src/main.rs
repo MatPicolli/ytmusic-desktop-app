@@ -569,6 +569,7 @@ fn main() {
                             }
                             Some(("options", numbers)) => strip::set_options(numbers),
                             Some(("cover", pixels)) => strip::set_cover(pixels),
+                            Some(("color", color)) => strip::set_color(color),
                             _ => {}
                         }
                         return false;

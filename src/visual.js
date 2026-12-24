@@ -86,8 +86,8 @@ const PALETTES = {
 }
 const CHANGES = ['None', 'Spectrum shift', 'Morph']
 
-/** Four colors, from dark to bright, that stand out in a picture. `data` has 4 numbers for each pixel. */
-function colorsOf(data) {
+/** One to three colors that stand out in a picture, the strongest first. `data` has 4 numbers for each pixel. Leaves out what is darker than `least`. */
+function strongColors(data, least = 40) {
   const bins = new Map()
   for (let i = 0; i < data.length; i += 4) {
     const key = data[i] >> 5 << 6 | data[i + 1] >> 5 << 3 | data[i + 2] >> 5, bin = bins.get(key) ?? [0, 0, 0, 0]
@@ -96,13 +96,17 @@ function colorsOf(data) {
   const found = [...bins.values()].map(([red, green, blue, count]) => {
     const color = [red / count, green / count, blue / count], top = Math.max(...color)
     return { color, top, score: count * (.1 + (top - Math.min(...color)) / 255) } // few strong pixels count as much as many gray ones
-  }).filter(({ top }) => top > 40).sort((a, b) => b.score - a.score)
+  }).filter(({ top }) => top > least).sort((a, b) => b.score - a.score)
   const chosen = []
   for (const { color, score } of found) {
     const isOther = chosen.every(other => Math.hypot(...color.map((value, n) => value - other[n])) > 70)
     if (chosen.length < 3 && isOther && score > found[0].score * .05) chosen.push(color)
   }
-  if (!chosen.length) chosen.push([170, 170, 170]) // all black
+  return chosen.length ? chosen : [[170, 170, 170]] // all black
+}
+/** Four colors of a picture, from dark to bright. */
+function colorsOf(data) {
+  const chosen = strongColors(data)
   const main = chosen[0], light = color => color[0] * .3 + color[1] * .6 + color[2] * .1
   while (chosen.length < 3) chosen.push(main.map(value => value + (255 - value) * .35 * chosen.length))
   const reach = (color, top) => color.map(value => value * top / Math.max(...color))
