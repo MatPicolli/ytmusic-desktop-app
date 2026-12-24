@@ -299,7 +299,7 @@ fn put(window: &WebviewWindow, screen: Screen, (x, y): (i32, i32)) {
         let _ = window.set_size(PhysicalSize::new(width, height));
     }
     let _ = window.set_position(PhysicalPosition::new(x, y));
-    let zoom = screen.zoom(look.zoom);
+    let zoom = screen.zoom(look.zoom, look.size.1);
     if ZOOM.replace(zoom) != zoom {
         let _ = window.set_zoom(zoom);
     }
@@ -355,7 +355,7 @@ fn settle(window: &WebviewWindow) {
     let at = (at.x, at.y);
     if look.detached {
         // Another monitor may have room for less or for more of it.
-        if let Some(screen) = screen_at(window, at) && (screen.fit(look.size, look.zoom) != (size.width as i32, size.height as i32) || screen.zoom(look.zoom) != ZOOM.get()) {
+        if let Some(screen) = screen_at(window, at) && (screen.fit(look.size, look.zoom) != (size.width as i32, size.height as i32) || screen.zoom(look.zoom, look.size.1) != ZOOM.get()) {
             put(window, screen, screen.keep(at, screen.fit(look.size, look.zoom)));
         }
         return;
@@ -389,13 +389,16 @@ fn screen_at(window: &WebviewWindow, (x, y): (i32, i32)) -> Option<Screen> {
 fn arrange(window: &WebviewWindow, look: &str) {
     let Some((look, place)) = read_look(look) else { return };
     let old = LOOK.replace(look);
+    let mut zooms = ZOOMS.get();
+    let before = std::mem::replace(&mut zooms[usize::from(look.size != SIZE)], look.zoom);
+    ZOOMS.set(zooms);
     let released = !look.detached && Look { detached: true, ..look } == old;
     if released {
         return glide(window); // from the pin
     }
     if look.detached && let Some(place) = place && let Some(screen) = screen_at(window, place) {
         // Bigger than when it was put there, so all of it has to stay on the screen.
-        let grown = look.size == AD_SIZE || old.zoom != look.zoom;
+        let grown = look.size == AD_SIZE || before != 0.0 && before != look.zoom;
         return put(window, screen, if grown { screen.keep(place, screen.fit(look.size, look.zoom)) } else { place });
     }
     if (Look { detached: false, ..look }) != old {
@@ -477,6 +480,8 @@ thread_local! {
     /// Whether a song has been opened. Until then the strip's buttons open the panel instead.
     static HAS_SONG: Cell<bool> = const { Cell::new(false) };
     static LOOK: Cell<Look> = const { Cell::new(Look { size: SIZE, detached: false, corner: 0, screen: 0, zoom: 1.0 }) };
+    /// The zoom that the player and the compact player had when they were last shown, or 0.
+    static ZOOMS: Cell<[f64; 2]> = const { Cell::new([0.0; 2]) };
     /// How much the page is enlarged now.
     static ZOOM: Cell<f64> = const { Cell::new(1.0) };
     /// For the hotkey, which arrives as a message to the window.

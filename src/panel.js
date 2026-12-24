@@ -18,6 +18,8 @@
   const ICONS = {
     close: icon('M6 6l12 12M18 6L6 18', LINE),
     back: icon('M15 5l-7 7 7 7', LINE),
+    ahead: icon('M9 5l7 7-7 7', LINE),
+    unheard: icon('M12 3l2 6.500 6.500 2.500-6.500 2.500-2 6.500-2-6.500L3.500 12l6.500-2.500z', LINE),
     library: icon('M4 5v14M9 5v14M14 5.5l5 13.5', LINE),
     note: icon('M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', LINE),
     dislike: icon('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12h8', LINE),
@@ -52,8 +54,13 @@
       trayDark: ['Dark theme', 0],
       trayGlass: ['Translucent window', 0],
       trayScale: ['Size of the player (DPI scale)', 2, SCALES],
+      trayCompactScale: ['Size of the compact player (DPI scale)', 2, SCALES],
       trayZoom: ['Enlarge covers under the mouse', 1],
       trayWave: ['Compact player: wavy line for the played part', 0],
+      trayFade: ['Compact player: transparency of the text without the mouse, in percent', 60, 0, 100],
+    },
+    Library: {
+      traySessions: ['Show Sessions, mixes made for you', 1],
     },
     Visualizer: {
       trayVisualStyle: ['Style', 0, STYLES],
@@ -90,6 +97,7 @@
   }
   const OPTIONS = Object.assign({}, ...Object.values(SETTINGS))
   const option = name => Number(localStorage[name] ?? OPTIONS[name][1])
+  localStorage.trayCompactScale ??= option('trayScale') // until 0.8.1 it was the same for both
 
   const button = (id, label, cls = '') => `<button type="button" id="${id}" class="${cls}" aria-label="${label}" title="${label}">${ICONS[id] ?? ''}</button>`
 
@@ -211,8 +219,10 @@
   .row div { min-width: 0; width: 100%; display: grid } .row b { font-weight: 500 } .row small { opacity: .7 }
   .row[aria-current=true] b { color: var(--accent) }
   .link:hover { text-decoration: underline }
-  .group { display: flow-root; margin: 0 8px 16px; border-radius: 14px; background: var(--tint) } .group h3 { padding: 12px 14px 2px; font-size: 13px; font-weight: 600; opacity: .7 }
-  .group > :not(h3) { padding: 0 14px } .group .option input:is([type=number], [type=text]) { background: var(--bg) }
+  .group { display: flow-root; margin: 0 8px 16px; border-radius: 14px; background: var(--tint) } .group > :is(h3, summary) { padding: 12px 14px 2px; font-size: 13px; font-weight: 600; opacity: .7 }
+  summary { display: flex; align-items: center; justify-content: space-between; cursor: pointer; border-radius: 14px; outline-offset: -2px !important } summary:hover { opacity: 1 !important } details:not([open]) > summary { padding-bottom: 12px !important }
+  summary svg { flex: none; width: 16px; height: 16px; transition: rotate .15s } [open] > summary svg { rotate: 90deg }
+  .group > :not(h3, summary) { padding: 0 14px } .group .option input:is([type=number], [type=text]) { background: var(--bg) }
   .group button, #ask button { height: 32px; padding: 0 14px; background: var(--bg) } .option span { min-width: 0; overflow: hidden; text-overflow: ellipsis }
   .pill .option.buttons { display: none } /* only for the other style of the mini-player */
   .group p { padding-block: 6px; line-height: 1.5; user-select: text } .group > button { margin: 6px 14px 14px; padding: 0 16px } .group .field { margin: 6px 14px 4px; width: calc(100% - 28px); background: var(--bg) }
@@ -228,6 +238,11 @@
   ::-webkit-color-swatch-wrapper { padding: 0 } ::-webkit-color-swatch { border: 1px solid var(--line); border-radius: 50% }
   .option input[type=text] { width: 140px !important; text-align: center; cursor: pointer }
   .option input:is([type=number], [type=text]) { width: 72px; height: 32px; padding: 0 8px; border: 0; border-radius: 10px; background: var(--tint); font: inherit; color: inherit }
+  /* Sessions: cards side by side above the playlists. */
+  .mixes { display: flex; gap: 6px; overflow-x: auto; margin: 0 4px 6px; scrollbar-width: none; scroll-snap-type: x; scroll-behavior: smooth }
+  .mix { flex: none; width: 112px; height: auto; padding: 4px; display: flex; flex-direction: column; align-items: stretch; text-align: left; border-radius: 12px; scroll-snap-align: start; outline-offset: -2px !important }
+  .mix :is(img, i) { display: grid; place-items: center; width: 104px; height: 104px; margin-bottom: 5px; border-radius: 9px; object-fit: cover; background: var(--tint) } .mix svg { width: 40px; height: 40px; opacity: .7 }
+  .mix b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; font-weight: 500; line-height: 17px } .mix small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .7 }
   .note { padding: 40px 24px; text-align: center; line-height: 1.5 }
   .note button { margin: 18px auto 0; padding: 0 20px; background: var(--ink); color: var(--bg); font-weight: 600 }
   #menu, #ask { border: 1px solid var(--line); border-radius: 14px; background: var(--bg); color: inherit; box-shadow: 0 6px 24px #0004 }
@@ -252,12 +267,16 @@
   .compact #play { position: relative; z-index: 1 /* the names swipe by behind it */; order: 2; width: 48px; height: 48px } .compact #play svg { width: 26px; height: 26px }
   .compact #previous { order: 3 } .compact #disc { order: 4; position: static; width: 242px; height: 20px } .compact #ring { position: relative; display: block } .compact #next { order: 5 }
   .compact :is(#shuffle, #dislike, #like, #repeat, #queue, #volume) { height: 32px; opacity: .85 } .compact .on { opacity: 1 !important }
-  .compact #shuffle { order: 6 } .compact #dislike { order: 7 } .compact :is(#times, #level) { order: 8; width: 96px; padding: 0; line-height: 32px; height: 32px }
+  .compact #shuffle { order: 6 } .compact #dislike { order: 7 } .compact :is(#times, #level) { order: 8; width: 96px; padding: 0; line-height: 26px; height: 26px; text-align: center }
   .compact #times span { color: inherit } .compact #player:has(#level:not([hidden])) #times { display: none }
   .compact #like { order: 9 } .compact #repeat { order: 10 } .compact #queue { order: 11 } .compact #volume { order: 12 }
+  /* Without the mouse, what is in front of the cover steps back. Not opacity, which some of it has already. */
+  .compact :is(header, .names, .controls > *, #times, #level, #ring, #wave) { transition: filter .15s, background-color .15s, color .15s, opacity .15s }
+  .compact:not(.ad) body:not(:hover, :has(:focus-visible)) :is(header, .names, .controls > *, #times, #level, #ring, #wave) { filter: opacity(calc(1 - var(--fade))); transition: filter .4s .3s }
+  .compact:not(.ad) body:not(:hover, :has(:focus-visible)) #cover { --seen: var(--fade); transition: opacity .4s .3s }
   .compact #words { transition: none } /* it would cover the buttons while it fades */
-  .compact #cover:has(#visual:not([hidden])) { opacity: .16 !important } /* it moves behind the words */
-  .compact #cover { inset: 0; z-index: -1; border-radius: var(--round, 33px); opacity: .3 !important; pointer-events: none }
+  .compact #cover:has(#visual:not([hidden])) { opacity: calc(.16 + .84 * var(--seen, 0)) !important } /* it moves behind the words */
+  .compact #cover { inset: 0; z-index: -1; border-radius: var(--round, 33px); opacity: calc(.3 + .7 * var(--seen, 0)) !important; pointer-events: none }
   /* While YouTube plays an ad, its player is in front of the cover. The compact window makes room for it. */
   .ad :is(#ring, #wave, #visual, #words) { display: none !important }
   .ad #disc #cover { inset: 38px 0; border-radius: 0; opacity: 1 !important; scale: none; transition: none } .ad #cover iframe { visibility: visible; z-index: 1; width: 100%; height: 100% }
@@ -326,7 +345,7 @@
   }
   const text = t => t?.runs?.map(run => run.text).join('') ?? ''
   const thumb = node => find(node, 'thumbnails')[0]?.at(-1)?.url
-  const sized = (url, px) => url?.replace(/=w\d+-h\d+/, `=w${px}-h${px}`)
+  const sized = (url, px) => url?.replace(/=w\d+-h\d+/, `=w${px}-h${px}`).replace(/=s\d+/, `=s${px}`)
 
   // The filters of the site's own search. The playlists are the ones that people made.
   const ONLY_ARTISTS = 'EgWKAQIgAWoKEAkQBRAKEAMQBA=='
@@ -530,6 +549,7 @@
     function showAd(on) {
       if (on) $('ring').onpointercancel?.() // the dot can't be held any more
       ad = on
+      listen()
       adEnded = !on
       adDragged = false
       document.documentElement.classList.toggle('ad', on)
@@ -588,6 +608,7 @@
           frame.played = true
           tellApp('sleep')
         }
+        listen()
         if (state === 0 && holdUntil !== Infinity) ended() // not while the dot is held: letting go seeks back
         if (state >= 0) report(isPlaying() ? 'playing' : 'paused') // -1 is the short gap between songs
         share()
@@ -630,6 +651,7 @@
     }
     let back = false // whether the current song came before the last one, for swipe()
     function play(index, start = 0, isBack = index < at) {
+      listen(false)
       back = isBack
       at = index
       current().added = ranOut = false
@@ -832,11 +854,31 @@
     }
 
     const recentSongs = () => JSON.parse(localStorage.trayRecent ?? '[]')
-    /** Keeps the last 100 songs played in this app, newest first and each one once. */
+    /** Keeps the last 100 songs played in this app, newest first and each one once, with how many seconds of it were heard. */
     function remember(track) {
       const { id, title, artist, length, thumb, links } = track
-      const older = recentSongs().filter(other => other.id !== id)
-      localStorage.trayRecent = JSON.stringify([{ id, title, artist, length, thumb, links, like: likeOf(track) }, ...older].slice(0, 100))
+      const songs = recentSongs(), before = songs.find(other => other.id === id), seconds = before ? secondsOf(before) : 0
+      const all = links?.length ? links : before?.links // songs from the other person of a room come without
+      localStorage.trayRecent = JSON.stringify([{ id, title, artist, length, thumb, links: all, seconds, like: likeOf(track) }, ...songs.filter(other => other !== before)].slice(0, 100))
+    }
+    const HEARD = 30 // seconds, from which on a song counts as heard
+    const secondsOf = song => song.seconds ?? HEARD // older versions didn't count them
+    /** The same for a song, its video and its remaster. */
+    const nameOf = ({ title, artist }) => `${letters(title.replace(NOTES, ''))} ${letters(artist ?? '')}`
+    const known = () => JSON.parse(localStorage.trayKnown ?? '[]')
+    localStorage.trayKnown ??= JSON.stringify(recentSongs().filter(song => secondsOf(song) >= HEARD).map(nameOf)) // those from older versions
+    let hearing // the song that sounds now, and since when
+    /** Counts how long songs are heard. Call it whenever the sound starts or stops, before another song, and before using the numbers. */
+    function listen(on = state === 1 && !ad) {
+      const songs = recentSongs(), song = hearing && songs.find(({ id }) => id === hearing.id)
+      if (song) {
+        song.seconds = secondsOf(song) + Math.round(Math.max(0, Math.min((Date.now() - hearing.since) / 1000, duration || Infinity))) // the PC may have slept meanwhile
+        localStorage.trayRecent = JSON.stringify(songs)
+        const name = nameOf(song)
+        // The last 3000, because the list of songs above forgets them much sooner.
+        if (song.seconds >= HEARD && !known().includes(name)) localStorage.trayKnown = JSON.stringify([name, ...known()].slice(0, 3000))
+      }
+      hearing = on && current() ? { id: current().id, since: Date.now() } : undefined
     }
 
     function setVolume(level) {
@@ -1263,6 +1305,7 @@
       document.documentElement.classList.toggle('zoom', option('trayZoom') === 1)
       document.documentElement.classList.toggle('glass', option('trayGlass') === 1)
       document.documentElement.classList.toggle('wavy', option('trayWave') === 1)
+      document.documentElement.style.setProperty('--fade', option('trayFade') / 100)
       drawAccent()
       tellApp('glass', `${option('trayGlass')}${option('trayDark')}`)
       tellApp('options', ['traySong', 'trayCover', 'trayRest', 'traySpeed', 'trayStep', 'trayStack', 'trayTips', 'trayTipRest', 'trayStripStyle'].map(option))
@@ -1306,14 +1349,26 @@
       element.append(heading, ...lines)
       return element
     }
+    /** A group of the settings. A click on its title folds it, also for the next time. */
+    function foldable(title, ...lines) {
+      const element = document.createElement('details'), heading = document.createElement('summary')
+      const folded = () => JSON.parse(localStorage.trayFolded ?? '[]')
+      element.className = 'group'
+      element.open = !folded().includes(title)
+      element.ontoggle = () => { localStorage.trayFolded = JSON.stringify([...folded().filter(other => other !== title), ...(element.open ? [] : [title])]) }
+      heading.textContent = title
+      heading.insertAdjacentHTML('beforeend', ICONS.ahead)
+      element.append(heading, ...lines)
+      return element
+    }
     function textButton(label, action, cls = '') {
       const element = document.createElement('button')
       Object.assign(element, { type: 'button', textContent: label, onclick: action, className: cls })
       return element
     }
     async function signOut() {
-      if (!await ask('Sign out on this PC? The music stops and the list of recently played songs is cleared. Your settings stay.', 'Sign out')) return
-      delete localStorage.trayRecent
+      if (!await ask('Sign out on this PC? The music stops, and the list of recently played songs and the Sessions are cleared. Your settings stay.', 'Sign out')) return
+      for (const name of ['trayRecent', 'trayKnown', 'traySessionCards']) delete localStorage[name]
       tellApp('signout')
     }
     let accountName
@@ -1359,11 +1414,11 @@
         : line('Not signed in', textButton('Sign in', () => { location.href = SIGN_IN }))
       if (loginKey()) myName().then(name => { if (accountName) account.firstChild.textContent = `Signed in as ${name}` })
       $('list').replaceChildren(
-        group('Account', account),
-        ...Object.entries(SETTINGS).flatMap(([title, options]) => [...(title === 'Visualizer' ? [screensGroup] : []), group(title, ...Object.keys(options).map(optionRow),
+        foldable('Account', account),
+        ...Object.entries(SETTINGS).flatMap(([title, options]) => [...(title === 'Visualizer' ? [screensGroup] : []), foldable(title, ...Object.keys(options).map(optionRow),
           ...(title === 'Appearance' ? [line('Accent color', fields(accentReset, accentField))] : []), ...(title === 'Visualizer' ? [ownColorsRow()] : []),
           ...(title === 'Windows' ? [line('Keys', keyField), line('Start with Windows, in the tray', startup)] : []))]),
-        group('About', line('YTM Tray', VERSION), line('New versions', textButton('Check now', async ({ target }) => {
+        foldable('About', line('YTM Tray', VERSION), line('New versions', textButton('Check now', async ({ target }) => {
           target.disabled = true
           await checkUpdate(true)
           target.disabled = false
@@ -1382,7 +1437,7 @@
     /** `place` is where the window was, or empty to leave it where it is. */
     function applyPin(place = '') {
       press('pin', isPinned())
-      tellApp('window', [compact ? 1 + ad : 0, Number(isPinned()), localStorage.trayCorner ?? 0, localStorage.trayScreen ?? 0, parseInt(SCALES[option('trayScale')]), place])
+      tellApp('window', [compact ? 1 + ad : 0, Number(isPinned()), localStorage.trayCorner ?? 0, localStorage.trayScreen ?? 0, parseInt(SCALES[option(compact ? 'trayCompactScale' : 'trayScale')]), place])
     }
     $('pin').onclick = () => {
       localStorage[pinName()] = Number(!isPinned())
@@ -1403,7 +1458,7 @@
       applyPin(localStorage[placeName()])
     }
     /** Settings for which monitor to use. Only there with more than one. */
-    const screensGroup = group('Monitors')
+    const screensGroup = foldable('Monitors')
     screensGroup.hidden = true
     /** `all` has the number, width and height of each monitor, and whether it is the main one. */
     function drawScreens(all) {
@@ -2568,6 +2623,129 @@
       return chip
     })
 
+    // ---------- sessions: mixes above the playlists ----------
+
+    /** The artists the user listened to the most lately, as pairs of a name and an id. */
+    function favorites() {
+      const songs = recentSongs().filter(song => secondsOf(song) >= HEARD), found = new Map()
+      songs.forEach((song, i) => {
+        const [name, id] = song.links?.find(link => !isAlbum(link)) ?? []
+        if (id) found.set(id, { name, score: (found.get(id)?.score ?? 0) + Math.min(600, secondsOf(song)) * (1 - i / 100) })
+      })
+      return [...found].sort(([, a], [, b]) => b.score - a.score).slice(0, 4).map(([id, { name }]) => [name, id])
+    }
+    /** YouTube's playlists for the styles of these artists, for the whole world and for everybody, and whether all of it could be loaded. */
+    async function findSessions(artists) {
+      let isWhole = true
+      const get = body => api('browse', body).catch(() => { isWhole = false }) // the others are still there
+      const cardsOf = page => find(page, 'musicTwoRowItemRenderer').map(toCard).filter(({ id }) => id?.startsWith('VL'))
+      const [home, charts, ...pages] = await Promise.all([
+        get({ browseId: 'FEmusic_home' }).then(cardsOf),
+        get({ browseId: 'FEmusic_charts', formData: { selectedValues: ['ZZ'] } }).then(cardsOf),
+        ...artists.map(([, id]) => get({ browseId: id }).then(page => cardsOf(find(page, 'musicCarouselShelfRenderer')
+          .find(({ header }) => text(header?.musicCarouselShelfBasicHeaderRenderer?.title) === 'Featured on')))),
+      ])
+      const styles = new Map()
+      pages.forEach((cards, n) => cards.forEach((card, i) => {
+        const same = styles.get(card.id)
+        // What several of the artists are on comes first, then the first ones of each artist.
+        if (same) same.place -= 100
+        else styles.set(card.id, { ...card, sub: `Like ${artists[n][0]}`, place: i })
+      }))
+      const best = [...styles.values()].sort((a, b) => a.place - b.place).slice(0, 4)
+      // The ones that YouTube makes for this account come before those for everybody.
+      const isOwn = ({ id }) => id.startsWith('VLRDTMAK')
+      const rest = home.filter(({ id }, i) => id.startsWith('VLRD') && !best.some(card => card.id === id) && home.findIndex(card => card.id === id) === i).sort((a, b) => isOwn(b) - isOwn(a)).slice(0, 5)
+      const cards = [...best, ...charts.slice(0, 2).map(card => ({ ...card, sub: 'Worldwide' })), ...rest.map(card => ({ ...card, sub: isOwn(card) ? 'For you' : 'Suggested' }))]
+        .map(({ id, title, sub, thumb }) => ({ id, title, sub, thumb }))
+      return { cards, isWhole }
+    }
+    /** Songs like the ones the user listens to, without those already heard for longer than a few seconds. */
+    async function unheard() {
+      listen()
+      const heard = recentSongs().filter(song => secondsOf(song) >= HEARD), starts = []
+      for (const song of [...shuffled(heard.slice(0, 20)), ...heard.slice(20)]) if (starts.length < 5 && !starts.some(({ artist }) => artist === song.artist)) starts.push(song)
+      const elsewhere = loginKey() ? api('browse', { browseId: 'FEmusic_history' }).then(page => find(page, 'musicResponsiveListItemRenderer').map(item => toTrack(item)), () => []) : []
+      const answers = await Promise.allSettled(starts.map(song => radioPage(song)))
+      const radios = answers.flatMap(({ value }) => value ? [value.tracks] : [])
+      if (!radios.length) throw answers[0]?.reason ?? new Error('Play a few songs first.')
+      const short = new Set(recentSongs().filter(song => secondsOf(song) < HEARD).map(nameOf)) // the account's history has these too
+      const disliked = recentSongs().filter(song => likeOf(song) === 'DISLIKE')
+      const names = new Set([...known(), ...[...heard, ...disliked].map(nameOf), ...(await elsewhere).map(nameOf).filter(name => !short.has(name))])
+      const mixed = Array.from({ length: Math.max(...radios.map(({ length }) => length)) }, (_, i) => radios.map(tracks => tracks[i])).flat()
+      return mixed.filter(track => track && track.like !== 'LIKE' && !names.has(nameOf(track)) && names.add(nameOf(track))).slice(0, 50)
+    }
+    /** What the user listened to the longest, of the last 100 songs. */
+    function mostHeard() {
+      listen()
+      return recentSongs().filter(song => secondsOf(song) >= HEARD).sort((a, b) => secondsOf(b) - secondsOf(a)).slice(0, 50)
+    }
+    async function openMix(name, load) {
+      const again = () => openMix(name, load)
+      show('browse', name)
+      backTo(() => library())
+      const mine = viewing = {}
+      note('Loading\u2026')
+      try {
+        const tracks = await load()
+        if (viewing !== mine) return
+        if (!tracks.length) return note('Nothing new was found this time.', 'Try again', again)
+        $('tabs').append(textButton('Play all', () => {
+          playAll(tracks, name)
+          show('player')
+        }))
+        $('list').replaceChildren(...songRows(tracks, 0, name))
+      } catch (error) {
+        if (viewing !== mine) return
+        if (error === SIGNED_OUT) askSignIn(error.message)
+        else note(`Couldn't load this. ${error.message}`, 'Try again', again)
+      }
+    }
+    function mixCard({ id, title, sub, thumb }, action = () => open(id, title, () => library())) {
+      const element = textButton('', action, 'mix'), image = document.createElement(thumb ? 'img' : 'i'), name = document.createElement('b'), small = document.createElement('small')
+      if (thumb) Object.assign(image, { loading: 'lazy', alt: '', src: sized(thumb, 208) })
+      else image.innerHTML = ICONS.unheard
+      name.textContent = element.title = title
+      small.textContent = sub
+      element.append(image, name, small)
+      return element
+    }
+    let sessionsSoon // while they load
+    /** The rows of Sessions, or none. They show what was found last time until there is something newer. */
+    function sessionRows() {
+      if (!option('traySessions')) return []
+      const box = document.createElement('div'), top = mostHeard(), artists = favorites(), signedIn = Boolean(loginKey())
+      const saved = JSON.parse(localStorage.traySessionCards ?? '{}'), isOurs = saved.signedIn === signedIn
+      const arrow = (label, side) => {
+        const element = textButton('', () => box.scrollBy({ left: side * 236 }))
+        element.innerHTML = side < 0 ? ICONS.back : ICONS.ahead
+        element.title = element.ariaLabel = label
+        return element
+      }
+      const heading = line('Sessions', fields(arrow('Back', -1), arrow('More', 1)))
+      const draw = cards => {
+        const [styles, others] = [cards.filter(({ sub }) => sub.startsWith('Like ')), cards.filter(({ sub }) => !sub.startsWith('Like '))].map(some => some.map(card => mixCard(card)))
+        box.replaceChildren(
+          ...(top.length ? [mixCard({ title: 'Never heard', sub: 'New, in your style' }, () => openMix('Never heard', unheard))] : []), ...styles,
+          ...(top.length > 2 ? [mixCard({ title: 'Most played lately', sub: 'Yours', thumb: top[0].thumb }, () => openMix('Most played lately', mostHeard))] : []), ...others)
+        heading.hidden = box.hidden = !box.hasChildNodes()
+      }
+      box.className = 'mixes'
+      draw(isOurs ? saved.cards : [])
+      // Six hours, or at once when there are artists to go by for the first time.
+      if (!isOurs || Date.now() - saved.at > 6 * 3600e3 || !saved.byArtists && artists.length) {
+        sessionsSoon ??= findSessions(artists).finally(() => { sessionsSoon = undefined })
+        sessionsSoon.then(({ cards, isWhole }) => {
+          if (!isWhole && isOurs) cards = saved.cards // better than a part of the new ones
+          if (!cards.length) return
+          const at = Date.now() - (isWhole ? 0 : 6 * 3600e3 - 600e3) // or again in ten minutes
+          localStorage.traySessionCards = JSON.stringify({ at, signedIn, byArtists: artists.length > 0, cards })
+          draw(cards)
+        })
+      }
+      return [heading, box]
+    }
+
     function library(tab = 'Playlists') {
       show('browse', 'Library')
       $('list').onscroll = null
@@ -2576,7 +2754,8 @@
         $('tabs').replaceChildren()
         sorting = undefined
         viewing = {}
-        return askSignIn('Sign in to see your playlists and saved music.')
+        askSignIn('Sign in to see your playlists and saved music.')
+        return $('list').prepend(...sessionRows())
       }
       $('tabs').replaceChildren(...chips(Object.keys(TABS), tab, library))
       sorting = undefined
@@ -2588,7 +2767,13 @@
       }
       const empty = `No saved ${tab.toLowerCase()} yet.`
       if (tab === 'Songs') return fill(TABS.Songs, empty, trackPages('Saved songs'))
-      return fill(TABS[tab], empty, items => items.map(toCard).filter(card => card.id).map(card => cardRow(card, () => library(tab))))
+      let isFirst = tab === 'Playlists'
+      return fill(TABS[tab], empty, items => {
+        const cards = items.map(toCard).filter(card => card.id).map(card => cardRow(card, () => library(tab)))
+        const above = isFirst ? sessionRows() : []
+        isFirst = false
+        return above.length ? [...above, line('Playlists'), ...(cards.length ? cards : [line(empty)])] : cards
+      })
     }
 
     let searchFor = 'Songs' // or another one of the filters
@@ -2678,6 +2863,7 @@
     })
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) peeked = false
+      listen() // the app may be closed from the tray
       if (!document.hidden) {
         stay()
         appear(document.body, outwards())

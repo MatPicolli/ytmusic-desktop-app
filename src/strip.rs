@@ -808,7 +808,8 @@ unsafe fn draw(window: HWND) -> Result<()> {
             if tab > 0 {
                 let _ = PatBlt(dc, -tab, top, tab, height, BLACKNESS); // the song scrolls on below it
                 SelectObject(dc, sign_font.into());
-                let mut area = RECT { left: -tab, top, right: px(1.0), bottom: top + height };
+                // Between the end of the tab and the first thing in the box, which is a little further in than the tab itself.
+                let mut area = RECT { left: px(4.0) - tab, top, right: px(1.0), bottom: top + height };
                 DrawTextW(dc, &mut [0xE716], &mut area, DT_CENTER | DT_VCENTER | DT_SINGLELINE); // two people
             }
             if popup > 0 && !SHOW_VOLUME.get() {

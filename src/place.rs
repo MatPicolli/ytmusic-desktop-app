@@ -33,14 +33,14 @@ impl Screen {
         (MARGIN * self.scale) as i32
     }
 
-    /// The zoom that the user wants, or less if the panel would get too low on this screen.
-    pub fn zoom(&self, wanted: f64) -> f64 {
-        wanted.min((self.height - 2 * self.margin()) as f64 / (LOWEST * self.scale)).max(0.5)
+    /// The zoom that the user wants, or less if a window of this logical height has no room for it on this screen.
+    pub fn zoom(&self, wanted: f64, height: f64) -> f64 {
+        wanted.min((self.height - 2 * self.margin()) as f64 / (LOWEST.min(height) * self.scale)).max(0.5)
     }
 
     /// Width and height of a window with this logical size.
     pub fn fit(&self, (width, height): (f64, f64), zoom: f64) -> (i32, i32) {
-        let scale = self.scale * self.zoom(zoom);
+        let scale = self.scale * self.zoom(zoom, height);
         ((width * scale).round() as i32, ((height * scale).round() as i32).min(self.height - 2 * self.margin()))
     }
 
@@ -117,6 +117,7 @@ mod tests {
         assert_eq!(MAIN.fit(COMPACT, 1.5), (546, 270));
         let (width, height) = MAIN.fit(PANEL, 2.0); // as big as there is room for
         assert_eq!((width, height), (612, 1008));
+        assert_eq!(Screen { height: 1008, scale: 1.5, ..MAIN }.fit(COMPACT, 2.0), (1092, 540)); // the low one has more room
         let low = Screen { height: 500, ..MAIN };
         assert!(low.fit(PANEL, 1.0).1 <= 500 - 24);
     }

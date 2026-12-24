@@ -16,7 +16,9 @@ The songs and covers in these pictures are made up. They show version 0.5.
 
 - Opens as a small panel in a corner of the screen, the bottom right one at first. Drag it by its top: let go early and it springs back, drag it further and it moves to another corner. The pin detaches it, so that it stays wherever you put it.
 - Shrinks to a compact player with the cover behind the buttons (the button next to the pin). It sits in the same corner and moves the same way; drag it by any free spot. A setting turns the played part of its line into a moving wave.
-- Shows your playlists and your saved songs, albums and artists. No home feed, no suggestions.
+- Lets the compact player's text and buttons step back while the mouse is elsewhere, so that you see more of the cover or the visualizer. Settings has how transparent they get, from 0 to 100 %.
+- Shows your playlists and your saved songs, albums and artists.
+- Suggests mixes above your playlists, under **Sessions**: songs you never heard, or only for a few seconds, that are like the ones you play; playlists in the styles of the artists you listened to lately; what you played most lately; the worldwide charts; and a few general ones. The app counts how long you hear a song on your PC only. Settings can hide all of it.
 - Creates, renames and deletes playlists, and adds songs to them or takes them out. New playlists are private.
 - Searches as you type, also without signing in: songs and artists (marked with a microphone), videos, albums, and playlists that other people made.
 - Shows an artist's songs, albums and videos: click them in the search, or click their name under a song.
@@ -25,7 +27,7 @@ The songs and covers in these pictures are made up. They show version 0.5.
 - Adds songs to the queue with **+ Add**. They play right after the current song. The **×** in the queue takes a song out again.
 - Shows the time a click on the time bar leads to, when the mouse is on it.
 - Shows which song comes next, or came before, when the mouse rests on the arrows.
-- Comes in sizes from 75 % to 200 %, with sharp text and covers (**Size of the player** in Settings).
+- Comes in sizes from 75 % to 200 %, with sharp text and covers. Settings has one size for the player and one for the compact player.
 - With more than one monitor, Settings has a choice of monitor for the player and one for the mini-player. You can also just drag the player to another monitor.
 - Shows and hides with keys you choose, from any program. It starts switched off: turn it on in Settings.
 - Changes the order of the queue and of your own playlists: hold a song and drag it, or press Alt with an arrow key.
@@ -51,7 +53,7 @@ Close the panel and the music goes on, with a mini-player on the taskbar:
 
 It has a second style, **Song in its color** in Settings: a pill in the color of the song's cover, with the song's name on it. The buttons take its place while the mouse is on it.
 
-How soon the song shows, how fast it scrolls and more can be changed in Settings (the button with the sliders). That is also where you can make the song always show above the buttons, start the app with Windows, and sign out.
+How soon the song shows, how fast it scrolls and more can be changed in Settings (the button with the sliders). A click on the title of a group folds it. Settings is also where you can make the song always show above the buttons, start the app with Windows, and sign out.
 
 ### Listen together
 
