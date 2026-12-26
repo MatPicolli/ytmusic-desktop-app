@@ -1,0 +1,100 @@
+# What changed in each version
+
+The app shows this list under Settings, What's new, and in the question about a new version. Keep the form: `## version (date)`, then one `- ` for each change.
+
+## 0.8.3 (Dec 26, 2026)
+
+- More above your playlists: your most played songs with how often you heard them, genres, and suggestions with a daily mix, new releases and the latest from your artists. Settings can hide each of them.
+- Crystal theme: the player looks like glass. It goes with the dark theme and with the light one.
+- What's new, in Settings, shows what changed in each version. The question about a new version lists it too.
+
+## 0.8.2 (Dec 24, 2026)
+
+- Sessions above your playlists: songs you never heard, mixes in your styles, worldwide charts and suggestions.
+- The compact player's text and buttons fade while the mouse is elsewhere. You choose how much.
+- The player and the compact player have a size each.
+- The groups in Settings fold.
+
+## 0.8.1 (Dec 24, 2026)
+
+- A second style for the mini-player: a pill in the color of the song's cover, with the controls under the mouse.
+
+## 0.8.0 (Dec 24, 2026)
+
+- The player sits in any corner of the screen: drag it to another one.
+- Choose the monitor for the player and for the mini-player.
+- Choose the size of the player, from 75 % to 200 %.
+- Long lists take less memory.
+
+## 0.7.2 (Dec 24, 2026)
+
+- Songs in lists show their album. Click the album or an artist to open it.
+- A profile picture for your friends' lists.
+- Ads of YouTube can be seen, clicked and skipped if YouTube allows it.
+
+## 0.7.1 (Dec 23, 2026)
+
+- Visualizer colors from the cover, a rainbow or your own.
+- Pick the accent color in Settings.
+- Songs swipe in and out in the compact player.
+- The time bar shows the time under the mouse.
+
+## 0.7.0 (Dec 23, 2026)
+
+- A visualizer with seven retro styles that follows the real sound.
+- Sounds for questions and when the other person leaves.
+- Smooth transitions.
+
+## 0.6.1 (Dec 23, 2026)
+
+- The search shows the original song first, and has a Videos category.
+- A button in Settings checks for a new version.
+
+## 0.6.0 (Dec 22, 2026)
+
+- Friends: see what they listen to, and ask them to listen together without a code.
+
+## 0.5.2 (Dec 22, 2026)
+
+- The compact player's line can be a moving wave.
+
+## 0.5.1 (Dec 22, 2026)
+
+- The check for a new version tries again when GitHub can't be reached.
+- The volume button lights up while its bar is open.
+
+## 0.5.0 (Dec 22, 2026)
+
+- The compact player.
+- Names that are too long run through under the mouse.
+
+## 0.4.5 (Dec 22, 2026)
+
+- Search for artists, albums and playlists, and pages for artists.
+- Radio from a playlist or an album.
+- The app asks when there is a new version, and installs it.
+
+## 0.4.0 (Dec 22, 2026)
+
+- Listen together with one queue that both can change.
+- Play all, and taking songs out of the queue.
+- Keys that show and hide the player from any program.
+
+## 0.3.0 (Dec 22, 2026)
+
+- Listen together, song radio and lyrics.
+- Create, change and delete playlists.
+- Start with Windows, and a translucent window.
+
+## 0.2.2 (Dec 22, 2026)
+
+- The song shows on the mini-player soon after the mouse leaves it.
+- The time shows how long the song is. A click counts down instead.
+
+## 0.2.1 (Dec 22, 2026)
+
+- The song scrolls on the mini-player until the mouse is on it.
+
+## 0.2.0 (Dec 22, 2026)
+
+- The mini-player on the taskbar, a queue, settings and a dark theme.

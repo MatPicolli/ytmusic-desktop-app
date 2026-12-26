@@ -20,6 +20,11 @@
     back: icon('M15 5l-7 7 7 7', LINE),
     ahead: icon('M9 5l7 7-7 7', LINE),
     unheard: icon('M12 3l2 6.500 6.500 2.500-6.500 2.500-2 6.500-2-6.500L3.500 12l6.500-2.500z', LINE),
+    guitar: icon('M20 4l-7.500 7.500M18 3l3 3M12.500 9.500c-1.500-1.500-4-1-4.500 1-.3 1.300-1.500 1.500-2.700 2-2.600 1.100-3 4.500-1 6.500s5.400 1.600 6.500-1c.5-1.200.7-2.400 2-2.700 2-.5 2.500-3 1-4.500zM8.500 15.500h.01', LINE),
+    bolt: icon('M13 3L6 13h5l-1 8 7-10h-5z', LINE),
+    tape: icon('M3 6h18v12H3zM8.500 10a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3zM15.500 10a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3zM10 11.500h4M7 18l1.500-2.500h7L17 18', LINE),
+    radar: icon('M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5M12 12l6-6M12 12h.01', LINE),
+    flame: icon('M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-2.500 1.200-4 2.500-5 .2 1.500.8 2.300 1.700 2.500C10 8.500 10.300 5 12 2z'),
     library: icon('M4 5v14M9 5v14M14 5.5l5 13.5', LINE),
     note: icon('M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', LINE),
     dislike: icon('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12h8', LINE),
@@ -53,6 +58,7 @@
     Appearance: {
       trayDark: ['Dark theme', 0],
       trayGlass: ['Translucent window', 0],
+      trayCrystal: ['Crystal theme', 0],
       trayScale: ['Size of the player (DPI scale)', 2, SCALES],
       trayCompactScale: ['Size of the compact player (DPI scale)', 2, SCALES],
       trayZoom: ['Enlarge covers under the mouse', 1],
@@ -61,6 +67,9 @@
     },
     Library: {
       traySessions: ['Show Sessions, mixes made for you', 1],
+      trayMostPlayed: ['Show Most played', 1],
+      trayGenres: ['Show Genres', 1],
+      traySuggestions: ['Show Suggestions', 1],
     },
     Visualizer: {
       trayVisualStyle: ['Style', 0, STYLES],
@@ -98,6 +107,7 @@
   const OPTIONS = Object.assign({}, ...Object.values(SETTINGS))
   const option = name => Number(localStorage[name] ?? OPTIONS[name][1])
   localStorage.trayCompactScale ??= option('trayScale') // until 0.8.1 it was the same for both
+  for (const name of ['trayMostPlayed', 'trayGenres', 'traySuggestions']) localStorage[name] ??= option('traySessions') // until 0.8.2 it was for all of them
 
   const button = (id, label, cls = '') => `<button type="button" id="${id}" class="${cls}" aria-label="${label}" title="${label}">${ICONS[id] ?? ''}</button>`
 
@@ -239,17 +249,45 @@
   .option input[type=text] { width: 140px !important; text-align: center; cursor: pointer }
   .option input:is([type=number], [type=text]) { width: 72px; height: 32px; padding: 0 8px; border: 0; border-radius: 10px; background: var(--tint); font: inherit; color: inherit }
   /* Sessions: cards side by side above the playlists. */
-  .mixes { display: flex; gap: 6px; overflow-x: auto; margin: 0 4px 6px; scrollbar-width: none; scroll-snap-type: x; scroll-behavior: smooth }
-  .mix { flex: none; width: 112px; height: auto; padding: 4px; display: flex; flex-direction: column; align-items: stretch; text-align: left; border-radius: 12px; scroll-snap-align: start; outline-offset: -2px !important }
-  .mix :is(img, i) { display: grid; place-items: center; width: 104px; height: 104px; margin-bottom: 5px; border-radius: 9px; object-fit: cover; background: var(--tint) } .mix svg { width: 40px; height: 40px; opacity: .7 }
-  .mix b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; font-weight: 500; line-height: 17px } .mix small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .7 }
+  .shelf .option { min-height: 34px; font-weight: 600 } .shelf .option span { overflow: visible } .shelf .option span button { height: 28px; min-width: 0; margin-left: -8px; padding: 0 8px }
+  .shelf .fields { gap: 0 } .shelf .fields button { height: 28px } .shelf .fields svg { width: 17px; height: 17px } .shelf + .option { font-weight: 600; min-height: 34px }
+  .cards { display: flex; gap: 8px; overflow-x: auto; margin: 0 8px; padding-bottom: 6px; scrollbar-width: none; scroll-snap-type: x; scroll-behavior: smooth }
+  .card { flex: none; height: auto; display: flex; align-items: center; gap: 8px; text-align: left; border-radius: 10px; scroll-snap-align: start; outline-offset: -2px !important }
+  .card div { min-width: 0 } .card :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .card b { font-size: 12.500px; font-weight: 500; line-height: 16px } .card small { font-size: 11.500px; line-height: 15px; opacity: .7 }
+  .card > :is(img, i) { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 7px; object-fit: cover; background: var(--tint) }
+  .mix { width: 92px; flex-direction: column; align-items: stretch; gap: 5px } .mix > :is(img, i) { width: 92px; height: 92px; border-radius: 9px } .mix svg { width: 36px; height: 36px; opacity: .75 }
+  .top { max-width: 150px } .top small svg { width: 11px; height: 11px; margin-right: 3px; vertical-align: -1px; color: #f97316 }
+  .genre { position: relative; width: 98px; height: 58px; padding: 0 9px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--genre) 45%, transparent); background: linear-gradient(135deg, color-mix(in srgb, var(--genre) 50%, var(--bg)), color-mix(in srgb, var(--genre) 14%, var(--bg))) }
+  .genre:hover { background: color-mix(in srgb, var(--genre) 50%, var(--bg)) } .genre > i { position: absolute; right: 3px; bottom: 3px; background: none; opacity: .3 } .genre svg { width: 32px; height: 32px } .genre div { z-index: 1 }
+  .idea { width: 156px; height: 52px; padding: 0 9px; flex-direction: row-reverse; background: var(--tint) } .idea div { flex: 1 } .idea b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2 }
+  .new { font-size: 9px; font-weight: 700; font-style: normal; color: #04252b; background: #67e8f9 !important } .four { grid-template: 1fr 1fr / 1fr 1fr; overflow: hidden } .four img { width: 100%; height: 100%; object-fit: cover }
+  /* The Crystal theme: glass with light on its edges. All of it is still, so it costs nothing once it is drawn. */
+  :root.crystal { --bg: light-dark(#eef2f9, #2a313c); --tint: light-dark(#ffffff80, #ffffff1a); --line: light-dark(#8fa0bd55, #ffffff40);
+    --window: radial-gradient(circle at 62% 3%, light-dark(#f0a8e055, #9b3b8f59), transparent 30%), radial-gradient(circle at 60% 23%, light-dark(#9ab8ff66, #3658c266), transparent 28%),
+      radial-gradient(circle at 96% 25%, light-dark(#8fe3e066, #1c8f9459), transparent 26%), radial-gradient(circle at 34% 23%, light-dark(#ffb3a640, #a13f3f40), transparent 20%),
+      radial-gradient(circle at 90% 60%, light-dark(#ffb3c84d, #8a2f4a4d), transparent 28%), radial-gradient(circle at 30% 76%, light-dark(#a0e8dc4d, #1f7f7a40), transparent 18%),
+      radial-gradient(circle at 52% 83%, light-dark(#c9b0ff59, #5a3fa050), transparent 20%), light-dark(#e6ecf6b8, #222a34c4);
+    --edge: inset 0 1px 1px light-dark(#fff, #ffffff8c), inset 0 0 0 1px light-dark(#ffffffb0, #ffffff38), inset 0 -7px 9px -7px light-dark(#fff, #ffffff59), 0 1px 3px light-dark(#5a6b8a40, #0004) }
+  /* :where, so that the glows below are stronger. The ids have shadows of their own. */
+  .crystal :where(nav button, .add, .field, .group, .group button, .option select, .option input:is([type=number], [type=text]), .note button, .mix > i, .top, .genre, .idea) { box-shadow: var(--edge) } .crystal :is(#query, #menu, #ask, #ask button) { box-shadow: var(--edge) } .crystal #play { box-shadow: var(--edge), 0 0 14px light-dark(#5a6b8a40, #ffffff40) }
+  .crystal nav { margin-bottom: 4px; border-bottom: 1px solid var(--line) } .crystal nav button[aria-pressed=true] { box-shadow: var(--edge), 0 0 10px light-dark(#5a6b8a40, #ffffff40) }
+  /* Without the color, which the mouse and dragging change. */
+  .crystal #list > :is(.row, .item) { background-image: linear-gradient(var(--line), var(--line)); background-position: 66px 100%; background-size: calc(100% - 76px) 1px; background-repeat: no-repeat }
+  .crystal .mix { width: 105px } .crystal .mix > :is(img, i) { width: 105px; height: 105px } .crystal .mix small, .crystal .idea small, .crystal .top svg, .crystal .genre :is(small, i) { display: none }
+  /* Light splits into its colors at two corners. */
+  .crystal .mix > i { position: relative; background: linear-gradient(135deg, light-dark(#fff9, #ffffff30), light-dark(#fff5, #ffffff14)) }
+  .crystal .mix > i::before { content: ""; position: absolute; inset: 0; padding: 1.500px; border-radius: 9px; background: linear-gradient(135deg, #ffb36b, #ff7ad9 7%, #7ab8ff 14%, transparent 26% 74%, #7affd4 86%, #ffd36b 93%, #ff8a7a); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0) }
+  .crystal .top { height: 37px; padding: 0 9px 0 5px; background: var(--tint) } .crystal .top img { width: 27px; height: 27px }
+  .crystal .genre { width: auto; height: 26px; padding: 0 11px; border-radius: 13px; background: color-mix(in srgb, var(--genre) 42%, transparent); box-shadow: var(--edge), 0 0 6px color-mix(in srgb, var(--genre) 45%, transparent) } .crystal .genre:hover { background: color-mix(in srgb, var(--genre) 65%, transparent) }
+  .crystal .idea { width: auto; min-width: 112px; max-width: 160px; height: 40px; padding: 0 11px 0 6px; flex-direction: row } .crystal .idea > :is(img, i) { width: 28px; height: 28px } .crystal .new { border-radius: 50%; color: #1c1c1e; background: linear-gradient(135deg, #fff, #b8c2d0) !important; font-size: 8px }
+  .changes { margin: 0; padding: 2px 14px 12px 30px !important; line-height: 1.5; user-select: text } .changes li { margin-top: 4px }
   .note { padding: 40px 24px; text-align: center; line-height: 1.5 }
   .note button { margin: 18px auto 0; padding: 0 20px; background: var(--ink); color: var(--bg); font-weight: 600 }
   #menu, #ask { border: 1px solid var(--line); border-radius: 14px; background: var(--bg); color: inherit; box-shadow: 0 6px 24px #0004 }
   #menu { inset: auto; margin: 0; padding: 6px; max-width: 280px; max-height: min(320px, 100vh - 24px); overflow-y: auto; scrollbar-width: thin }
   #menu button { width: 100%; padding: 0 12px; display: block; line-height: 36px; border-radius: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   #ask { margin: auto; width: 290px; padding: 20px } #ask::backdrop { background: #0006; border-radius: var(--round, 34px) }
-  #question { outline: none } #ask p { line-height: 1.5; overflow-wrap: anywhere } #ask div { display: flex; justify-content: end; gap: 8px; margin-top: 18px }
+  #question { outline: none; white-space: pre-line; max-height: 55vh; overflow-y: auto; scrollbar-width: thin } #ask p { line-height: 1.5; overflow-wrap: anywhere } #ask div { display: flex; justify-content: end; gap: 8px; margin-top: 18px }
   #ask button { background: var(--tint) } #ask #yes, .strong { background: var(--ink) !important; color: var(--bg) }
   .field { width: 100%; height: 38px; margin-top: 14px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--tint); font: inherit; color: inherit; user-select: text }
   #toast { position: absolute; z-index: 2; pointer-events: none; left: 20px; right: 20px; bottom: 20px; padding: 12px 16px; border-radius: 12px; background: var(--ink); color: var(--bg); text-align: center }
@@ -652,6 +690,7 @@
     let back = false // whether the current song came before the last one, for swipe()
     function play(index, start = 0, isBack = index < at) {
       listen(false)
+      heardNow = 0
       back = isBack
       at = index
       current().added = ranOut = false
@@ -817,6 +856,7 @@
     }
     function previous() {
       if (time > 4 || at < 1) {
+        startOver()
         time = 0
         seek()
       } else play(at - 1)
@@ -850,7 +890,7 @@
         drawTrack()
         toast(error.message)
       }
-      localStorage.trayRecent = JSON.stringify(recentSongs().map(song => ({ ...song, like: likeOf(song) })))
+      for (const [name, songs] of [['trayRecent', recentSongs()], ['trayPlays', plays()]]) localStorage[name] = JSON.stringify(songs.map(song => ({ ...song, like: likeOf(song) })))
     }
 
     const recentSongs = () => JSON.parse(localStorage.trayRecent ?? '[]')
@@ -867,13 +907,35 @@
     const nameOf = ({ title, artist }) => `${letters(title.replace(NOTES, ''))} ${letters(artist ?? '')}`
     const known = () => JSON.parse(localStorage.trayKnown ?? '[]')
     localStorage.trayKnown ??= JSON.stringify(recentSongs().filter(song => secondsOf(song) >= HEARD).map(nameOf)) // those from older versions
+    /** The songs heard in this app and how often, the last one first. It goes back further than the list above. */
+    const plays = () => JSON.parse(localStorage.trayPlays ?? '[]')
+    const secondsIn = length => (length || '0').split(':').reduce((sum, part) => sum * 60 + Number(part), 0)
+    // Older versions only counted the seconds.
+    localStorage.trayPlays ??= JSON.stringify(recentSongs().filter(song => secondsOf(song) >= HEARD).map(({ seconds, ...song }) => ({ ...song, plays: Math.max(1, Math.round((seconds ?? 0) / (secondsIn(song.length) || Infinity))) })))
+    function countPlay({ seconds, ...song }) {
+      const all = plays(), before = all.find(({ id }) => id === song.id)
+      const others = all.filter(other => other !== before)
+      // When it is full, the least played goes, of those the one played the longest ago.
+      if (others.length >= 300) others.splice(others.findLastIndex(({ plays }) => plays === Math.min(...others.map(({ plays }) => plays))), 1)
+      localStorage.trayPlays = JSON.stringify([{ ...song, plays: (before?.plays ?? 0) + 1 }, ...others])
+    }
+    /** The same song from its start: that is another play. */
+    function startOver() {
+      listen()
+      heardNow = 0
+    }
+    const mostPlayed = () => plays().sort((a, b) => b.plays - a.plays).slice(0, 50)
     let hearing // the song that sounds now, and since when
+    let heardNow = 0 // how many seconds of it, since it was started
     /** Counts how long songs are heard. Call it whenever the sound starts or stops, before another song, and before using the numbers. */
     function listen(on = state === 1 && !ad) {
       const songs = recentSongs(), song = hearing && songs.find(({ id }) => id === hearing.id)
       if (song) {
-        song.seconds = secondsOf(song) + Math.round(Math.max(0, Math.min((Date.now() - hearing.since) / 1000, duration || Infinity))) // the PC may have slept meanwhile
+        const more = Math.round(Math.max(0, Math.min((Date.now() - hearing.since) / 1000, duration || Infinity))) // the PC may have slept meanwhile
+        song.seconds = secondsOf(song) + more
         localStorage.trayRecent = JSON.stringify(songs)
+        heardNow += more
+        if (heardNow >= HEARD && heardNow - more < HEARD) countPlay(song)
         const name = nameOf(song)
         // The last 3000, because the list of songs above forgets them much sooner.
         if (song.seconds >= HEARD && !known().includes(name)) localStorage.trayKnown = JSON.stringify([name, ...known()].slice(0, 3000))
@@ -1303,11 +1365,13 @@
     function applyOptions() {
       document.documentElement.classList.toggle('dark', option('trayDark') === 1)
       document.documentElement.classList.toggle('zoom', option('trayZoom') === 1)
-      document.documentElement.classList.toggle('glass', option('trayGlass') === 1)
+      const crystal = option('trayCrystal'), glass = option('trayGlass') || crystal
+      document.documentElement.classList.toggle('glass', glass === 1)
+      document.documentElement.classList.toggle('crystal', crystal === 1)
       document.documentElement.classList.toggle('wavy', option('trayWave') === 1)
       document.documentElement.style.setProperty('--fade', option('trayFade') / 100)
       drawAccent()
-      tellApp('glass', `${option('trayGlass')}${option('trayDark')}`)
+      tellApp('glass', `${glass}${option('trayDark')}`)
       tellApp('options', ['traySong', 'trayCover', 'trayRest', 'traySpeed', 'trayStep', 'trayStack', 'trayTips', 'trayTipRest', 'trayStripStyle'].map(option))
       document.documentElement.classList.toggle('pill', option('trayStripStyle') === 1)
       tellApp('strip', localStorage.trayStripScreen ?? 0)
@@ -1367,8 +1431,8 @@
       return element
     }
     async function signOut() {
-      if (!await ask('Sign out on this PC? The music stops, and the list of recently played songs and the Sessions are cleared. Your settings stay.', 'Sign out')) return
-      for (const name of ['trayRecent', 'trayKnown', 'traySessionCards']) delete localStorage[name]
+      if (!await ask('Sign out on this PC? The music stops, and the lists of songs you played are cleared. Your settings stay.', 'Sign out')) return
+      for (const name of ['trayRecent', 'trayKnown', 'trayPlays', 'traySessionCards']) delete localStorage[name]
       tellApp('signout')
     }
     let accountName
@@ -1418,7 +1482,7 @@
         ...Object.entries(SETTINGS).flatMap(([title, options]) => [...(title === 'Visualizer' ? [screensGroup] : []), foldable(title, ...Object.keys(options).map(optionRow),
           ...(title === 'Appearance' ? [line('Accent color', fields(accentReset, accentField))] : []), ...(title === 'Visualizer' ? [ownColorsRow()] : []),
           ...(title === 'Windows' ? [line('Keys', keyField), line('Start with Windows, in the tray', startup)] : []))]),
-        foldable('About', line('YTM Tray', VERSION), line('New versions', textButton('Check now', async ({ target }) => {
+        foldable('About', line('YTM Tray', VERSION), line('What changed in each version', textButton("What's new", showNews)), line('New versions', textButton('Check now', async ({ target }) => {
           target.disabled = true
           await checkUpdate(true)
           target.disabled = false
@@ -1729,8 +1793,10 @@
         if (isPlaying()) player('pauseVideo')
         return
       }
+      const expected = old && old.at + (old.running ? (message.now - old.now) / 1000 : 0)
+      if (message.at < 5 && expected > HEARD) startOver()
       // The host jumped within the song: go there at once.
-      if (old && Math.abs(message.at - old.at - (old.running ? (message.now - old.now) / 1000 : 0)) > 1) {
+      if (old && Math.abs(message.at - expected) > 1) {
         room.patience = 4000
         room.settled = 0
       }
@@ -2634,14 +2700,33 @@
       })
       return [...found].sort(([, a], [, b]) => b.score - a.score).slice(0, 4).map(([id, { name }]) => [name, id])
     }
-    /** YouTube's playlists for the styles of these artists, for the whole world and for everybody, and whether all of it could be loaded. */
+    // What to say about the usual genres, with their picture and color. The rest comes from YouTube's list.
+    const GENRES = {
+      Rock: ['Classic & hard', 'guitar', '#d0393f'], Metal: ['Thrash & doom', 'bolt', '#8b63f0'], 'Indie & alternative': ['Modern & folk', 'tape', '#2ba99b'],
+      'Dance & electronic': ['House & synthwave', 'visualizer', '#2f9fd6'], 'Hip-hop': ['Rap & beats', 'mic', '#d9822b'], Pop: ['Hits & classics', 'note', '#d94fa3'],
+      'R&B & soul': ['Smooth & funky', 'mic', '#a04fd9'], Jazz: ['Swing & bossa', 'note', '#4f7fd9'], Blues: ['Electric & delta', 'guitar', '#3b63c4'],
+      'Folk & acoustic': ['Calm & unplugged', 'guitar', '#4c9a4a'], Classical: ['Piano & orchestra', 'note', '#8c94a3'], 'Reggae & caribbean': ['Roots & dub', 'note', '#c9a227'],
+    }
+    const once = cards => cards.filter(({ id }, i) => cards.findIndex(card => card.id === id) === i)
+    /** The genres at YouTube, first those that playlists with these artists are named after. `titles` are pairs of a title and an artist. */
+    function sortGenres(all, titles) {
+      const plain = words => ` ${words.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `
+      const usual = Object.keys(GENRES), place = name => usual.includes(name) ? usual.indexOf(name) : 99
+      return all.map(genre => {
+        const found = titles.filter(([title]) => genre.name.split(' & ').some(part => plain(title).includes(plain(part))))
+        return { ...genre, count: found.length, artist: found[0]?.[1] }
+      }).filter(({ name, count }) => count || usual.includes(name)).sort((a, b) => b.count - a.count || place(a.name) - place(b.name)).slice(0, 14)
+    }
+    /** YouTube's playlists for the styles of these artists, for the whole world and for everybody, its genres, and whether all of it could be loaded. */
     async function findSessions(artists) {
       let isWhole = true
       const get = body => api('browse', body).catch(() => { isWhole = false }) // the others are still there
       const cardsOf = page => find(page, 'musicTwoRowItemRenderer').map(toCard).filter(({ id }) => id?.startsWith('VL'))
-      const [home, charts, ...pages] = await Promise.all([
+      const [home, charts, genres, ...pages] = await Promise.all([
         get({ browseId: 'FEmusic_home' }).then(cardsOf),
         get({ browseId: 'FEmusic_charts', formData: { selectedValues: ['ZZ'] } }).then(cardsOf),
+        get({ browseId: 'FEmusic_moods_and_genres' }).then(page => find(find(page, 'gridRenderer').find(({ header }) => text(header?.gridHeaderRenderer?.title) === 'Genres'), 'musicNavigationButtonRenderer')
+          .map(({ buttonText, solid, clickCommand }) => ({ name: text(buttonText), color: `#${(solid?.leftStripeColor >>> 0).toString(16).slice(-6).padStart(6, '0')}`, params: clickCommand?.browseEndpoint?.params }))),
         ...artists.map(([, id]) => get({ browseId: id }).then(page => cardsOf(find(page, 'musicCarouselShelfRenderer')
           .find(({ header }) => text(header?.musicCarouselShelfBasicHeaderRenderer?.title) === 'Featured on')))),
       ])
@@ -2655,95 +2740,160 @@
       const best = [...styles.values()].sort((a, b) => a.place - b.place).slice(0, 4)
       // The ones that YouTube makes for this account come before those for everybody.
       const isOwn = ({ id }) => id.startsWith('VLRDTMAK')
-      const rest = home.filter(({ id }, i) => id.startsWith('VLRD') && !best.some(card => card.id === id) && home.findIndex(card => card.id === id) === i).sort((a, b) => isOwn(b) - isOwn(a)).slice(0, 5)
+      const rest = once(home).filter(({ id }) => id.startsWith('VLRD') && !best.some(card => card.id === id)).sort((a, b) => isOwn(b) - isOwn(a)).slice(0, 5)
       const cards = [...best, ...charts.slice(0, 2).map(card => ({ ...card, sub: 'Worldwide' })), ...rest.map(card => ({ ...card, sub: isOwn(card) ? 'For you' : 'Suggested' }))]
         .map(({ id, title, sub, thumb }) => ({ id, title, sub, thumb }))
-      return { cards, isWhole }
+      return { cards, genres: sortGenres(genres, pages.flatMap((cards, n) => cards.map(({ title }) => [title, artists[n][0]]))), isWhole }
     }
-    /** Songs like the ones the user listens to, without those already heard for longer than a few seconds. */
-    async function unheard() {
-      listen()
-      const heard = recentSongs().filter(song => secondsOf(song) >= HEARD), starts = []
-      for (const song of [...shuffled(heard.slice(0, 20)), ...heard.slice(20)]) if (starts.length < 5 && !starts.some(({ artist }) => artist === song.artist)) starts.push(song)
-      const elsewhere = loginKey() ? api('browse', { browseId: 'FEmusic_history' }).then(page => find(page, 'musicResponsiveListItemRenderer').map(item => toTrack(item)), () => []) : []
+    /** The radios of these songs, in turns: the first song of each, then the second ones, and so on. */
+    async function mixOf(starts) {
       const answers = await Promise.allSettled(starts.map(song => radioPage(song)))
       const radios = answers.flatMap(({ value }) => value ? [value.tracks] : [])
       if (!radios.length) throw answers[0]?.reason ?? new Error('Play a few songs first.')
-      const short = new Set(recentSongs().filter(song => secondsOf(song) < HEARD).map(nameOf)) // the account's history has these too
-      const disliked = recentSongs().filter(song => likeOf(song) === 'DISLIKE')
-      const names = new Set([...known(), ...[...heard, ...disliked].map(nameOf), ...(await elsewhere).map(nameOf).filter(name => !short.has(name))])
-      const mixed = Array.from({ length: Math.max(...radios.map(({ length }) => length)) }, (_, i) => radios.map(tracks => tracks[i])).flat()
-      return mixed.filter(track => track && track.like !== 'LIKE' && !names.has(nameOf(track)) && names.add(nameOf(track))).slice(0, 50)
+      return Array.from({ length: Math.max(...radios.map(({ length }) => length)) }, (_, i) => radios.map(tracks => tracks[i])).flat().filter(Boolean)
     }
-    /** What the user listened to the longest, of the last 100 songs. */
-    function mostHeard() {
+    /** Up to `count` of these songs, each by another artist. */
+    const oneEach = (songs, count) => songs.filter(({ artist }, i) => songs.findIndex(song => song.artist === artist) === i).slice(0, count)
+    const heardSongs = () => recentSongs().filter(song => secondsOf(song) >= HEARD)
+    const dislikedNames = () => recentSongs().filter(song => likeOf(song) === 'DISLIKE').map(nameOf)
+    /** Songs like the ones the user listens to, without those already heard for longer than a few seconds. */
+    async function unheard() {
       listen()
-      return recentSongs().filter(song => secondsOf(song) >= HEARD).sort((a, b) => secondsOf(b) - secondsOf(a)).slice(0, 50)
+      const heard = heardSongs(), starts = oneEach([...shuffled(heard.slice(0, 20)), ...heard.slice(20)], 5)
+      const elsewhere = loginKey() ? api('browse', { browseId: 'FEmusic_history' }).then(page => find(page, 'musicResponsiveListItemRenderer').map(item => toTrack(item)), () => []) : []
+      const mixed = await mixOf(starts)
+      const short = new Set(recentSongs().filter(song => secondsOf(song) < HEARD).map(nameOf)) // the account's history has these too
+      const names = new Set([...known(), ...heard.map(nameOf), ...dislikedNames(), ...(await elsewhere).map(nameOf).filter(name => !short.has(name))])
+      return mixed.filter(track => track.like !== 'LIKE' && !names.has(nameOf(track)) && names.add(nameOf(track))).slice(0, 50)
     }
-    async function openMix(name, load) {
-      const again = () => openMix(name, load)
+    /** Songs the user knows and others like them. It starts from other songs each day, whatever is played meanwhile. */
+    async function dailyMix() {
+      listen()
+      const place = ({ id }) => [...new Date().toDateString() + id].reduce((sum, letter) => (sum * 31 + letter.charCodeAt()) >>> 0, 0), names = new Set(dislikedNames())
+      return (await mixOf(oneEach(heardSongs().sort((a, b) => place(a) - place(b)), 3))).filter(track => !names.has(nameOf(track)) && names.add(nameOf(track))).slice(0, 50)
+    }
+    const albumsOf = page => once(find(page, 'musicTwoRowItemRenderer').map(toCard).filter(({ id }) => id?.startsWith('MPREb')))
+    /** The latest albums and singles of the artists the user listens to. */
+    async function latest() {
+      const artists = favorites(), answers = await Promise.allSettled(artists.map(([, id]) => api('browse', { browseId: id })))
+      if (answers.every(({ value }) => !value)) throw answers[0]?.reason ?? new Error('Play a few songs first.')
+      const newest = cards => cards.sort((a, b) => b.year - a.year)
+      // Ten of each, or one busy artist would fill the page.
+      return newest(once(answers.flatMap(({ value }, n) => newest(albumsOf(value).map(card => ({ ...card, year: Number(/\b(?:19|20)\d\d\b/.exec(card.sub)?.[0] ?? 0) }))).slice(0, 10).map(card => ({ ...card, sub: `${artists[n][0]} \u2022 ${card.sub}` })))))
+    }
+    /** A page with songs, or with playlists and albums. */
+    async function openMix(name, load, hasSongs = true) {
+      const again = () => openMix(name, load, hasSongs)
       show('browse', name)
       backTo(() => library())
       const mine = viewing = {}
       note('Loading\u2026')
       try {
-        const tracks = await load()
+        const found = await load()
         if (viewing !== mine) return
-        if (!tracks.length) return note('Nothing new was found this time.', 'Try again', again)
-        $('tabs').append(textButton('Play all', () => {
-          playAll(tracks, name)
+        if (!found.length) return note('Nothing new was found this time.', 'Try again', again)
+        if (hasSongs) $('tabs').append(textButton('Play all', () => {
+          playAll(found, name)
           show('player')
         }))
-        $('list').replaceChildren(...songRows(tracks, 0, name))
+        $('list').replaceChildren(...hasSongs ? songRows(found, 0, name) : found.map(card => {
+          const element = cardRow(card)
+          element.onclick = () => open(card.id, card.title, wayBack()) // to the same place
+          return element
+        }))
       } catch (error) {
         if (viewing !== mine) return
         if (error === SIGNED_OUT) askSignIn(error.message)
         else note(`Couldn't load this. ${error.message}`, 'Try again', again)
       }
     }
-    function mixCard({ id, title, sub, thumb }, action = () => open(id, title, () => library())) {
-      const element = textButton('', action, 'mix'), image = document.createElement(thumb ? 'img' : 'i'), name = document.createElement('b'), small = document.createElement('small')
-      if (thumb) Object.assign(image, { loading: 'lazy', alt: '', src: sized(thumb, 208) })
-      else image.innerHTML = ICONS.unheard
+    // shortcut: a page of a genre is up to 3 MB and shows its first 100 playlists. Ask for less when YouTube allows it.
+    const openGenre = ({ name, params }) => openMix(name, async () => once(find(await api('browse', { browseId: 'FEmusic_moods_and_genres_category', params }), 'musicTwoRowItemRenderer').map(toCard).filter(({ id }) => id?.startsWith('VL'))).slice(0, 100), false)
+
+    /** `cls` is mix, top, genre or idea. The picture is `thumb`, an address, or `art`, what to put in its place. */
+    function shelfCard(cls, { title, sub, thumb, art = drawing('note') }, action) {
+      const element = textButton('', action, `card ${cls}`), image = document.createElement(thumb ? 'img' : 'i'), names = document.createElement('div'), name = document.createElement('b'), small = document.createElement('small')
+      if (thumb) Object.assign(image, { loading: 'lazy', alt: '', src: sized(thumb, cls === 'mix' ? 208 : 72) })
+      else image.append(...[art].flat())
       name.textContent = element.title = title
-      small.textContent = sub
-      element.append(image, name, small)
+      small.append(...[sub].flat())
+      names.append(name, small)
+      element.append(image, names)
+      return element
+    }
+    const drawing = name => document.createRange().createContextualFragment(ICONS[name])
+    /** A row of cards with a title. It hides while it has none. */
+    function shelf(title, action) {
+      const element = document.createElement('section'), box = document.createElement('div')
+      const arrow = (label, side) => {
+        const button = textButton('', () => box.scrollBy({ left: side * box.clientWidth * .7 }))
+        button.innerHTML = side < 0 ? ICONS.back : ICONS.ahead
+        button.title = button.ariaLabel = `${title}: ${label}`
+        return button
+      }
+      const heading = line(title, fields(arrow('back', -1), arrow('more', 1)))
+      if (action) heading.firstChild.replaceChildren(textButton(title, action))
+      element.className = 'shelf'
+      box.className = 'cards'
+      element.append(heading, box)
+      element.put = cards => {
+        box.replaceChildren(...cards)
+        element.hidden = !cards.length
+      }
       return element
     }
     let sessionsSoon // while they load
-    /** The rows of Sessions, or none. They show what was found last time until there is something newer. */
+    /** What is above the playlists, or nothing. It shows what was found last time until there is something newer. */
     function sessionRows() {
-      if (!option('traySessions')) return []
-      const box = document.createElement('div'), top = mostHeard(), artists = favorites(), signedIn = Boolean(loginKey())
-      const saved = JSON.parse(localStorage.traySessionCards ?? '{}'), isOurs = saved.signedIn === signedIn
-      const arrow = (label, side) => {
-        const element = textButton('', () => box.scrollBy({ left: side * 236 }))
-        element.innerHTML = side < 0 ? ICONS.back : ICONS.ahead
-        element.title = element.ariaLabel = label
-        return element
-      }
-      const heading = line('Sessions', fields(arrow('Back', -1), arrow('More', 1)))
-      const draw = cards => {
-        const [styles, others] = [cards.filter(({ sub }) => sub.startsWith('Like ')), cards.filter(({ sub }) => !sub.startsWith('Like '))].map(some => some.map(card => mixCard(card)))
-        box.replaceChildren(
-          ...(top.length ? [mixCard({ title: 'Never heard', sub: 'New, in your style' }, () => openMix('Never heard', unheard))] : []), ...styles,
-          ...(top.length > 2 ? [mixCard({ title: 'Most played lately', sub: 'Yours', thumb: top[0].thumb }, () => openMix('Most played lately', mostHeard))] : []), ...others)
-        heading.hidden = box.hidden = !box.hasChildNodes()
-      }
-      box.className = 'mixes'
-      draw(isOurs ? saved.cards : [])
-      // Six hours, or at once when there are artists to go by for the first time.
-      if (!isOurs || Date.now() - saved.at > 6 * 3600e3 || !saved.byArtists && artists.length) {
-        sessionsSoon ??= findSessions(artists).finally(() => { sessionsSoon = undefined })
-        sessionsSoon.then(({ cards, isWhole }) => {
-          if (!isWhole && isOurs) cards = saved.cards // better than a part of the new ones
-          if (!cards.length) return
-          const at = Date.now() - (isWhole ? 0 : 6 * 3600e3 - 600e3) // or again in ten minutes
-          localStorage.traySessionCards = JSON.stringify({ at, signedIn, byArtists: artists.length > 0, cards })
-          draw(cards)
+      const showMost = () => openMix('Most played', async () => mostPlayed())
+      const all = { traySessions: shelf('Sessions'), trayMostPlayed: shelf('Most played', showMost), trayGenres: shelf('Genres'), traySuggestions: shelf('Suggestions') }
+      const shown = Object.keys(all).filter(name => option(name))
+      if (!shown.length) return []
+      listen()
+      const top = mostPlayed(), heard = heardSongs(), artists = favorites(), signedIn = Boolean(loginKey())
+      const saved = JSON.parse(localStorage.traySessionCards ?? '{}'), isOurs = saved.genres && saved.signedIn === signedIn // 0.8.2 kept no genres
+      const card = (cls, item) => shelfCard(cls, item, () => open(item.id, item.title, () => library()))
+      const put = (name, cards) => { if (shown.includes(name)) all[name].put(cards()) }
+      const draw = ({ cards, genres }) => {
+        const isWorld = ({ sub }) => sub === 'Worldwide', mine = genres.filter(({ count }) => count).slice(0, 2).map(({ name }) => name.split(' & ')[0]).join(' & ')
+        put('traySessions', () => [
+          ...(heard.length ? [shelfCard('mix', { title: 'Never heard', sub: 'New, in your style', art: drawing('unheard') }, () => openMix('Never heard', unheard))] : []),
+          ...cards.filter(card => !isWorld(card)).map(item => card('mix', item)),
+        ])
+        put('trayMostPlayed', () => top.length < 3 ? [] : top.slice(0, 20).map((song, i) => shelfCard('top', { ...song, sub: [drawing('flame'), `${song.plays} ${song.plays === 1 ? 'play' : 'plays'}`] }, () => {
+          playFrom(top, i, 'Most played')
+          show('player')
+        })))
+        put('trayGenres', () => genres.map(genre => {
+          const [sub, art, color] = GENRES[genre.name] ?? ['Genre', 'note', genre.color]
+          const element = shelfCard('genre', { title: genre.name, sub: genre.artist ? `Like ${genre.artist}` : sub, art: drawing(art) }, () => openGenre(genre))
+          element.style.setProperty('--genre', color)
+          return element
+        }))
+        put('traySuggestions', () => {
+          const covers = oneEach(top.filter(({ thumb }) => thumb), 4).map(({ thumb }) => Object.assign(document.createElement('img'), { alt: '', src: sized(thumb, 60) }))
+          const daily = heard.length && shelfCard('idea', { title: mine ? `Daily mix: ${mine}` : 'Daily mix', sub: 'New each day', art: covers.length === 4 ? covers : drawing('shuffle') }, () => openMix('Daily mix', dailyMix))
+          if (daily && covers.length === 4) daily.firstChild.className = 'four'
+          const fresh = shelfCard('idea', { title: 'New releases', sub: 'Albums & singles', art: 'NEW' }, () => openMix('New releases', async () => albumsOf(await api('browse', { browseId: 'FEmusic_new_releases_albums' })), false))
+          fresh.firstChild.className = 'new'
+          return [...(daily ? [daily] : []), fresh,
+            ...(artists.length ? [shelfCard('idea', { title: 'New from your artists', sub: 'Their latest', art: drawing('radar') }, () => openMix('New from your artists', latest, false))] : []),
+            ...cards.filter(isWorld).map(item => card('idea', item))]
         })
       }
-      return [heading, box]
+      draw(isOurs ? saved : { cards: [], genres: [] })
+      // Six hours, or at once when there are artists to go by for the first time. The most played ones are only on this PC.
+      if (shown.some(name => name !== 'trayMostPlayed') && (!isOurs || Date.now() - saved.at > 6 * 3600e3 || !saved.byArtists && artists.length)) {
+        sessionsSoon ??= findSessions(artists).finally(() => { sessionsSoon = undefined })
+        sessionsSoon.then(({ isWhole, ...found }) => {
+          if (!isWhole && isOurs) found = { cards: saved.cards, genres: saved.genres } // better than a part of the new ones
+          if (!found.cards.length) return
+          const at = Date.now() - (isWhole ? 0 : 6 * 3600e3 - 600e3) // or again in ten minutes
+          localStorage.traySessionCards = JSON.stringify({ at, signedIn, byArtists: artists.length > 0, ...found })
+          draw(found)
+        })
+      }
+      return shown.map(name => all[name])
     }
 
     function library(tab = 'Playlists') {
@@ -2878,6 +3028,40 @@
 
     /** Asks once each time the app starts. The version is in the installer's name, like "YTM.Tray_0.4.5_x64-setup.exe". */
     let isUpdating = false
+    const rank = version => version.split('.').reduce((sum, part) => sum * 1000 + Number(part), 0)
+    /** What changed in each version, the newest first, from CHANGELOG.md at GitHub. */
+    async function loadNews(tag = 'main') {
+      const answer = await fetch(`https://raw.githubusercontent.com/MatPicolli/ytmusic-desktop-app/${encodeURIComponent(tag)}/CHANGELOG.md`, { signal: AbortSignal.timeout(8000) })
+      if (!answer.ok) throw new Error(`GitHub answered ${answer.status}.`)
+      return (await answer.text()).split(/^## /m).slice(1).map(part => {
+        const [head, ...changes] = part.split(/^- /m), [, version, date] = /^([\d.]+)(?: \((.*)\))?/.exec(head) ?? []
+        return { version, date, changes: changes.map(change => change.replace(/\s+/g, ' ').trim()) }
+      }).filter(({ version }) => version)
+    }
+    async function showNews() {
+      const back = wayBack(), again = () => { back(); showNews() }
+      show('browse', "What's new")
+      backTo(back)
+      const mine = viewing = {}
+      note('Loading\u2026')
+      try {
+        const all = await loadNews()
+        if (viewing !== mine) return
+        $('list').replaceChildren(...all.map(({ version, date, changes }, i) => {
+          const element = document.createElement('details'), heading = document.createElement('summary'), points = document.createElement('ul'), newer = rank(version) > rank(VERSION)
+          element.className = 'group'
+          element.open = i === 0 || newer || version === VERSION
+          heading.textContent = [version, date, newer ? 'newer than yours' : version === VERSION && 'your version'].filter(Boolean).join(' \u2022 ')
+          heading.insertAdjacentHTML('beforeend', ICONS.ahead)
+          points.className = 'changes'
+          points.append(...changes.map(change => Object.assign(document.createElement('li'), { textContent: change })))
+          element.append(heading, points)
+          return element
+        }))
+      } catch {
+        if (viewing === mine) note("Couldn't load the list from GitHub.", 'Try again', again)
+      }
+    }
     /** `isAsked` is for the button in the settings: it always checks, and always says what came of it. */
     async function checkUpdate(isAsked) {
       if (isUpdating) return toast('Downloading the update\u2026')
@@ -2885,14 +3069,14 @@
       try {
         const release = await (await fetch('https://api.github.com/repos/MatPicolli/ytmusic-desktop-app/releases/latest')).json()
         const version = release.assets.map(file => /^YTM\.Tray_(\d+\.\d+\.\d+)_x64-setup\.exe$/.exec(file.name)?.[1]).find(Boolean)
-        const rank = version => version.split('.').reduce((sum, part) => sum * 1000 + Number(part), 0)
         sessionStorage.trayChecked = 1
         if (!version || rank(version) <= rank(VERSION)) return isAsked && toast(`You have the newest version, ${VERSION}.`)
+        const news = (await loadNews(release.tag_name).catch(() => [])).filter(({ version }) => rank(version) > rank(VERSION)).flatMap(({ changes }) => changes)
         if ($('ask').open) return
         // With the panel closed, it can only be seen when that opens.
         if (document.hidden) document.addEventListener('visibilitychange', () => chime(POPUP), { once: true })
         else if (!isAsked) chime(POPUP)
-        if (!await ask(`Version ${version} is out, and you have ${VERSION}. The update takes a few seconds and starts the app again.`, 'Update', undefined, 'Not now')) return
+        if (!await ask(`Version ${version} is out, and you have ${VERSION}. The update takes a few seconds and starts the app again.${news.length ? `\n\nWhat's new:\n${news.map(change => `\u2022 ${change}`).join('\n')}` : ''}`, 'Update', undefined, 'Not now')) return
         isUpdating = true
         toast('Downloading the update\u2026')
         tellApp('update', version)

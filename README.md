@@ -18,7 +18,7 @@ The songs and covers in these pictures are made up. They show version 0.5.
 - Shrinks to a compact player with the cover behind the buttons (the button next to the pin). It sits in the same corner and moves the same way; drag it by any free spot. A setting turns the played part of its line into a moving wave.
 - Lets the compact player's text and buttons step back while the mouse is elsewhere, so that you see more of the cover or the visualizer. Settings has how transparent they get, from 0 to 100 %.
 - Shows your playlists and your saved songs, albums and artists.
-- Suggests mixes above your playlists, under **Sessions**: songs you never heard, or only for a few seconds, that are like the ones you play; playlists in the styles of the artists you listened to lately; what you played most lately; the worldwide charts; and a few general ones. The app counts how long you hear a song on your PC only. Settings can hide all of it.
+- Suggests music above your playlists. **Sessions** has songs you never heard, or only for a few seconds, that are like the ones you play, and playlists in the styles of the artists you listened to lately. **Most played** has your songs and how often you heard them. **Genres** starts with the ones of your artists and opens their playlists. **Suggestions** has a mix that changes each day, new releases, the latest from your artists and the worldwide charts. The app counts what you hear on your PC only; a song counts from 30 seconds on. Settings can hide each of the four.
 - Creates, renames and deletes playlists, and adds songs to them or takes them out. New playlists are private.
 - Searches as you type, also without signing in: songs and artists (marked with a microphone), videos, albums, and playlists that other people made.
 - Shows an artist's songs, albums and videos: click them in the search, or click their name under a song.
@@ -36,11 +36,11 @@ The songs and covers in these pictures are made up. They show version 0.5.
 - Has a visualizer that follows the real sound of the song (the button with the bars), in place of the cover. Click the picture for the next of its seven retro styles: Bars, Round bars, Scope, Ridges, Plasma, Tunnel and Stars. Settings has its colors (the ones of the song's cover, ready-made ones, or your own four), which can also shift through the spectrum or turn into each other, and its pixel size, strength and trails. It only works while you can see it.
 - Plays a short sound when a question pops up, and when the other person leaves **Listen together**. Settings has its volume; 0 turns it off.
 - Runs the name of the current song through its place when it is too long to fit. In lists, a name under the mouse does the same.
-- Asks when it opens if there is a new version, and installs it if you say so. **Check now** in Settings looks for one right away.
+- Asks when it opens if there is a new version, and installs it if you say so. The question lists what is new. **Check now** in Settings looks for a new version right away, and **What's new** there shows what changed in each version.
 - Lists the last 100 songs you played in the app (the clock button).
 - Shows the album cover round or as a full square, and enlarges covers under the mouse.
 - Moves smoothly from one view to the next, unless animations are switched off in Windows.
-- Has a dark theme, an accent color you can pick, a translucent window, shuffle, repeat, a queue, volume, like and dislike. Like and dislike change your real account.
+- Has a dark theme, an accent color you can pick, a translucent window, a **Crystal theme** that looks like glass (with the dark theme or the light one), shuffle, repeat, a queue, volume, like and dislike. Like and dislike change your real account.
 
 ### Mini-player
 
@@ -96,7 +96,7 @@ You sign in on Google's own page. The app never sees your password, and the logi
 
 ## Limits
 
-- Each time it starts, the app asks GitHub for the newest version. GitHub can see your IP address.
+- Each time it starts, the app asks GitHub for the newest version, and **What's new** gets its list there. GitHub can see your IP address.
 - Your library, search, radio and lyrics come from YouTube Music's private, undocumented API. A change on YouTube's side can break them.
 - That API, and playing music with the player hidden, may not fit YouTube's Terms of Service. Use it at your own risk.
 - Ads are not blocked. YouTube alone decides whether a song gets one. When it does, YouTube's player comes to the front, so you can see the ad, click it, and skip it if YouTube allows that. The app never cuts an ad short: a song you choose meanwhile starts after it.
@@ -118,7 +118,7 @@ The app ends up in `target\release\ytm-tray.exe` and the installer in `target\re
 
 The app offers a new version when it opens (since 0.4.5). You can also run the installer of the newer version yourself. It asks nothing: it closes the running app, replaces it in the same folder and opens the new version. You stay signed in.
 
-To offer a version to everyone, make a GitHub release with its installer attached, and leave the installer's name as it is: the app reads the version from it.
+To offer a version to everyone, make a GitHub release with its installer attached, and leave the installer's name as it is: the app reads the version from it. Name the tag like the version, as in `v0.8.3`. What the app says about each version comes from `CHANGELOG.md`, so add the new version there first.
 
 ## Code
 
