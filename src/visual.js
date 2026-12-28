@@ -84,7 +84,7 @@ const PALETTES = {
   'Cover of the song': [],
   'My colors': [],
 }
-const CHANGES = ['None', 'Spectrum shift', 'Morph']
+const CHANGES = ['Off', 'Rainbow', 'Blend']
 
 /** One to three colors that stand out in a picture, the strongest first. `data` has 4 numbers for each pixel. Leaves out what is darker than `least`. */
 function strongColors(data, least = 40) {
@@ -128,8 +128,8 @@ const mix = (from, to, part) => from.map((value, n) => value + (to[n] - value) *
 /** 256 steps through some colors, as [red, green, blue]. `turn` is how far the colors have changed: 1 is one round. */
 function shadesOf(colors, change, turn) {
   let parts = colors.map(color => color.map ? color : color.startsWith('#') ? color.match(/\w\w/g).map(pair => parseInt(pair, 16)) : color.match(/\d+/g).slice(0, 3).map(Number))
-  if (change === 'Spectrum shift') parts = parts.map(color => turnHue(color, turn * 2 * Math.PI))
-  if (change === 'Morph') { // each color turns into the next one, but the background stays
+  if (change === 'Rainbow') parts = parts.map(color => turnHue(color, turn * 2 * Math.PI))
+  if (change === 'Blend') { // each color turns into the next one, but the background stays
     const [back, ...others] = parts, at = turn * others.length, other = i => others[(i + Math.floor(at)) % others.length]
     parts = [back, ...others.map((_, i) => mix(other(i), other(i + 1), at % 1))]
   }
@@ -281,7 +281,7 @@ function newVisual(canvas) {
   function show(sound, { style, palette, change, speed, size, gain, round, glow, seconds }) {
     resize(size)
     turn += seconds * speed / 15
-    const still = change === 'None' && String(palette), goal = still && still === settled ? undefined : shadesOf(palette, change, turn)
+    const still = change === 'Off' && String(palette), goal = still && still === settled ? undefined : shadesOf(palette, change, turn)
     if (goal && shades && goal.every((shade, i) => shade.every((value, n) => Math.abs(value - shades[i][n]) <= .5))) settled = still
     else if (goal) {
       settled = undefined

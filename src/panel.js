@@ -19,6 +19,7 @@
     close: icon('M6 6l12 12M18 6L6 18', LINE),
     back: icon('M15 5l-7 7 7 7', LINE),
     ahead: icon('M9 5l7 7-7 7', LINE),
+    plus: icon('M12 5v14M5 12h14', LINE),
     unheard: icon('M12 3l2 6.500 6.500 2.500-6.500 2.500-2 6.500-2-6.500L3.500 12l6.500-2.500z', LINE),
     guitar: icon('M20 4l-7.500 7.500M18 3l3 3M12.500 9.500c-1.500-1.500-4-1-4.500 1-.3 1.300-1.500 1.500-2.700 2-2.600 1.100-3 4.500-1 6.500s5.400 1.600 6.500-1c.5-1.200.7-2.400 2-2.700 2-.5 2.500-3 1-4.500zM8.500 15.500h.01', LINE),
     bolt: icon('M13 3L6 13h5l-1 8 7-10h-5z', LINE),
@@ -54,60 +55,114 @@
   }
   const SCALES = ['75 %', '90 %', '100 %', '110 %', '125 %', '150 %', '175 %', '200 %']
   // Saved under these names. The ones with a range are numbers, those with a list the number of the choice, the others are on or off.
+  // Those with only a name have a field of their own, in ownFields.
   const SETTINGS = {
     Appearance: {
       trayDark: ['Dark theme', 0],
-      trayGlass: ['Translucent window', 0],
       trayCrystal: ['Crystal theme', 0],
-      trayScale: ['Size of the player (DPI scale)', 2, SCALES],
-      trayCompactScale: ['Size of the compact player (DPI scale)', 2, SCALES],
+      trayGlass: ['See-through background', 0],
+      trayAccent: ['Highlight color'],
+      trayScale: ['Size of the window', 2, SCALES],
       trayZoom: ['Enlarge covers under the mouse', 1],
-      trayWave: ['Compact player: wavy line for the played part', 0],
-      trayFade: ['Compact player: transparency of the text without the mouse, in percent', 60, 0, 100],
     },
     Library: {
-      traySessions: ['Show Sessions, mixes made for you', 1],
-      trayMostPlayed: ['Show Most played', 1],
-      trayGenres: ['Show Genres', 1],
-      traySuggestions: ['Show Suggestions', 1],
+      traySessions: ['Sessions', 1],
+      trayMostPlayed: ['Most played', 1],
+      trayGenres: ['Genres', 1],
+      traySuggestions: ['Suggestions', 1],
+    },
+    'Compact player': {
+      trayCompactScale: ['Size', 2, SCALES],
+      trayFade: ['Fade text and buttons (%)', 60, 0, 100],
+      trayWave: ['Wavy progress line', 0],
+    },
+    'Mini-player': {
+      trayStripStyle: ['Style', 0, ['Buttons', 'Color of the cover']],
+      traySongName: ['Song name', 1, ['Never', 'Mouse away', 'Always']],
+      trayCover: ['Cover next to the song name', 1],
+      trayRest: ['Wait for the song name (seconds)', 5, 1, 600],
+      traySpeed: ['Speed of the song name', 60, 20, 300],
+      trayStep: ['Volume step of the mouse wheel', 5, 1, 50],
+    },
+    'Previous and next buttons': {
+      trayTips: ['Show the song they lead to', 1],
+      trayTipRest: ['Wait before it shows (milliseconds)', 500, 0, 5000],
     },
     Visualizer: {
       trayVisualStyle: ['Style', 0, STYLES],
       trayVisualColors: ['Colors', 0, Object.keys(PALETTES)],
-      trayVisualChange: ['Color change', 0, CHANGES],
-      trayVisualSpeed: ['Speed of the color change in percent', 100, 10, 1000],
+      trayVisualOwn: ['My colors'],
+      trayVisualChange: ['Moving colors', 0, CHANGES],
+      trayVisualSpeed: ['Speed of the colors (%)', 100, 10, 1000],
+      trayVisualGain: ['Reaction to the music (%)', 100, 20, 300],
       trayVisualPixel: ['Pixel size', 3, 1, 12],
-      trayVisualGain: ['Strength in percent', 100, 20, 300],
-      trayVisualGlow: ['Trails, for Scope and Stars', 1],
-    },
-    'Sounds for pop-ups and when someone leaves': {
-      traySounds: ['Volume, 0 for none', 40, 0, 100],
-    },
-    'Mini-player': {
-      trayStripStyle: ['Style', 0, ['Buttons', 'Song in its color']],
-      trayStack: ['Always show the song, above the buttons', 0],
-      traySong: ['Show the song while the mouse is elsewhere', 1],
-      trayCover: ['Show its cover too', 1],
-      trayRest: ['Seconds until the song scrolls after the mouse leaves', 5, 1, 600],
-      traySpeed: ['Scrolling speed', 60, 20, 300],
-      trayStep: ['Volume change per wheel click', 5, 1, 50],
-    },
-    'Previous and next, also on the mini-player': {
-      trayTips: ['Show the song when resting on them', 1],
-      trayTipRest: ['Milliseconds until it shows', 500, 0, 5000],
+      trayVisualGlow: ['Leave trails', 1],
     },
     'Listen together': {
-      trayShare: ['Both see and change my queue', 1],
+      trayShare: ['Share my queue', 1],
       trayShow: ['Friends see what I listen to', 1],
     },
-    Windows: {
-      trayHotkey: ['Show and hide the player with keys', 0],
+    'Alert sounds': {
+      traySounds: ['Volume', 40, 0, 100],
     },
+    'Startup and shortcut': {
+      trayStartup: ['Start with Windows'],
+      trayHotkey: ['Keyboard shortcut', 0],
+      trayKeys: ['Keys'],
+    },
+  }
+  // What the names of the groups and settings leave open.
+  const HINTS = {
+    trayCrystal: 'Looks like glass, in light and dark',
+    trayGlass: 'Blurs what is behind the window',
+    trayScale: 'As far as your screen has room',
+    Library: 'What to show above your playlists.',
+    traySessions: 'Mixes, and songs you never heard',
+    trayMostPlayed: 'What you play most in this app',
+    trayGenres: 'Playlists for each genre',
+    traySuggestions: 'Daily mix, new releases and charts',
+    'Compact player': 'The small window with the cover behind the buttons.',
+    trayFade: 'While the mouse is away. 0: not at all, 100: only the cover is left',
+    'Mini-player': 'The strip on the taskbar while the window is closed.',
+    trayStripStyle: 'Color: buttons under the mouse',
+    traySongName: 'Always: above smaller buttons',
+    trayRest: 'After the mouse leaves, until it comes or moves',
+    traySpeed: 'Higher is faster',
+    trayStep: 'For turning the wheel over the mini-player',
+    'Previous and next buttons': 'When the mouse rests on them. Also on the mini-player.',
+    trayTipRest: '1000 is one second',
+    Visualizer: 'Moves with the music, in place of the cover. The button with the bars, below the cover, switches it on.',
+    trayVisualOwn: 'From the background to the brightest',
+    trayVisualSpeed: '100: once around in 15 seconds',
+    trayVisualGain: 'Higher moves more. The sound stays the same',
+    trayVisualPixel: '1 is sharp, 12 is blocky',
+    trayShare: 'If you made the code or said yes to a friend, the other person can see and change it',
+    trayShow: 'If not, they only see that you are online',
+    'Alert sounds': 'For invitations, new versions, and when the other person leaves Listen together.',
+    traySounds: '0 is off',
+    trayStartup: 'With the window closed',
+    trayHotkey: 'Opens and closes the window from any program',
+    trayKeys: 'Click, then press the new keys',
+  }
+  // These would do nothing without some other setting, and only show with it.
+  const NEEDS = {
+    trayGlass: () => !option('trayCrystal'), // which has it already
+    traySongName: () => !option('trayStripStyle'),
+    trayCover: () => !option('trayStripStyle') && option('traySongName'),
+    trayRest: () => option('trayStripStyle') || option('traySongName') === 1,
+    traySpeed: () => option('trayStripStyle') || option('traySongName'),
+    trayTipRest: () => option('trayTips'),
+    trayVisualOwn: () => Object.keys(PALETTES)[option('trayVisualColors')] === 'My colors',
+    trayVisualSpeed: () => option('trayVisualChange'),
+    trayVisualGlow: () => ['Scope', 'Stars'].includes(STYLES[option('trayVisualStyle')]),
+    trayKeys: () => option('trayHotkey'),
   }
   const OPTIONS = Object.assign({}, ...Object.values(SETTINGS))
   const option = name => Number(localStorage[name] ?? OPTIONS[name][1])
   localStorage.trayCompactScale ??= option('trayScale') // until 0.8.1 it was the same for both
   for (const name of ['trayMostPlayed', 'trayGenres', 'traySuggestions']) localStorage[name] ??= option('traySessions') // until 0.8.2 it was for all of them
+
+  localStorage.traySongName ??= localStorage.trayStack === '1' ? 2 : localStorage.traySong ?? 1 // until 0.8.3 these were two
 
   const button = (id, label, cls = '') => `<button type="button" id="${id}" class="${cls}" aria-label="${label}" title="${label}">${ICONS[id] ?? ''}</button>`
 
@@ -208,7 +263,7 @@
   nav { display: flex; align-items: center; gap: 6px; padding: 4px 8px 10px }
   nav button { padding: 0 11px; height: 30px; font-size: 13px; background: var(--tint); grid-auto-flow: column; gap: 5px }
   /* The four of the search only just fit. */
-  nav:has([aria-pressed] svg) { gap: 4px } nav:has([aria-pressed] svg) button { padding: 0 7px; font-size: 12px; gap: 4px } nav button[aria-pressed] svg { width: 14px; height: 14px }
+  nav:has([aria-pressed] svg) { gap: 4px } nav:has([aria-pressed] svg) button { padding: 0 7px; font-size: 12px; gap: 4px } nav :is([aria-pressed], .plus) svg { width: 14px; height: 14px } .plus svg { stroke-width: 2.4 }
   nav button[aria-pressed=true] { background: var(--ink); color: var(--bg) }
   #list { flex: 1; overflow-y: auto; overflow-anchor: none; padding-bottom: 14px; scrollbar-width: thin; scrollbar-color: var(--line) transparent }
   .row { width: 100%; height: 56px; display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; padding: 0 10px; border-radius: 12px;
@@ -234,13 +289,14 @@
   summary svg { flex: none; width: 16px; height: 16px; transition: rotate .15s } [open] > summary svg { rotate: 90deg }
   .group > :not(h3, summary) { padding: 0 14px } .group .option input:is([type=number], [type=text]) { background: var(--bg) }
   .group button, #ask button { height: 32px; padding: 0 14px; background: var(--bg) } .option span { min-width: 0; overflow: hidden; text-overflow: ellipsis }
-  .pill .option.buttons { display: none } /* only for the other style of the mini-player */
+  .option small { display: block; font-size: 12px; opacity: .7 } .option span:has(small) { padding: 7px 0 } .group summary + p { padding-block: 2px 4px; font-size: 12px; opacity: .7 }
   .group p { padding-block: 6px; line-height: 1.5; user-select: text } .group > button { margin: 6px 14px 14px; padding: 0 16px } .group .field { margin: 6px 14px 4px; width: calc(100% - 28px); background: var(--bg) }
   .group > .row { height: 56px; margin: 0; padding: 0 14px; background: none }
   .friend i, .row .face, .face { border-radius: 50% } .fields .face { width: 32px; height: 32px }
   .friend i { display: grid; place-items: center; font-size: 17px; font-weight: 600; font-style: normal; background: var(--bg) } .friend.offline { opacity: .5 }
   .group .code { font-size: 24px; font-weight: 600; letter-spacing: 1.5px; text-align: center }
   .option { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; padding: 0 10px }
+  .option > button { flex: none } /* or a long text next to it would squeeze it */
   .option input { flex: none; accent-color: var(--accent) } .option input[type=checkbox] { width: 20px; height: 20px }
   .option select { height: 32px; max-width: 150px; padding: 0 8px; border: 0; border-radius: 10px; background: var(--bg); font: inherit; color: inherit }
   .fields { display: flex; align-items: center; gap: 8px; flex: none } .group .fields button { height: 28px; font-size: 12px; padding: 0 10px }
@@ -269,17 +325,13 @@
       radial-gradient(circle at 52% 83%, light-dark(#c9b0ff59, #5a3fa050), transparent 20%), light-dark(#e6ecf6b8, #222a34c4);
     --edge: inset 0 1px 1px light-dark(#fff, #ffffff8c), inset 0 0 0 1px light-dark(#ffffffb0, #ffffff38), inset 0 -7px 9px -7px light-dark(#fff, #ffffff59), 0 1px 3px light-dark(#5a6b8a40, #0004) }
   /* :where, so that the glows below are stronger. The ids have shadows of their own. */
-  .crystal :where(nav button, .add, .field, .group, .group button, .option select, .option input:is([type=number], [type=text]), .note button, .mix > i, .top, .genre, .idea) { box-shadow: var(--edge) } .crystal :is(#query, #menu, #ask, #ask button) { box-shadow: var(--edge) } .crystal #play { box-shadow: var(--edge), 0 0 14px light-dark(#5a6b8a40, #ffffff40) }
+  .crystal :where(nav button, .add, .field, .group, .group button, .option select, .option input:is([type=number], [type=text]), .note button, .mix > i, .genre, .idea) { box-shadow: var(--edge) } .crystal :is(#query, #menu, #ask, #ask button) { box-shadow: var(--edge) } .crystal #play { box-shadow: var(--edge), 0 0 14px light-dark(#5a6b8a40, #ffffff40) }
   .crystal nav { margin-bottom: 4px; border-bottom: 1px solid var(--line) } .crystal nav button[aria-pressed=true] { box-shadow: var(--edge), 0 0 10px light-dark(#5a6b8a40, #ffffff40) }
   /* Without the color, which the mouse and dragging change. */
   .crystal #list > :is(.row, .item) { background-image: linear-gradient(var(--line), var(--line)); background-position: 66px 100%; background-size: calc(100% - 76px) 1px; background-repeat: no-repeat }
-  .crystal .mix { width: 105px } .crystal .mix > :is(img, i) { width: 105px; height: 105px } .crystal .mix small, .crystal .idea small, .crystal .top svg, .crystal .genre :is(small, i) { display: none }
   /* Light splits into its colors at two corners. */
   .crystal .mix > i { position: relative; background: linear-gradient(135deg, light-dark(#fff9, #ffffff30), light-dark(#fff5, #ffffff14)) }
   .crystal .mix > i::before { content: ""; position: absolute; inset: 0; padding: 1.500px; border-radius: 9px; background: linear-gradient(135deg, #ffb36b, #ff7ad9 7%, #7ab8ff 14%, transparent 26% 74%, #7affd4 86%, #ffd36b 93%, #ff8a7a); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0) }
-  .crystal .top { height: 37px; padding: 0 9px 0 5px; background: var(--tint) } .crystal .top img { width: 27px; height: 27px }
-  .crystal .genre { width: auto; height: 26px; padding: 0 11px; border-radius: 13px; background: color-mix(in srgb, var(--genre) 42%, transparent); box-shadow: var(--edge), 0 0 6px color-mix(in srgb, var(--genre) 45%, transparent) } .crystal .genre:hover { background: color-mix(in srgb, var(--genre) 65%, transparent) }
-  .crystal .idea { width: auto; min-width: 112px; max-width: 160px; height: 40px; padding: 0 11px 0 6px; flex-direction: row } .crystal .idea > :is(img, i) { width: 28px; height: 28px } .crystal .new { border-radius: 50%; color: #1c1c1e; background: linear-gradient(135deg, #fff, #b8c2d0) !important; font-size: 8px }
   .changes { margin: 0; padding: 2px 14px 12px 30px !important; line-height: 1.5; user-select: text } .changes li { margin-top: 4px }
   .note { padding: 40px 24px; text-align: center; line-height: 1.5 }
   .note button { margin: 18px auto 0; padding: 0 20px; background: var(--ink); color: var(--bg); font-weight: 600 }
@@ -1328,7 +1380,7 @@
       }
       return field
     }
-    const accentField = colorField('Accent color', color => {
+    const accentField = colorField('Highlight color', color => {
       localStorage.trayAccent = color
       drawAccent()
     })
@@ -1351,34 +1403,43 @@
       element.append(...all)
       return element
     }
-    function ownColorsRow() {
+    function ownColorFields() {
       const all = ['Background', 'Low', 'Middle', 'High'].map((label, i) => {
         const field = colorField(label, () => {
           localStorage.trayVisualOwn = all.map(field => field.value)
-          localStorage.trayVisualColors = $('list').querySelector('[name=trayVisualColors]').value = Object.keys(PALETTES).indexOf('My colors')
         })
         field.value = ownColors()[i]
         return field
       })
-      return line('My colors', fields(...all))
+      return fields(...all)
     }
     function applyOptions() {
       document.documentElement.classList.toggle('dark', option('trayDark') === 1)
       document.documentElement.classList.toggle('zoom', option('trayZoom') === 1)
-      const crystal = option('trayCrystal'), glass = option('trayGlass') || crystal
+      const crystal = option('trayCrystal'), glass = option('trayGlass') || crystal, songName = option('traySongName')
       document.documentElement.classList.toggle('glass', glass === 1)
       document.documentElement.classList.toggle('crystal', crystal === 1)
       document.documentElement.classList.toggle('wavy', option('trayWave') === 1)
       document.documentElement.style.setProperty('--fade', option('trayFade') / 100)
       drawAccent()
       tellApp('glass', `${glass}${option('trayDark')}`)
-      tellApp('options', ['traySong', 'trayCover', 'trayRest', 'traySpeed', 'trayStep', 'trayStack', 'trayTips', 'trayTipRest', 'trayStripStyle'].map(option))
-      document.documentElement.classList.toggle('pill', option('trayStripStyle') === 1)
+      tellApp('options', [Number(songName === 1), ...['trayCover', 'trayRest', 'traySpeed', 'trayStep'].map(option), Number(songName === 2), ...['trayTips', 'trayTipRest', 'trayStripStyle'].map(option)])
       tellApp('strip', localStorage.trayStripScreen ?? 0)
       tellApp('hotkey', option('trayHotkey') ? hotkey().slice(0, 2) : '')
+      showNeeded()
     }
+    function showNeeded() {
+      for (const row of $('list').querySelectorAll('[data-needs]')) row.hidden = !NEEDS[row.dataset.needs]()
+    }
+    const ownFields = { trayAccent: () => fields(accentReset, accentField), trayVisualOwn: ownColorFields, trayStartup: () => startup, trayKeys: () => keyField }
     function optionRow(name) {
-      const [label, , min, max] = OPTIONS[name], input = document.createElement(min?.map ? 'select' : 'input')
+      const [label] = OPTIONS[name], hint = HINTS[name], field = ownFields[name]?.() ?? optionField(name), element = line(label, field, hint)
+      Object.assign(field, { ariaLabel: label, ariaDescription: hint ?? null })
+      if (NEEDS[name]) element.dataset.needs = name
+      return element
+    }
+    function optionField(name) {
+      const [, , min, max] = OPTIONS[name], input = document.createElement(min?.map ? 'select' : 'input')
       if (min?.map) {
         input.append(...min.map((choice, i) => new Option(choice, i)))
         input.value = option(name)
@@ -1394,15 +1455,14 @@
         queueChanged()
         songChanged()
       }
-      const element = line(label, input)
-      element.classList.toggle('buttons', ['trayStack', 'traySong', 'trayCover'].includes(name))
-      return element
+      return input
     }
-    /** A line of a group: a text with something at its right end. */
-    function line(label, end) {
+    /** A line of a group: a text with something at its right end, and maybe a hint below the text. */
+    function line(label, end, hint) {
       const element = document.createElement(end instanceof HTMLInputElement ? 'label' : 'div'), name = document.createElement('span')
       element.className = 'option'
       name.textContent = label
+      if (hint) name.append(Object.assign(document.createElement('small'), { textContent: hint }))
       element.append(name, end ?? '')
       return element
     }
@@ -1422,6 +1482,7 @@
       element.ontoggle = () => { localStorage.trayFolded = JSON.stringify([...folded().filter(other => other !== title), ...(element.open ? [] : [title])]) }
       heading.textContent = title
       heading.insertAdjacentHTML('beforeend', ICONS.ahead)
+      if (HINTS[title]) lines.unshift(Object.assign(document.createElement('p'), { textContent: HINTS[title] }))
       element.append(heading, ...lines)
       return element
     }
@@ -1479,15 +1540,15 @@
       if (loginKey()) myName().then(name => { if (accountName) account.firstChild.textContent = `Signed in as ${name}` })
       $('list').replaceChildren(
         foldable('Account', account),
-        ...Object.entries(SETTINGS).flatMap(([title, options]) => [...(title === 'Visualizer' ? [screensGroup] : []), foldable(title, ...Object.keys(options).map(optionRow),
-          ...(title === 'Appearance' ? [line('Accent color', fields(accentReset, accentField))] : []), ...(title === 'Visualizer' ? [ownColorsRow()] : []),
-          ...(title === 'Windows' ? [line('Keys', keyField), line('Start with Windows, in the tray', startup)] : []))]),
-        foldable('About', line('YTM Tray', VERSION), line('What changed in each version', textButton("What's new", showNews)), line('New versions', textButton('Check now', async ({ target }) => {
+        ...Object.entries(SETTINGS).map(([title, options]) => foldable(title, ...Object.keys(options).map(optionRow))),
+        screensGroup,
+        foldable('About', line('YTM Tray', VERSION), line('Changes in each version', textButton("What's new", showNews)), line('Updates', textButton('Check now', async ({ target }) => {
           target.disabled = true
           await checkUpdate(true)
           target.disabled = false
         }))),
       )
+      showNeeded()
       tellApp('startup') // the app answers how it is now
       tellApp('screens') // and this too
     }
@@ -1527,7 +1588,7 @@
     /** `all` has the number, width and height of each monitor, and whether it is the main one. */
     function drawScreens(all) {
       const note = Object.assign(document.createElement('p'), { textContent: 'For the mini-player, Windows has to show the taskbar on that monitor too.' })
-      const rows = Object.entries({ trayScreen: 'Player and compact player', trayStripScreen: 'Mini-player' }).map(([name, label]) => {
+      const rows = Object.entries({ trayScreen: 'Window and compact player', trayStripScreen: 'Mini-player' }).map(([name, label]) => {
         const input = document.createElement('select'), main = all.find(([, , , isMain]) => isMain)?.[0]
         const saved = localStorage[name] === String(main) ? '0' : localStorage[name] ?? '0'
         input.append(new Option('Main monitor', 0), ...all.filter(([, , , isMain]) => !isMain).map(([number, width, height]) => new Option(`Monitor ${number}, ${width} \u00d7 ${height}`, number)))
@@ -2910,7 +2971,8 @@
       $('tabs').replaceChildren(...chips(Object.keys(TABS), tab, library))
       sorting = undefined
       if (tab === 'Playlists') {
-        const plus = textButton('+', () => newPlaylist())
+        const plus = textButton('', () => newPlaylist(), 'plus')
+        plus.innerHTML = ICONS.plus // the letter + would sit too low
         plus.title = 'New playlist'
         plus.setAttribute('aria-label', 'New playlist')
         $('tabs').append(plus)

@@ -33,14 +33,14 @@ The songs and covers in these pictures are made up. They show version 0.5.
 - Changes the order of the queue and of your own playlists: hold a song and drag it, or press Alt with an arrow key.
 - Starts a radio of similar songs from any song (the button with the three dots, or a right click), or from a playlist or album with **Radio**.
 - Shows the lyrics, when YouTube Music has them.
-- Has a visualizer that follows the real sound of the song (the button with the bars), in place of the cover. Click the picture for the next of its seven retro styles: Bars, Round bars, Scope, Ridges, Plasma, Tunnel and Stars. Settings has its colors (the ones of the song's cover, ready-made ones, or your own four), which can also shift through the spectrum or turn into each other, and its pixel size, strength and trails. It only works while you can see it.
+- Has a visualizer that follows the real sound of the song (the button with the bars), in place of the cover. Click the picture for the next of its seven retro styles: Bars, Round bars, Scope, Ridges, Plasma, Tunnel and Stars. Settings has its colors (the ones of the song's cover, ready-made ones, or your own four), which can also move through the rainbow or turn into each other, its reaction to the music, pixel size and trails. It only works while you can see it.
 - Plays a short sound when a question pops up, and when the other person leaves **Listen together**. Settings has its volume; 0 turns it off.
 - Runs the name of the current song through its place when it is too long to fit. In lists, a name under the mouse does the same.
 - Asks when it opens if there is a new version, and installs it if you say so. The question lists what is new. **Check now** in Settings looks for a new version right away, and **What's new** there shows what changed in each version.
 - Lists the last 100 songs you played in the app (the clock button).
 - Shows the album cover round or as a full square, and enlarges covers under the mouse.
 - Moves smoothly from one view to the next, unless animations are switched off in Windows.
-- Has a dark theme, an accent color you can pick, a translucent window, a **Crystal theme** that looks like glass (with the dark theme or the light one), shuffle, repeat, a queue, volume, like and dislike. Like and dislike change your real account.
+- Has a dark theme, a highlight color you can pick, a see-through background, a **Crystal theme** that looks like glass (with the dark theme or the light one), shuffle, repeat, a queue, volume, like and dislike. Like and dislike change your real account.
 
 ### Mini-player
 
@@ -51,9 +51,9 @@ Close the panel and the music goes on, with a mini-player on the taskbar:
 - A few seconds after the mouse leaves it, the song scrolls across it with its cover, until the mouse is back on it.
 - It goes away while the taskbar can't be seen, for example behind a full-screen game.
 
-It has a second style, **Song in its color** in Settings: a pill in the color of the song's cover, with the song's name on it. The buttons take its place while the mouse is on it.
+It has a second style, **Color of the cover** in Settings: a pill in that color, with the song's name on it. The buttons take its place while the mouse is on it.
 
-How soon the song shows, how fast it scrolls and more can be changed in Settings (the button with the sliders). A click on the title of a group folds it. Settings is also where you can make the song always show above the buttons, start the app with Windows, and sign out.
+How soon the song shows, how fast it scrolls and more can be changed in Settings (the button with the sliders). A click on the title of a group folds it, and settings that would do nothing without another one only show with it. Settings is also where you can make the song always show above the buttons, start the app with Windows, and sign out.
 
 ### Listen together
 
@@ -62,7 +62,7 @@ Two people can hear the same songs at the same time. Both need the same version 
 1. One opens **Listen together** (the button with the two people) and creates a code.
 2. The other types that code in the same place.
 
-Both can play, pause, skip, jump within a song, and add songs. Both also see the queue of the one who made the code, and can reorder it, take songs out and pick one. That person can switch this off with **Both see and change my queue**; the other one then sees only the current song. Shuffle and repeat always belong to the one who made the code. Each sees the name of the other's account, or "Guest". Volume stays separate. While you are together, a small tab with two people sticks out of the left side of the mini-player.
+Both can play, pause, skip, jump within a song, and add songs. Both also see the queue of the one who made the code, and can reorder it, take songs out and pick one. That person can switch this off with **Share my queue**; the other one then sees only the current song. Shuffle and repeat always belong to the one who made the code. Each sees the name of the other's account, or "Guest". Volume stays separate. While you are together, a small tab with two people sticks out of the left side of the mini-player.
 
 #### Friends
 
@@ -118,7 +118,7 @@ The app ends up in `target\release\ytm-tray.exe` and the installer in `target\re
 
 The app offers a new version when it opens (since 0.4.5). You can also run the installer of the newer version yourself. It asks nothing: it closes the running app, replaces it in the same folder and opens the new version. You stay signed in.
 
-To offer a version to everyone, make a GitHub release with its installer attached, and leave the installer's name as it is: the app reads the version from it. Name the tag like the version, as in `v0.8.3`. What the app says about each version comes from `CHANGELOG.md`, so add the new version there first.
+To offer a version to everyone, make a GitHub release with its installer attached, and leave the installer's name as it is: the app reads the version from it. Name the tag like the version, as in `v0.8.4`. What the app says about each version comes from `CHANGELOG.md`, so add the new version there first.
 
 ## Code
 

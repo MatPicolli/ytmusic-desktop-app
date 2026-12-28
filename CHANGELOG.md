@@ -2,6 +2,13 @@
 
 The app shows this list under Settings, What's new, and in the question about a new version. Keep the form: `## version (date)`, then one `- ` for each change.
 
+## 0.8.4 (Dec 27, 2026)
+
+- The + for a new playlist is in the middle of its button.
+- The text of the What's new button in Settings fits inside it.
+- Settings are easier to understand: shorter names with a short explanation, a group for the compact player, and what another setting makes useless is hidden. What you chose stays.
+- Sessions, Most played, Genres and Suggestions look the same in every theme. Crystal only adds its glass edges.
+
 ## 0.8.3 (Dec 26, 2026)
 
 - More above your playlists: your most played songs with how often you heard them, genres, and suggestions with a daily mix, new releases and the latest from your artists. Settings can hide each of them.
