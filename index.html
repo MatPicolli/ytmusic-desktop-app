@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YTM Tray: a small YouTube Music player for Windows</title>
+<meta name="description" content="A small, free player for YouTube Music that sits in the corner of your Windows desktop. Try it on this page.">
+<meta name="color-scheme" content="light dark">
+<meta property="og:title" content="YTM Tray">
+<meta property="og:description" content="A small, free player for YouTube Music that sits in the corner of your Windows desktop. Try it in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://matpicolli.github.io/ytmusic-desktop-app/">
+<meta property="og:image" content="https://matpicolli.github.io/ytmusic-desktop-app/docs/page.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="docs/icon.png">
+<style>
+  /* The page is a desktop. Its colors are those of the song that plays: only the hues change, so it always stays readable. */
+  @property --top { syntax: '<number>'; inherits: true; initial-value: 265 }
+  @property --low { syntax: '<number>'; inherits: true; initial-value: 200 }
+  @property --sun { syntax: '<number>'; inherits: true; initial-value: 88 }
+  @property --far { syntax: '<number>'; inherits: true; initial-value: 215 }
+  @property --near { syntax: '<number>'; inherits: true; initial-value: 262 }
+  :root {
+    color-scheme: light dark;
+    --sky-top: light-dark(oklch(.8 .085 var(--top)), oklch(.23 .075 var(--top)));
+    --sky-low: light-dark(oklch(.93 .05 var(--low)), oklch(.42 .092 var(--low)));
+    --sunny: light-dark(oklch(.96 .09 var(--sun)), oklch(.88 .125 var(--sun)));
+    --hill0: light-dark(oklch(.81 .07 var(--far)), oklch(.38 .082 var(--far)));
+    --hill1: light-dark(oklch(.85 .058 calc(var(--far) * .75 + var(--near) * .25)), oklch(.345 .075 calc(var(--far) * .75 + var(--near) * .25)));
+    --hill2: light-dark(oklch(.89 .045 calc(var(--far) * .5 + var(--near) * .5)), oklch(.29 .065 calc(var(--far) * .5 + var(--near) * .5)));
+    --hill3: light-dark(oklch(.925 .032 calc(var(--far) * .25 + var(--near) * .75)), oklch(.235 .055 calc(var(--far) * .25 + var(--near) * .75)));
+    --ground: light-dark(oklch(.955 .02 var(--near)), oklch(.18 .045 var(--near)));
+    --ink: light-dark(oklch(.24 .06 var(--near)), oklch(.97 .012 var(--near)));
+    --soft: light-dark(oklch(.41 .06 var(--near)), oklch(.87 .03 var(--near)));
+    --button: light-dark(oklch(.83 .15 var(--sun)), oklch(.88 .125 var(--sun)));
+    --tint: color-mix(in oklab, var(--ink) 11%, transparent);
+    --bar: 48px;
+    --gap: clamp(20px, 5.5vw, 96px);
+    /* Bahnschrift comes with Windows, so there is no font to download. */
+    --display: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+    transition: --top 1s, --low 1s, --sun 1s, --far 1s, --near 1s;
+    scroll-behavior: smooth;
+    scroll-padding: 8vh 0 calc(var(--bar) + 12px);
+  }
+  * { box-sizing: border-box; margin: 0 }
+  body { background: var(--ground); color: var(--ink); font: 400 1.0625rem/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; padding-bottom: var(--bar); overflow-x: clip }
+  a { color: inherit; text-underline-offset: .2em }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px }
+  h1, h2 { font-family: var(--display); font-weight: 700; font-stretch: 75%; letter-spacing: -.012em; text-wrap: balance }
+  h1 { font-size: clamp(3.3rem, 8.4vw, 8.6rem); line-height: .9 }
+  h2 { font-size: clamp(2.3rem, 4.7vw, 4.4rem); line-height: .96 }
+  p { max-width: 36rem; text-wrap: pretty }
+  .soft { color: var(--soft) }
+  .small { font-size: .9375rem }
+
+  /* ---------- the sections ---------- */
+
+  main > * { padding-inline: var(--gap) }
+  #top { position: relative; min-height: 100svh; margin-bottom: calc(-1 * var(--bar)); padding-block: clamp(36px, 11vh, 130px) calc(var(--bar) + 40px); isolation: isolate; overflow: clip }
+  #top h1 { max-width: 8.6em }
+  #top > p { margin-top: 1.5rem; font-size: clamp(1.0625rem, 1.35vw, 1.3rem); max-width: 31rem }
+  #top .get { margin-top: 2rem }
+  section:not(#top) { padding-block: clamp(72px, 13vh, 150px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; justify-items: start }
+  .get { display: flex; flex-wrap: wrap; align-items: center; gap: .9rem 1.25rem }
+  .get span { max-width: 22rem }
+  .download { display: inline-block; padding: .85rem 1.6rem; border-radius: 99px; background: var(--button); color: oklch(.22 .05 var(--near)); font-weight: 600; text-decoration: none }
+  .download:hover { background: color-mix(in oklab, var(--button) 86%, var(--ink)) }
+
+  .try { display: flex; flex-wrap: wrap; gap: .5rem }
+  .try button, .sizes button, .styles button { all: unset; box-sizing: border-box; cursor: pointer }
+  .try button { padding: .5rem 1.05rem; border-radius: 99px; background: var(--tint); font-weight: 500; font-size: .96rem }
+  .try button:hover, .styles button:hover { background: color-mix(in oklab, var(--ink) 19%, transparent) }
+  .try button[aria-pressed=true] { background: var(--ink); color: var(--ground) }
+  :is(.try, .sizes, .styles) button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px }
+  .no-demo :is(.try, .needs-demo) { display: none !important }
+  .no-demo .sizes button { pointer-events: none }
+
+  /* The three windows, a third of their size. */
+  .sizes { display: grid; --part: .34; grid-template: auto auto / repeat(3, minmax(0, auto)); gap: .9rem clamp(1.1rem, 4vw, 3.5rem); margin: .5rem 0 1rem }
+  .sizes button { display: grid; grid-row: span 2; grid-template-rows: subgrid; font-weight: 600; justify-items: start }
+  .sizes i { display: block; align-self: end; width: calc(var(--w) * var(--part) * 1px); height: calc(var(--h) * var(--part) * 1px); border-radius: calc(var(--r) * var(--part) * 1px); background: var(--tint); border: 2px solid color-mix(in oklab, var(--ink) 45%, transparent); position: relative; overflow: hidden; transition: background-color .2s }
+  .sizes button:hover i { background: color-mix(in oklab, var(--ink) 19%, transparent) }
+  .sizes button[aria-pressed=true] i { background: var(--button); border-color: var(--button) }
+  .sizes small { display: block; font-weight: 400; font-size: .9375rem; color: var(--soft); max-width: 13rem; line-height: 1.45 }
+
+  .styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: .75rem; width: 100%; max-width: 50rem }
+  .styles button { padding: 6px 6px 8px; border-radius: 18px; background: var(--tint); font-size: .9rem; font-weight: 500; text-align: center }
+  .styles canvas { display: block; width: 100%; aspect-ratio: 1; border-radius: 13px; margin-bottom: 6px; image-rendering: pixelated; background: #000 }
+  .styles button[aria-pressed=true] { background: var(--ink); color: var(--ground) }
+
+  .weigh { display: grid; gap: .6rem; width: 100%; max-width: 50rem; margin-top: .25rem }
+  .weigh div { width: calc(var(--mb) / 299 * 100%); padding: .75rem 1.1rem; border-radius: 14px; background: var(--tint); display: flex; justify-content: space-between; gap: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap }
+  .weigh .ours { background: var(--button); color: oklch(.22 .05 var(--near)) }
+
+  ul { padding: 0; list-style: none; display: grid; gap: .8rem; width: 100%; max-width: 50rem }
+  .also { grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .8rem 2.5rem }
+  footer { padding: 2rem var(--gap) 3rem; display: flex; flex-wrap: wrap; gap: .5rem 1.5rem }
+
+  /* ---------- the wallpaper ---------- */
+
+  .scene { position: absolute; inset: 0; z-index: -1; animation: come 1s }
+  @keyframes come { from { opacity: 0 } }
+  .scene svg { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: bottom }
+  .sways svg + svg { will-change: transform }
+  .scene .a { stop-color: var(--sky-top) } .scene .b { stop-color: var(--sky-low) } .scene .sky { fill: url(#sky) }
+  .scene :is(.sun, .star, .ring, .lit) { fill: var(--sunny) }
+  .scene :is(.sun, .ring) { transition: transform .6s cubic-bezier(.3, 1.35, .5, 1) }
+  .scene .hill0 { fill: var(--hill0) } .scene .hill1 { fill: var(--hill1) } .scene .hill2 { fill: var(--hill2) } .scene .hill3 { fill: var(--hill3) } .scene .hill4 { fill: var(--ground) }
+
+  /* ---------- the taskbar ---------- */
+
+  #taskbar { position: fixed; z-index: 3; inset: auto 0 0; height: var(--bar); display: flex; align-items: center; gap: 4px; padding: 0 12px 0 calc(var(--gap) - 12px); background: color-mix(in oklab, var(--ground) 82%, transparent); backdrop-filter: blur(24px) saturate(1.5); border-top: 1px solid var(--tint); font-size: .9rem; user-select: none }
+  #taskbar nav { display: flex; gap: 2px; margin-right: auto }
+  #taskbar nav a { padding: 6px 12px; border-radius: 7px; text-decoration: none }
+  #taskbar nav a:hover, #tray:hover { background: var(--tint) }
+  #tray { all: unset; box-sizing: border-box; cursor: pointer; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 7px; margin-left: 4px }
+  #tray:focus-visible { outline: 2px solid var(--ink) }
+  #tray img { width: 20px; height: 20px; display: block }
+  #clock { min-width: 58px; text-align: right; font-size: .78rem; line-height: 1.35; font-variant-numeric: tabular-nums }
+
+  /* The mini-player: sizes and behavior from src/strip.rs. */
+  #strip { position: relative; width: 176px; height: 38px; margin-left: auto; border-radius: 10px; font: 14px "Segoe UI", system-ui, sans-serif; animation: come .18s; flex: none }
+  #strip[hidden] { display: none }
+  #strip .face { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; background: color-mix(in srgb, var(--ink) 6%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 35%, transparent) }
+  #strip .buttons { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4, 1fr) }
+  #strip button { all: unset; cursor: pointer; display: grid; place-items: center }
+  #strip button:hover { background: color-mix(in srgb, var(--ink) 18%, transparent) }
+  #strip button:focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; border-radius: 10px }
+  #strip svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linejoin: round }
+  #strip .song { position: absolute; inset: 0; display: none; align-items: center }
+  #strip canvas { width: 28px; height: 28px; margin-left: 5px; border-radius: 5px; flex: none }
+  #strip .lane { position: relative; flex: 1; height: 100%; overflow: hidden; mask: linear-gradient(90deg, transparent, #000 14px calc(100% - 14px), transparent) }
+  #strip .lane span { position: absolute; inset: 0 auto 0 0; display: flex; align-items: center; white-space: pre }
+  #strip.singing .song { display: flex } #strip.singing .buttons { opacity: 0 }
+  #strip.no-cover canvas { display: none }
+  #strip.stacked .song { cursor: pointer; display: flex; bottom: auto; height: 20px } #strip.stacked .buttons { opacity: 1; top: 20px }
+  #strip.stacked canvas { width: 16px; height: 16px; margin: 3px 0 0 8px; border-radius: 3px } #strip.stacked .lane { font-size: 12px } #strip.stacked svg { width: 11px; height: 11px }
+  #strip.pill .face { border-radius: 19px; background: var(--pill); color: var(--pill-ink); box-shadow: none } #strip.pill { border-radius: 19px }
+  #strip.pill canvas { display: none } #strip.pill .song { padding: 0 13px 0 44px } #strip.pill .song::before { content: ''; position: absolute; left: 13px; width: 22px; height: 22px; border-radius: 50%; background: var(--pill-ink); mask: radial-gradient(circle, #000 55%, transparent 56% 66%, #000 67%) }
+  #strip.pill .song::after { content: ''; position: absolute; left: 20.500px; border: 5px solid transparent; border-left: 8px solid var(--pill); border-right: 0 }
+  #strip.pill button:hover { background: none } #strip.pill button:hover svg { background: color-mix(in srgb, currentColor 18%, transparent); box-shadow: 0 0 0 8px color-mix(in srgb, currentColor 18%, transparent); border-radius: 50% }
+  #bubble { position: absolute; left: 0; right: 0; bottom: calc(100% + 11px); padding: 5px 10px; border-radius: 12px; background: light-dark(#f3f3f3, #2c2c2c); color: light-dark(#1c1c1c, #fff); font-size: 12px; line-height: 16px; text-align: center; pointer-events: none; box-shadow: 0 4px 14px #0003 }
+  #bubble[hidden] { display: none }
+  #bubble :is(b, small) { display: block; font: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } #bubble small { opacity: .7 }
+  #bubble [role=meter] { height: 4px; margin: 5px 2px; border-radius: 2px; background: linear-gradient(currentColor, currentColor) no-repeat 0 / var(--level) color-mix(in srgb, currentColor 28%, transparent) }
+
+  /* ---------- the app ---------- */
+
+  #window { position: fixed; z-index: 2; left: 0; top: 0; width: var(--wide); height: var(--high); transform: translate(var(--x), var(--y)); border-radius: calc(34px * var(--zoom)); box-shadow: 0 24px 60px -12px oklch(.1 .05 var(--near) / .5) }
+  #window.glides { transition: transform .42s cubic-bezier(.3, 1.35, .5, 1) }
+  #window.glass { border-radius: calc(8px * var(--zoom)); backdrop-filter: blur(28px) saturate(1.4) }
+  #window.closed { visibility: hidden }
+  #window iframe { display: block; border: 0; width: calc(var(--wide) / var(--zoom)); height: calc(var(--high) / var(--zoom)); transform: scale(var(--zoom)); transform-origin: 0 0 }
+  #window.opens { animation: open .5s cubic-bezier(.2, .8, .2, 1) }
+  @keyframes open { from { opacity: 0; translate: 0 40px } }
+
+  @media (width >= 1000px) {
+    main > *, footer { padding-right: calc(364px + 12px + var(--gap) * .7); transition: padding .35s }
+    /* The window was dragged to the left: the page makes room there. */
+    .mirrored :is(main > *, footer) { padding-inline: calc(364px + 12px + var(--gap) * .7) var(--gap) }
+    .mirrored .scene :is(.sun, .ring) { transform: translateX(430px) }
+  }
+  @media (width < 1000px) {
+    .scene .star { display: none }
+    #taskbar { padding-left: calc(var(--gap) - 6px) }
+    #taskbar nav { display: none }
+    .sizes { --part: .22 }
+    #strip { margin-left: 0 } #tray { margin-left: auto }
+  }
+  @media (forced-colors: active) {
+    .download, .try button, .styles button, #strip .face { border: 1px solid }
+    :is(.try, .styles) button[aria-pressed=true], .sizes button[aria-pressed=true] i { border: 3px solid Highlight }
+  }
+  @media (prefers-reduced-motion: reduce) { :root { transition: none; scroll-behavior: auto } * { animation: none !important; transition: none !important } }
+</style>
+<noscript><style>:is(.try, .needs-demo, #strip) { display: none !important } .sizes button { pointer-events: none }</style></noscript>
+</head>
+<body>
+<main>
+  <section id="top">
+    <h1>YouTube Music, out of your way</h1>
+    <p>YTM Tray is a small, free player that sits in the corner of your Windows desktop.<span class="needs-demo"> This page runs its real interface, with made‑up songs. Press play.</span></p>
+    <div class="get">
+      <a class="download" href="https://github.com/MatPicolli/ytmusic-desktop-app/releases/latest">Download for Windows</a>
+      <span class="small soft"><span class="version">1.3 MB installer.</span> Not made by Google, and not signed: <a href="#download">read this first</a>.</span>
+    </div>
+  </section>
+
+  <section id="sizes">
+    <h2>Three sizes, and the smallest is part of the taskbar</h2>
+    <p><span class="needs-demo">Pick one and the player on this page follows. </span>Closing the window doesn’t stop the music: it leaves the mini-player next to the clock.</p>
+    <div class="sizes">
+      <button type="button" data-do="size window"><i style="--w: 364; --h: 740; --r: 34"></i><span>Window<small>Player, library, search and queue. Drag it to any corner.</small></span></button>
+      <button type="button" data-do="size compact"><i style="--w: 364; --h: 180; --r: 34"></i><span>Compact player<small>The buttons, in front of the cover.</small></span></button>
+      <button type="button" data-do="size tray"><i style="--w: 176; --h: 38; --r: 10"></i><span>Mini-player<small>Rest on an arrow to see the song it leads to. Turn the wheel for the volume.</small></span></button>
+    </div>
+    <div class="try needs-demo">
+      <button type="button" data-do="strip 0">Mini-player with buttons</button>
+      <button type="button" data-do="strip 1">In the color of the cover</button>
+    </div>
+  </section>
+
+  <section id="visualizer">
+    <h2>Seven ways to watch a song</h2>
+    <p>The visualizer takes the place of the cover and follows the real sound.<span class="needs-demo"> So does the landscape at the top of this page.</span></p>
+    <div class="styles needs-demo"></div>
+    <div class="try" id="palettes"></div>
+  </section>
+
+  <section id="looks">
+    <h2>Light, dark or glass</h2>
+    <p>Four looks to choose from. The highlight color, the size and what shows in the library are up to you, in Settings.</p>
+    <div class="try">
+      <button type="button" data-do="look 0 0">Light</button>
+      <button type="button" data-do="look 1 0">Dark</button>
+      <button type="button" data-do="look 0 1">Crystal, light</button>
+      <button type="button" data-do="look 1 1">Crystal, dark</button>
+    </div>
+    <div class="try">
+      <button type="button" data-do="cover 0">Round cover</button>
+      <button type="button" data-do="cover 1">Square cover</button>
+    </div>
+  </section>
+
+  <section id="library">
+    <h2>Your library comes along</h2>
+    <p>Sign in on Google’s own page to get your playlists, saved songs, albums and artists. Search and play also work without an account. Above your playlists, the app suggests songs you never heard that fit what you play.</p>
+    <div class="try">
+      <button type="button" data-do="view library">Open the library</button>
+      <button type="button" data-do="view search">Search for “harbor”</button>
+      <button type="button" data-do="view queue">See the queue</button>
+      <button type="button" data-do="view lyrics">Read the lyrics</button>
+    </div>
+  </section>
+
+  <section id="together">
+    <h2>One song, two living rooms</h2>
+    <p>Make a code, send it to a friend, and you both hear the same music at the same time. Either of you can pause, skip and add songs. You both need the app, in the same version.</p>
+    <p>Songs and names are encrypted on the way. They go through free public servers, which can see both IP addresses and when you use it, but not what you play.</p>
+    <div class="try"><button type="button" data-do="view together">Open Listen together</button></div>
+    <p class="small soft needs-demo">On this page nobody can join.</p>
+  </section>
+
+  <section id="light">
+    <h2>Less memory than the site it plays</h2>
+    <p>Built with Rust and Tauri. It draws its own small interface instead of loading the whole YouTube Music site.</p>
+    <div class="weigh">
+      <div style="--mb: 299"><span>YouTube Music site</span><span>299 MB</span></div>
+      <div style="--mb: 183" class="ours"><span>YTM Tray 0.2</span><span>183 MB</span></div>
+    </div>
+    <p class="small soft">Both ran in the same kind of window on one Windows 11 PC, playing while hidden. Measured with version 0.2 of the app, 45 seconds after closing the window. Its number grows with long use, and newer versions were not measured.</p>
+  </section>
+
+  <section id="more">
+    <h2>Small things that add up</h2>
+    <ul class="also">
+      <li>Show and hide it with a keyboard shortcut, from any program.</li>
+      <li>Start a radio from any song, album or playlist.</li>
+      <li>Create playlists, and drag songs into order.</li>
+      <li>Choose the monitor for the player and for the mini-player.</li>
+      <li>Start it with Windows, quietly in the taskbar.</li>
+      <li>Get asked when there is a new version, with a list of what changed.</li>
+    </ul>
+  </section>
+
+  <section id="download">
+    <h2>Before you download</h2>
+    <ul>
+      <li>YTM Tray is unofficial. It isn’t made by, connected to or endorsed by Google or YouTube.</li>
+      <li>It uses an interface of YouTube Music that isn’t documented, and playing music with the player hidden may not fit YouTube’s Terms of Service. Use it at your own risk.</li>
+      <li>It is made for 64-bit Windows 11. It needs Microsoft’s WebView2, which Windows 11 already has.</li>
+      <li>Ads are not blocked. When one plays, the player shows it.</li>
+      <li>The installer isn’t signed, so Windows may warn you before it runs.</li>
+      <li>Each time it starts, the app asks GitHub if there is a new version. Your login stays on your PC.</li>
+    </ul>
+    <div class="get">
+      <a class="download" href="https://github.com/MatPicolli/ytmusic-desktop-app/releases/latest">Download for Windows</a>
+      <span class="small soft version">1.3 MB installer.</span>
+    </div>
+  </section>
+</main>
+<footer class="small soft">
+  <a href="https://github.com/MatPicolli/ytmusic-desktop-app">Source code</a>
+  <a href="https://github.com/MatPicolli/ytmusic-desktop-app/blob/main/CHANGELOG.md">What’s new</a>
+  <a href="https://github.com/MatPicolli/ytmusic-desktop-app/issues">Report a problem</a>
+  <span>The songs, artists and covers here are made up. This page has no trackers or cookies. It only asks GitHub for the newest version.</span>
+</footer>
+
+<div id="window" class="closed" role="region" aria-label="YTM Tray, live demo"></div>
+
+<div id="taskbar">
+  <nav aria-label="Sections"><a href="#sizes">Sizes</a><a href="#visualizer">Visualizer</a><a href="#looks">Looks</a><a href="#library">Library</a><a href="#together">Together</a><a href="#download">Download</a></nav>
+  <div id="strip" role="group" aria-label="Mini-player" hidden>
+    <div id="bubble" hidden></div>
+    <div class="face">
+      <div class="song"><canvas width="64" height="64"></canvas><div class="lane"><span></span></div></div>
+      <div class="buttons">
+        <button type="button" aria-label="Previous"><svg viewBox="0 0 16 16"><path d="M2.500 2v12M13.500 2.500v11L5.500 8z"/></svg></button>
+        <button type="button" aria-label="Play"><svg viewBox="0 0 16 16"><path d="M4 2l9 6-9 6z"/></svg></button>
+        <button type="button" aria-label="Next"><svg viewBox="0 0 16 16"><path d="M13.500 2v12M2.500 2.500v11l8-5.500z"/></svg></button>
+        <button type="button" aria-label="Open YTM Tray"><svg viewBox="0 0 16 16"><path d="M9 4.500H1.500v9h12V8M10.500 1.500h4v4M14.500 1.500L9.500 6.500"/></svg></button>
+      </div>
+    </div>
+  </div>
+  <button type="button" id="tray" class="needs-demo" title="YTM Tray" aria-label="YTM Tray" aria-controls="window" aria-expanded="false"><img src="docs/icon.png" alt=""></button>
+  <time id="clock"></time>
+</div>
+
+<script src="docs/songs.js"></script>
+<script>
+  const $ = id => document.getElementById(id), root = document.documentElement
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia('(width < 1000px)')
+  let demo // what docs/demo.js offers, once the app runs
+
+  // ---------- the wallpaper ----------
+
+  let album, hills = []
+  function paint(id) {
+    if (id === album) return
+    album = id
+    const picture = SONGS.albums[id], old = document.querySelectorAll('.scene'), scene = document.createElement('div')
+    // Next to the headline, or on a phone just looking in from the right. Some are bigger than others.
+    const { clientWidth: wide } = root, scale = Math.max(wide / 1600, innerHeight / 900), sunX = narrow.matches ? .5 + (wide * .43 / scale + ({ low: 195, rings: 300 }[picture.sun] ?? 150)) / 1600 : .67
+    const [sky, ...parts] = landscape(picture, 1600, 900, sunX), svg = inner => `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${inner}</svg>`
+    scene.className = 'scene'
+    scene.innerHTML = svg(`<linearGradient id="sky" x2="0" y2="1"><stop class="a"/><stop class="b" offset=".68"/></linearGradient>${sky}`) + parts.map(svg).join('')
+    if (!old.length) scene.style.animation = 'none'
+    else setTimeout(() => old.forEach(one => one.remove()), 1000)
+    $('top').append(scene)
+    hills = [...scene.querySelectorAll('svg')].slice(1)
+    picture.hues.forEach((hue, i) => root.style.setProperty(['--top', '--low', '--sun', '--far', '--near'][i], hue))
+  }
+  paint('MPREbLastStop')
+
+  // The hills rise with the sound: the nearest one with the bass, the farthest with the highest tones.
+  let isSeen = true, isMoving = false, lastSway = 0
+  const levels = [0, 0, 0, 0, 0]
+  function sway(time) {
+    if (time - lastSway < 30) return requestAnimationFrame(sway) // 30 times a second is enough
+    lastSway = time
+    const heard = song.isPlaying && !calm.matches && !document.hidden ? demo.hear() : undefined
+    levels.forEach((level, i) => {
+      const from = (4 - i) * 6, wanted = heard ? heard.bands.slice(from, from + 6).reduce((sum, band) => sum + band, 0) / 6 / 255 : 0
+      levels[i] = level + (wanted - level) * (wanted > level ? .6 : .22)
+      hills[i].style.transform = levels[i] < .003 ? '' : `scaleY(${1 + levels[i] * (.05 + i * .03)})`
+    })
+    isMoving = isSeen && (Boolean(heard) || levels.some(level => level > .003))
+    $('top').classList.toggle('sways', isMoving)
+    if (isMoving) requestAnimationFrame(sway)
+  }
+  const wake = () => { if (demo && isSeen && !isMoving) { isMoving = true; requestAnimationFrame(sway) } }
+  new IntersectionObserver(([{ isIntersecting }]) => { isSeen = isIntersecting; wake() }).observe($('top'))
+  document.addEventListener('visibilitychange', wake)
+
+  // ---------- where the window goes: src/place.rs and src/main.rs ----------
+
+  const box = $('window'), LEFT = 1, TOP = 2, MARGIN = 12
+  const look = { shape: 0, isDetached: false, corner: 0, scale: 100 }
+  let place = [0, 0], isOpen = false, dragFrom
+  const area = () => ({ width: root.clientWidth, height: innerHeight - $('taskbar').offsetHeight })
+  function size() {
+    const { width, height } = area(), high = [740, 180, 380][look.shape]
+    const zoom = Math.max(.5, Math.min(look.scale / 100, (height - 2 * MARGIN) / Math.min(600, high), (width - 8) / 364))
+    return { zoom, wide: 364 * zoom, high: Math.min(high * zoom, height - 2 * MARGIN) }
+  }
+  function spot(corner) {
+    const { width, height } = area(), { wide, high } = size()
+    if (narrow.matches) return [(width - wide) / 2, height - high - MARGIN]
+    return [corner & LEFT ? MARGIN : width - wide - MARGIN, corner & TOP ? MARGIN : height - high - MARGIN]
+  }
+  function put(glides) {
+    const { zoom, wide, high } = size(), { width, height } = area()
+    if (look.isDetached && !narrow.matches) place = [Math.max(0, Math.min(place[0], width - wide)), Math.max(0, Math.min(place[1], height - high))]
+    else place = spot(look.corner)
+    box.classList.toggle('glides', Boolean(glides))
+    root.classList.toggle('mirrored', Boolean(look.corner & LEFT) && !look.isDetached)
+    for (const [name, value] of Object.entries({ '--zoom': zoom, '--wide': `${wide}px`, '--high': `${high}px`, '--x': `${place[0]}px`, '--y': `${place[1]}px` })) box.style.setProperty(name, value)
+  }
+  addEventListener('resize', () => put())
+  function setOpen(on) {
+    if (isOpen === on || !demo) return
+    const hadFocus = document.activeElement === box.firstElementChild
+    isOpen = on
+    $('tray').setAttribute('aria-expanded', on)
+    if (on) put()
+    box.classList.toggle('closed', !on)
+    $('strip').hidden = on
+    demo.setClosed(!on)
+    if (on) showBubble()
+    else restSoon()
+    if (hadFocus && !on) $('tray').focus({ preventScroll: true })
+    mark()
+  }
+
+  // ---------- the mini-player: src/strip.rs ----------
+
+  const strip = $('strip'), lane = strip.querySelector('.lane'), [backward, middle, forward, opener] = strip.querySelectorAll('button')
+  const song = { isPlaying: false, volume: 60, name: '' }
+  let chosen = { song: true, cover: true, delay: 3, speed: 60, step: 5, stacked: false, tips: true, tipDelay: 500, pill: false }
+  let around = { previous: '', next: '' }, isOver = false, isResting = false, restTimer, tipTimer, bubbleTimer, belt, tipOn, isTipShown = false
+  const PLAY = 'M4 2l9 6-9 6z', PAUSE = 'M5 2v12M11 2v12'
+  function drawStrip() {
+    const { pill, stacked, cover } = chosen, isAbove = stacked && !pill && song.name, sings = pill ? song.name && !isOver : isAbove || isResting
+    strip.className = [pill && 'pill', isAbove && 'stacked', sings && 'singing', !cover && 'no-cover'].filter(Boolean).join(' ')
+    middle.setAttribute('aria-label', song.isPlaying ? 'Pause' : 'Play')
+    middle.querySelector('path').setAttribute('d', song.isPlaying ? PAUSE : PLAY)
+    const words = lane.firstElementChild, key = [strip.className, song.name, song.isPlaying, chosen.speed, strip.hidden].join()
+    if (key === lane.dataset.key) return
+    lane.dataset.key = key
+    belt?.cancel()
+    belt = undefined
+    words.textContent = song.name
+    words.style.left = '0'
+    if (!sings || strip.hidden) return
+    const long = words.offsetWidth, room = lane.offsetWidth
+    words.style.left = '8px'
+    if (calm.matches || !song.isPlaying || pill && long <= room) return
+    if (pill) {
+      words.textContent = `${song.name}          ${song.name}`
+      const round = words.offsetWidth - long
+      belt = words.animate([{ translate: 0 }, { translate: 0, offset: .35 }, { translate: `${-round}px 0` }], { duration: round / chosen.speed * 1000 / .65, iterations: Infinity })
+    } else {
+      words.style.left = '0'
+      belt = words.animate([{ translate: `${room}px 0` }, { translate: `${-long}px 0` }], { duration: (room + long) / chosen.speed * 1000, iterations: Infinity })
+    }
+  }
+  /** Some seconds after the mouse left, the song takes the place of the buttons. */
+  function restSoon() {
+    clearTimeout(restTimer)
+    isResting = false
+    drawStrip()
+    restTimer = setTimeout(() => {
+      isResting = !isOver && !isOpen && chosen.song && song.isPlaying && Boolean(song.name)
+      drawStrip()
+    }, chosen.delay * 1000)
+  }
+  function showBubble(...inside) {
+    clearTimeout(bubbleTimer)
+    isTipShown = false
+    $('bubble').replaceChildren(...inside)
+    $('bubble').hidden = !inside.length
+  }
+  const element = (name, words) => Object.assign(document.createElement(name), { textContent: words })
+  function tipFor(button) {
+    clearTimeout(tipTimer)
+    showBubble()
+    tipOn = button
+    if (chosen.tips && (button === backward || button === forward)) tipTimer = setTimeout(showTip, chosen.tipDelay)
+  }
+  function showTip() {
+    const lines = tipOn === backward ? around.previous : around.next
+    showBubble(...lines ? lines.split('\n').map((line, i) => element(i ? 'small' : 'b', line)) : [])
+    isTipShown = Boolean(lines)
+  }
+  let wasSinging = false, liftTimer // a finger has no way to rest there first: the first touch only brings the buttons
+  function comeOver() {
+    clearTimeout(liftTimer)
+    clearTimeout(restTimer)
+    isOver = true
+    isResting = false
+    drawStrip()
+  }
+  function goAway() {
+    if (strip.querySelector(':focus-visible')) return
+    isOver = false
+    tipFor()
+    restSoon()
+  }
+  strip.onpointerenter = ({ pointerType }) => {
+    wasSinging = pointerType === 'touch' && strip.matches('.singing:not(.stacked)')
+    comeOver()
+  }
+  strip.onpointerleave = ({ pointerType }) => {
+    if (pointerType === 'touch') liftTimer = setTimeout(goAway, chosen.delay * 1000) // time for the second touch
+    else goAway()
+  }
+  strip.addEventListener('focusin', ({ target }) => {
+    if (!target.matches(':focus-visible')) return
+    wasSinging = false
+    comeOver()
+    tipFor(target)
+  })
+  strip.addEventListener('focusout', ({ relatedTarget }) => { if (!strip.contains(relatedTarget)) setTimeout(goAway) })
+  for (const button of [backward, middle, forward, opener]) button.onpointerenter = ({ pointerType }) => { if (pointerType !== 'touch') tipFor(button) }
+  const press = action => () => { if (!wasSinging) action() }
+  backward.onclick = press(() => demo.panel.previous())
+  middle.onclick = press(() => demo.panel.toggle())
+  forward.onclick = press(() => demo.panel.next())
+  opener.onclick = press(() => openApp())
+  strip.querySelector('.song').onclick = () => { if (strip.matches('.stacked')) openApp() }
+  strip.oncontextmenu = event => { event.preventDefault(); openApp() }
+  let turned = 0
+  strip.addEventListener('wheel', event => {
+    event.preventDefault()
+    const { deltaMode, deltaY } = event, way = -deltaY * (deltaMode ? 34 : 1)
+    turned = Math.abs(way) < 40 ? turned + way : Math.sign(way) * Math.max(100, Math.abs(way)) // a wheel's click, or one of the small pieces that touchpads send
+    const clicks = Math.trunc(turned / 100)
+    if (!clicks) return
+    turned -= clicks * 100
+    demo.panel.louder(clicks * chosen.step)
+    const bar = document.createElement('div')
+    for (const [name, value] of Object.entries({ role: 'meter', 'aria-label': 'Volume', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': song.volume })) bar.setAttribute(name, value)
+    bar.style.setProperty('--level', `${song.volume}% 100%`)
+    clearTimeout(tipTimer)
+    showBubble(bar)
+    bubbleTimer = setTimeout(showBubble, 1000)
+  }, { passive: false })
+  /** The colors of the pill and of what is written on it. */
+  function pillColors(color) {
+    const parts = /^[\da-f]{6}$/.test(color) ? color.match(/../g).map(part => parseInt(part, 16)) : [96, 96, 96]
+    const [red, green, blue] = parts.map(part => (part / 255) ** 2.2), light = .2126 * red + .7152 * green + .0722 * blue, most = Math.max(...parts), least = Math.min(...parts)
+    const scaled = by => `rgb(${parts.map(part => Math.min(255, Math.round(part * by)))})`
+    if (least > 215) return [scaled(215 / least), '#000']
+    if (light > .4) return [scaled(1), '#000']
+    if (light > .17) return [scaled((.17 / light) ** (1 / 2.2)), '#fff']
+    return [most < 96 ? most ? scaled(96 / most) : '#606060' : scaled(1), '#fff']
+  }
+  function openApp() {
+    setOpen(true)
+    box.firstElementChild.focus()
+  }
+  $('tray').onclick = () => isOpen ? setOpen(false) : openApp()
+  addEventListener('keydown', event => { if (event.key === 'Escape') setOpen(false) })
+
+  // ---------- what the app asks Windows for ----------
+
+  window.desktop = {
+    told(what, value) {
+      if (what === 'hide') setOpen(false)
+      if (what === 'window') {
+        const [shape, detached, corner, , scale, x, y] = value.split(',').map(Number)
+        Object.assign(look, { shape, isDetached: detached === 1, corner, scale })
+        if (look.isDetached && Number.isFinite(y)) place = [x, y]
+        put()
+        if (look.isDetached && !Number.isFinite(y)) setTimeout(() => demo?.panel.moved(...place.map(Math.round))) // it was pinned where it is
+        mark()
+      }
+      if (what === 'glass') {
+        box.classList.toggle('glass', value[0] === '1')
+        box.firstElementChild.style.colorScheme = value[1] === '1' ? 'dark' : 'light' // or the browser fills the frame's corners
+      }
+      if (what === 'options') {
+        const [song, cover, delay, speed, step, stacked, tips, tipDelay, pill] = value.split(',').map(Number)
+        chosen = { song: song === 1, cover: cover === 1, delay, speed: Math.max(20, Math.min(300, speed)), step, stacked: stacked === 1, tips: tips === 1, tipDelay, pill: pill === 1 }
+        restSoon()
+      }
+      if (what === 'color') {
+        const [color, ink] = pillColors(value)
+        strip.style.setProperty('--pill', color)
+        strip.style.setProperty('--pill-ink', ink)
+      }
+      if (what === 'cover') {
+        const pen = strip.querySelector('canvas').getContext('2d'), image = pen.createImageData(64, 64)
+        if (value.length === 64 * 64 * 6) for (let i = 0; i < 4096; i++) {
+          const color = parseInt(value.substr(i * 6, 6), 16)
+          image.data.set([color >> 16, color >> 8 & 255, color & 255, 255], i * 4)
+        }
+        pen.putImageData(image, 0, 0)
+      }
+      if (what === 'around') {
+        around = Object.fromEntries(new URLSearchParams(value.slice(1)))
+        if (isTipShown) showTip()
+      }
+    },
+    /** "playing 60 Song – Artist" */
+    titled(title) {
+      const [, state, volume, name = ''] = /^(playing|paused) (\d+) ?(.*)$/.exec(title) ?? []
+      if (!state) return
+      const wasPlaying = song.isPlaying, before = song.name
+      Object.assign(song, { isPlaying: state === 'playing', volume: Number(volume), name })
+      if (name !== before) {
+        const playing = SONGS.list.find(({ title, artist }) => name === `${title} \u2013 ${artist}`)
+        if (playing) paint(playing.album)
+      }
+      if (song.isPlaying !== wasPlaying && !isOver) restSoon()
+      else drawStrip()
+      wake()
+    },
+    dragged(x, y) {
+      if (narrow.matches) return
+      dragFrom ??= [...place]
+      place = [dragFrom[0] + x, dragFrom[1] + y]
+      box.classList.remove('glides')
+      box.style.setProperty('--x', `${place[0]}px`)
+      box.style.setProperty('--y', `${place[1]}px`)
+    },
+    /** A third of the way to another corner is enough to go there. */
+    dropped() {
+      if (!dragFrom) return
+      dragFrom = undefined
+      if (look.isDetached) {
+        put()
+        return demo.panel.moved(...place.map(Math.round))
+      }
+      const home = spot(look.corner), other = spot(look.corner ^ (LEFT | TOP))
+      const passed = [0, 1].map(i => (place[i] - home[i]) * (other[i] > home[i] ? 1 : -1) > Math.max(Math.abs(other[i] - home[i]) / 3, 60))
+      look.corner ^= (passed[0] ? LEFT : 0) | (passed[1] ? TOP : 0)
+      put(true)
+      demo.panel.anchored(look.corner, 1)
+    },
+    started(app) {
+      const isFirst = !demo
+      demo = app
+      box.firstElementChild.contentWindow.addEventListener('click', () => setTimeout(mark, 50), true)
+      if (!isFirst) { // it started again, after signing in or out
+        demo.setClosed(!isOpen)
+        return mark()
+      }
+      if (narrow.matches) demo.compact(true)
+      drawStyles()
+      setOpen(true)
+      box.classList.add('opens')
+      box.onanimationend = () => box.classList.remove('opens')
+      wake()
+    },
+    failed() {
+      root.classList.add('no-demo')
+      for (const button of document.querySelectorAll('.sizes button')) button.disabled = true
+      box.remove()
+    },
+  }
+  // Opened as a file, a page can't read the files next to it. On the web, the demo has 15 seconds after it loaded.
+  if (location.protocol === 'file:') desktop.failed()
+  else {
+    // Fresh each time, because browsers bring back the last address of a frame.
+    const frame = Object.assign(document.createElement('iframe'), { title: 'YTM Tray', allow: 'autoplay', src: 'docs/demo.html' })
+    frame.onload = () => setTimeout(() => { if (!demo) desktop.failed() }, 15000)
+    box.append(frame)
+  }
+
+  // On a phone the player is in front of the text: it makes room when you read on.
+  let isLeftAlone = true
+  addEventListener('scroll', () => {
+    if (!isLeftAlone || !narrow.matches || !isOpen || scrollY < innerHeight * .45) return
+    isLeftAlone = false
+    setOpen(false)
+  }, { passive: true })
+
+  // ---------- the buttons of the page ----------
+
+  const actions = {
+    size(name) {
+      if (name === 'tray') return setOpen(false)
+      setOpen(true)
+      demo.compact(name === 'compact')
+    },
+    strip(style) {
+      demo.strip(style)
+      setOpen(false)
+    },
+    visual(style) {
+      setOpen(true)
+      demo.visual(style)
+      demo.play()
+    },
+    colors(palette) {
+      setOpen(true)
+      demo.visual(undefined, palette)
+      demo.play()
+    },
+    look(dark, crystal) {
+      setOpen(true)
+      demo.look(dark === '1', crystal === '1')
+    },
+    cover(square) {
+      setOpen(true)
+      demo.cover(square === '1')
+    },
+    view(name) {
+      setOpen(true)
+      demo.view(name)
+    },
+  }
+  const isNow = {
+    size: name => name === (!isOpen ? 'tray' : demo.isCompact() ? 'compact' : 'window'),
+    strip: style => style === (demo.option('trayStripStyle') ?? '0'),
+    visual: style => demo.option('trayVisual') === '1' && style === (demo.option('trayVisualStyle') ?? '0'),
+    colors: palette => demo.option('trayVisual') === '1' && palette === (demo.option('trayVisualColors') ?? '0'),
+    look: (dark, crystal) => dark === demo.option('trayDark') && crystal === (demo.option('trayCrystal') ?? '0'),
+    cover: square => demo.option('trayVisual') !== '1' && square === (demo.option('traySquare') ?? '0'),
+  }
+  function mark() {
+    if (demo) for (const button of document.querySelectorAll('[data-do]')) {
+      const [name, ...values] = button.dataset.do.split(' ')
+      if (isNow[name]) button.setAttribute('aria-pressed', isNow[name](...values))
+    }
+  }
+  document.querySelector('main').addEventListener('click', event => {
+    const button = event.target.closest('[data-do]')
+    if (!button || !demo) return
+    const [name, ...values] = button.dataset.do.split(' ')
+    isLeftAlone = false
+    actions[name](...values)
+    if (narrow.matches && isOpen) box.firstElementChild.focus({ preventScroll: true }) // it is in front of the text now
+    mark()
+  })
+
+  /** One picture of each style, drawn by the app's own visualizer. */
+  function drawStyles() {
+    const wave = Uint8Array.from({ length: 128 }, (_, i) => 128 + 70 * Math.sin(i / 128 * 12.6) * Math.sin(i / 128 * 3.1) + 18 * Math.sin(i * .9))
+    const buttons = demo.STYLES.map((name, i) => {
+      const button = element('button', ''), canvas = document.createElement('canvas')
+      Object.assign(button, { type: 'button' })
+      button.dataset.do = `visual ${i}`
+      button.append(canvas, name)
+      return button
+    })
+    document.querySelector('.styles').replaceChildren(...buttons)
+    buttons.forEach((button, i) => {
+      const draw = demo.newVisual(button.firstChild)
+      for (let turn = 0; turn < 24; turn++) {
+        const bands = Uint8Array.from({ length: 32 }, (_, n) => 235 * Math.exp(-n / 26) * (.55 + .45 * Math.sin(n * 1.7 + turn * .35)))
+        draw({ bands, wave }, { style: demo.STYLES[i], palette: demo.PALETTES.Sunset, change: 'Off', speed: 1, size: 3, gain: 1, glow: true, round: false, seconds: .033 })
+      }
+    })
+    $('palettes').replaceChildren(...['Theme color', 'Green screen', 'Amber', 'Sunset', 'Neon', 'Ice', 'Rainbow', 'Cover of the song'].map(name => {
+      const button = element('button', name)
+      button.type = 'button'
+      button.dataset.do = `colors ${Object.keys(demo.PALETTES).indexOf(name)}`
+      return button
+    }))
+  }
+
+  // ---------- the clock and the newest version ----------
+
+  function tick() {
+    const now = new Date()
+    $('clock').innerText = `${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}\n${now.toLocaleDateString()}`
+    setTimeout(tick, 60000 - now % 60000)
+  }
+  tick()
+  // Without an answer, the buttons lead to the page with the newest release.
+  fetch('https://api.github.com/repos/MatPicolli/ytmusic-desktop-app/releases/latest').then(answer => answer.json()).then(({ assets }) => {
+    for (const { name, size, browser_download_url: address } of assets) {
+      const [, version] = /^YTM\.Tray_(\d+\.\d+\.\d+)_x64-setup\.exe$/.exec(name) ?? []
+      if (!version) continue
+      for (const link of document.querySelectorAll('.download')) link.href = address
+      for (const words of document.querySelectorAll('.version')) words.textContent = `Version ${version}, ${(size / 1e6).toFixed(1)} MB installer.`
+    }
+  }).catch(() => {})
+</script>
+</body>
+</html>

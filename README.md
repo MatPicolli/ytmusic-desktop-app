@@ -128,4 +128,5 @@ To offer a version to everyone, make a GitHub release with its installer attache
 - `src/room.js`: the encrypted connection for listening together.
 - `src/strip.rs`: the mini-player on the taskbar.
 - `src/startup.rs`: starting with Windows.
+- `index.html`: the project's [web page](https://matpicolli.github.io/ytmusic-desktop-app/). The app on it is `docs/demo.html`: the real `src/panel.js`, with made-up music in place of YouTube Music. When a change to `panel.js` keeps it from starting there, the page shows itself without it.
 - `installer-hooks.nsh`: makes the installer replace an older version without asking.
