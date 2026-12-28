@@ -2,6 +2,8 @@
 
 A small, light YouTube Music player that lives in the Windows system tray. Built with Rust and [Tauri](https://tauri.app).
 
+**[Try it in your browser](https://matpicolli.github.io/ytmusic-desktop-app/)**, with made-up songs and nothing to install.
+
 > Unofficial. This project is not made by, connected to or endorsed by Google or YouTube.
 
 ![The panel: player with a round cover, dark theme with a square cover, search, and settings](docs/panel.png)
