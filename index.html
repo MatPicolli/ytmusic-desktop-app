@@ -676,8 +676,8 @@
     strip: style => style === (demo.option('trayStripStyle') ?? '0'),
     visual: style => demo.option('trayVisual') === '1' && style === (demo.option('trayVisualStyle') ?? '0'),
     colors: palette => demo.option('trayVisual') === '1' && palette === (demo.option('trayVisualColors') ?? '0'),
-    look: (dark, crystal) => dark === demo.option('trayDark') && crystal === (demo.option('trayCrystal') ?? '0'),
-    cover: square => demo.option('trayVisual') !== '1' && square === (demo.option('traySquare') ?? '0'),
+    look: (dark, crystal) => dark === demo.option('trayDark') && crystal === (demo.option('trayStyle') ?? '0'),
+    cover: square => demo.option('trayStyle') !== '2' && demo.option('trayVisual') !== '1' && square === (demo.option('traySquare') ?? '0'),
   }
   function mark() {
     if (demo) for (const button of document.querySelectorAll('[data-do]')) {

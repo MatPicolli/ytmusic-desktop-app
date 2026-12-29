@@ -53,13 +53,15 @@
     more: icon('M5 12h.01M12 12h.01M19 12h.01', 'class="line dots"'),
     repeat: icon('M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5', LINE),
   }
+  /** A piece of the Chess style, which has them in place of some icons, as a CSS picture. */
+  const mask = piece => `url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="${PIECES[piece]}"/></svg>')`
   const SCALES = ['75 %', '90 %', '100 %', '110 %', '125 %', '150 %', '175 %', '200 %']
   // Saved under these names. The ones with a range are numbers, those with a list the number of the choice, the others are on or off.
   // Those with only a name have a field of their own, in ownFields.
   const SETTINGS = {
     Appearance: {
       trayDark: ['Dark theme', 0],
-      trayCrystal: ['Crystal theme', 0],
+      trayStyle: ['Style', 0, ['Standard', 'Crystal', 'Chess']],
       trayGlass: ['See-through background', 0],
       trayAccent: ['Highlight color'],
       trayScale: ['Size of the window', 2, SCALES],
@@ -113,7 +115,7 @@
   }
   // What the names of the groups and settings leave open.
   const HINTS = {
-    trayCrystal: 'Looks like glass, in light and dark',
+    trayStyle: 'Crystal looks like glass, Chess like a board. Each is light or dark',
     trayGlass: 'Blurs what is behind the window',
     trayScale: 'As far as your screen has room',
     Library: 'What to show above your playlists.',
@@ -146,7 +148,8 @@
   }
   // These would do nothing without some other setting, and only show with it.
   const NEEDS = {
-    trayGlass: () => !option('trayCrystal'), // which has it already
+    trayGlass: () => !option('trayStyle'), // Crystal has it already, and wood has none
+    trayWave: () => option('trayStyle') !== CHESS,
     traySongName: () => !option('trayStripStyle'),
     trayCover: () => !option('trayStripStyle') && option('traySongName'),
     trayRest: () => option('trayStripStyle') || option('traySongName') === 1,
@@ -159,6 +162,8 @@
   }
   const OPTIONS = Object.assign({}, ...Object.values(SETTINGS))
   const option = name => Number(localStorage[name] ?? OPTIONS[name][1])
+  const CRYSTAL = 1, CHESS = 2 // of trayStyle
+  localStorage.trayStyle ??= localStorage.trayCrystal === '1' ? CRYSTAL : 0 // until 0.8.4 only that one could be chosen
   localStorage.trayCompactScale ??= option('trayScale') // until 0.8.1 it was the same for both
   for (const name of ['trayMostPlayed', 'trayGenres', 'traySuggestions']) localStorage[name] ??= option('traySessions') // until 0.8.2 it was for all of them
 
@@ -332,6 +337,37 @@
   /* Light splits into its colors at two corners. */
   .crystal .mix > i { position: relative; background: linear-gradient(135deg, light-dark(#fff9, #ffffff30), light-dark(#fff5, #ffffff14)) }
   .crystal .mix > i::before { content: ""; position: absolute; inset: 0; padding: 1.500px; border-radius: 9px; background: linear-gradient(135deg, #ffb36b, #ff7ad9 7%, #7ab8ff 14%, transparent 26% 74%, #7affd4 86%, #ffd36b 93%, #ff8a7a); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0) }
+  /* The Chess style: a board of wood. The song is a pawn that jumps from square to square along its edge and becomes a queen on the last one; see standOn(). */
+  :root.chess { --round: 10px; --bg: light-dark(#fbf2e0, #2a1a11); --ink: light-dark(#321d10, #f6e8d1); --accent: light-dark(#8a3a06, #f59e42); --tint: light-dark(#7a4a2018, #f6dcb014); --line: light-dark(#7a4a2045, #f6dcb038);
+    --light: #e6c594; --dark: #8f5a34; --frame: light-dark(#6b3f22, #180d07); --walked: #f2b13c;
+    --window: repeating-linear-gradient(91deg, light-dark(#a8713a0f, #0000001f) 0, transparent 7px 13px, light-dark(#a8713a0a, #ffffff05) 19px, transparent 31px), linear-gradient(170deg, light-dark(#fbf2e0, #38241a), light-dark(#f3e2c4, #21130b)) }
+  .chess button, .chess :is(#query, .field, .group, summary, .card > :is(img, i), #menu, #ask, .option select, .option input:is([type=number], [type=text])), .chess .row > :is(img, i):not(.face, .friend > i) { border-radius: 5px }
+  .chess #play { border-radius: 8px } .chess :is(h1, h2) { font-family: "Sitka Heading", Georgia, serif } .chess h2 { font-size: 23px } .chess.compact h2 { font-size: 18px }
+  /* A knight carved into the wood. */
+  .chess body { position: relative; isolation: isolate; overflow: clip } .chess:not(.compact) body::before { content: ""; position: absolute; z-index: -1; right: -50px; bottom: -96px; width: 330px; height: 330px; pointer-events: none; background: light-dark(#7a4a2012, #0000002e); mask: ${mask('knight')} center / contain no-repeat }
+  .chess #ring { overflow: visible; background: conic-gradient(var(--dark) 25%, var(--light) 0 50%, var(--dark) 0 75%, var(--light) 0) 0 0 / 76px 76px; border-radius: 3px; box-shadow: 0 0 0 5px var(--frame), 0 0 0 6px var(--line), 0 10px 26px #0005 }
+  .chess #cover { inset: 38px; z-index: 1 } .chess #disc.square #cover { border-radius: 0 } .chess.zoom #cover:hover { scale: 1.04 }
+  .chess #ring :is(.track, circle) { display: none } .chess #ring :is(.played, .hit) { stroke-width: 40; stroke-linecap: square } .chess #ring .played { stroke: var(--walked); opacity: .62 }
+  #ring .piece { display: none } .chess #ring .piece { display: block; fill: #fff6e4; stroke: #2a1509; stroke-width: 1.1; stroke-linejoin: round; paint-order: stroke } .chess #ring:focus-visible { outline: 2px solid var(--accent); outline-offset: 7px } .chess.compact #ring:focus-visible { outline-offset: 3px }
+  /* In place of the cover: a board in its colors that plays matches, see chess.js. The way through the song is then the frame around it. */
+  #match { display: none } .chess:not(.ad) #disc.match #cover { inset: 16px; scale: none; box-shadow: 0 0 0 1px #0006 } .chess #disc.match #match { display: block; position: absolute; inset: 0; width: 100%; height: 100%;
+    --light: oklch(from var(--high, #e6c594) .84 min(c, .09) h); --dark: oklch(from var(--low, #8f5a34) .53 min(c, .13) h); background: conic-gradient(var(--dark) 25%, var(--light) 0 50%, var(--dark) 0 75%, var(--light) 0) 0 0 / 25% 25% }
+  #match path { stroke-width: 1.3; stroke-linejoin: round; paint-order: stroke } #match .white { fill: #fff9ee; stroke: #24140a } #match .black { fill: #24140a; stroke: #fff3dc }
+  #match rect { fill: var(--walked); opacity: .55 }
+  .chess #disc.match :is(#pictures, #visual:not([hidden]) ~ #match), .ad #match { display: none !important }
+  .chess #disc.match #ring { background: var(--frame); box-shadow: 0 0 0 1px var(--line), 0 10px 26px #0005 } .chess #disc.match #ring .piece { display: none }
+  .chess #disc.match #ring :is(.track, circle) { display: block } .chess #disc.match #ring .track { stroke: #fff3 } .chess #disc.match #ring circle { fill: var(--walked) }
+  .chess #disc.match #ring .played { stroke-width: 5; opacity: 1 } .chess #disc.match #ring .hit { stroke-width: 17 }
+  .chess.compact #ring { background: repeating-linear-gradient(90deg, var(--dark) 0 30.250px, var(--light) 0 60.500px); box-shadow: 0 0 0 2px var(--frame) } .chess.compact #ring :is(.played, .hit) { stroke-width: 30.250; transform: scaleY(.661); transform-origin: 0 10px } /* as wide as a square, and as high as the row */
+  .chess #previous path, .chess #next path { d: path("${PIECES.knight}") } .chess #square path { d: path("${PIECES.pawn}"); fill: currentColor; stroke: none } .chess #next path { transform: matrix(-1, 0, 0, 1, 24, 0) } .chess:not(.compact) :is(#previous, #next) svg { width: 34px; height: 34px }
+  .chess .mix > i path { d: path("${PIECES.knight}"); fill: currentColor; stroke: none } .chess .top small path { d: path("${PIECES.queen}") }
+  ${Object.entries({ Playlists: 'rook', Songs: 'pawn', Albums: 'bishop', Artists: 'king', Sessions: 'knight', 'Most played': 'queen', Genres: 'bishop', Suggestions: 'rook' }).map(([name, piece]) => `[data-name="${name}"] { --piece: ${mask(piece)} }`).join(' ')}
+  .chess :is(nav [data-name]:not(:has(svg)), .shelf > .option > span, .note)::before { content: ""; flex: none; width: var(--wide, 15px); height: var(--wide, 15px); background: currentColor; mask: var(--piece) center / contain no-repeat }
+  .chess .shelf > .option > span { display: flex; align-items: center; gap: 7px } .chess .note { --piece: ${mask('king')}; --wide: 48px } .chess .note::before { display: block; margin: 0 auto 14px; opacity: .3 }
+  .chess nav:has([data-name]) { gap: 4px } .chess nav [data-name] { padding: 0 7px; font-size: 12px; gap: 4px }
+  /* The edge of the board above the lists, whose rows take turns like its squares. */
+  .chess #browse::before { content: ""; flex: none; height: 7px; margin: 0 -12px 8px; background: repeating-linear-gradient(90deg, var(--dark) 0 14px, var(--light) 0 28px) }
+  .chess #list > :is(.row, .item) { border-radius: 0 } .chess #list > :is(.row, .item):nth-child(even) { background-image: linear-gradient(var(--tint), var(--tint)) }
   .changes { margin: 0; padding: 2px 14px 12px 30px !important; line-height: 1.5; user-select: text } .changes li { margin-top: 4px }
   .note { padding: 40px 24px; text-align: center; line-height: 1.5 }
   .note button { margin: 18px auto 0; padding: 0 20px; background: var(--ink); color: var(--bg); font-weight: 600 }
@@ -379,10 +415,10 @@
     <div class="names"><h2 id="title"></h2><button type="button" class="artist" id="artist" title="Songs and albums by this artist"></button></div>
     <button type="button" id="times" title="Switch between total and remaining time"></button>
     <div id="disc">
-      <div id="cover"><div id="pictures"><img id="art" alt=""></div><canvas id="visual" title="Next style" hidden></canvas></div>
+      <div id="cover"><div id="pictures"><img id="art" alt=""></div><canvas id="visual" title="Next style" hidden></canvas><svg id="match" viewBox="0 0 192 192" role="img"></svg></div>
       <div id="wave"><svg><path d="M-8 10q5 -6 10 0${'t10 0'.repeat(24)}"/></svg></div>
       <svg id="ring" viewBox="0 0 320 320" role="slider" tabindex="0" aria-label="Position in song" aria-valuemin="0">
-        <path class="track" pathLength="1" stroke-dasharray="1 2"/><path class="played" pathLength="1" stroke-dasharray="1 2"/><path class="hit"/><circle r="8"/></svg>
+        <path class="track" pathLength="1" stroke-dasharray="1 2"/><path class="played" pathLength="1" stroke-dasharray="1 2"/><path class="hit"/><circle r="8"/><path class="piece"/></svg>
       <div id="words" tabindex="0" aria-label="Lyrics" hidden></div>
     </div>
     <div class="controls">${button('dislike', 'Dislike', 'soft')}${button('previous', 'Previous')}${button('play', 'Play')}${button('next', 'Next')}${button('like', 'Like', 'soft')}</div>
@@ -587,11 +623,14 @@
 
   const clock = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
-  // Both run clockwise, from right of the top to left of it.
+  // They run clockwise, from right of the top to left of it.
   const ROUND = 'M241.7 34.200A150 150 0 1 1 78.300 34.200'
   const SQUARE = 'M220 10H290A20 20 0 0 1 310 30V290A20 20 0 0 1 290 310H30A20 20 0 0 1 10 290V30A20 20 0 0 1 30 10H100'
+  const FRAME = 'M220 8.400H311.600V311.600H8.400V8.400H100' // around the board that plays matches
   const FLAT = 'M10 10H232' // for the compact player
-  const STEPS = 720 // about one per pixel
+  // Through the middle of the squares: along the edge of the board, and one row of it.
+  const EDGE = 'M20 300V20H300V300H60', RANK = 'M15 10H227'
+  const STEPS = 756 // about one per pixel, and 28 for each move on EDGE, 108 on RANK
 
   function start() {
     document.documentElement.innerHTML = PAGE
@@ -733,6 +772,10 @@
       tellApp('cover', pixels)
       tellApp('color', color)
       coverColors = colors
+      ;['--low', '--high'].forEach((name, i) => {
+        if (colors) $('match').style.setProperty(name, `rgb(${colors[1 + i * 2].map(Math.round)})`)
+        else $('match').style.removeProperty(name)
+      })
       redrawVisual()
     }
     function report(now = status) {
@@ -1081,7 +1124,7 @@
         size: option('trayVisualPixel'),
         gain: option('trayVisualGain') / 100,
         glow: option('trayVisualGlow') === 1,
-        round: !compact && localStorage.traySquare !== '1',
+        round: !compact && !isSquare(),
         seconds: .033,
       })
       nextPicture = setTimeout(() => { nextPicture = 0; visualize() }, 33)
@@ -1106,38 +1149,74 @@
 
     // ---------- player view ----------
 
+    const isChess = () => option('trayStyle') === CHESS
+    const isMatch = () => isChess() && !compact && localStorage.trayMatch !== '0'
+    const isSquare = () => isChess() || localStorage.traySquare === '1'
     let ringPoints
     function drawShape() {
-      const square = localStorage.traySquare === '1', track = $('ring').querySelector('.track')
-      press('square', square)
+      const square = isSquare(), track = $('ring').querySelector('.track')
+      press('square', isChess() ? isMatch() : square)
+      $('square').title = $('square').ariaLabel = isChess() ? 'Chess match in place of the cover' : 'Square cover'
+      if (!$('disc').classList.toggle('match', isMatch())) $('cover').title = ''
       $('disc').classList.toggle('square', square && !compact)
       $('ring').setAttribute('viewBox', compact ? '0 0 242 20' : '0 0 320 320')
-      for (const path of $('ring').querySelectorAll('path')) path.setAttribute('d', compact ? FLAT : square ? SQUARE : ROUND)
+      const shape = isMatch() ? FRAME : isChess() ? compact ? RANK : EDGE : compact ? FLAT : square ? SQUARE : ROUND
+      for (const path of $('ring').querySelectorAll('path:not(.piece)')) path.setAttribute('d', shape)
       const length = track.getTotalLength()
       ringPoints = Array.from({ length: STEPS + 1 }, (_, i) => track.getPointAtLength(length * i / STEPS))
       drawProgress()
       redrawVisual()
     }
+    let held // where the mouse holds the ring
     /** How far into the song the point of the ring nearest to the mouse is, from 0 to 1. */
     function ringFraction(event) {
       const box = $('ring').getBoundingClientRect(), { width, height } = $('ring').viewBox.baseVal
       const x = (event.clientX - box.x) / box.width * width, y = (event.clientY - box.y) / box.height * height
       const distances = ringPoints.map(point => Math.hypot(point.x - x, point.y - y))
-      return distances.indexOf(Math.min(...distances)) / STEPS
+      const f = distances.indexOf(Math.min(...distances)) / STEPS
+      if (compact || held === undefined) return f
+      return held = held > .85 && f < .15 ? 1 : held < .15 && f > .85 ? 0 : f // around the cover the end is beside the start: not from one to the other
+    }
+
+    let standing // where the piece of the Chess style is
+    /** Puts it on a square: it jumps to the next one, and is set down on any other. */
+    function standOn({ x, y }, isLast) {
+      if (standing?.x === x && standing.y === y && standing.compact === compact) return
+      const piece = $('ring').querySelector('.piece'), size = compact ? .95 : 1.75
+      const at = (x, y, scale = size) => `translate(${x - 12 * scale}px, ${y - 12 * scale}px) scale(${scale})`
+      const lift = !compact && y > 280 ? 0 : 9 * size // not under the cover, which is above the last row
+      piece.setAttribute('d', isLast ? PIECES.queen : PIECES.pawn)
+      piece.style.transform = at(x, y)
+      if (standing?.compact === compact && !calm.matches) {
+        const isNext = Math.hypot(x - standing.x, y - standing.y) < 41
+        piece.animate(isNext
+          ? [{ transform: at(standing.x, standing.y) }, { transform: at((standing.x + x) / 2, (standing.y + y) / 2 - lift, size * 1.15) }, { transform: at(x, y) }]
+          : [{ opacity: 0, transform: at(x, y - lift, size * 1.15) }, { transform: at(x, y) }], { duration: 260, easing: 'ease-in-out' })
+      }
+      standing = { x, y, compact }
+    }
+
+    const showMatch = newBoard($('match'))
+    const drawMatch = f => {
+      const name = showMatch(current()?.id ?? '', duration, f, calm.matches)
+      if ($('cover').title !== name) $('match').ariaLabel = $('cover').title = name
     }
 
     function drawProgress() {
       if (document.hidden) return
       if (isPlaying()) resting = 0
       visualize()
-      const f = duration ? Math.min(1, time / duration) : 0
+      const moves = compact ? 7 : 27, exact = duration ? Math.min(1, time / duration) : 0
+      const f = isChess() && !isMatch() ? Math.round(exact * moves) / moves : exact
       const { x, y } = ringPoints[Math.round(f * STEPS)]
-      $('ring').querySelector('.played').setAttribute('stroke-dashoffset', 1 - f)
+      $('ring').querySelector('.played').setAttribute('stroke-dashoffset', isChess() ? Math.min(.9999, 1 - f) : 1 - f) // with the first square
       $('ring').querySelector('.track').setAttribute('stroke-dashoffset', -f) // only the rest, or it would show behind the wave
       $('wave').style.width = `${x - 8}px`
       $('disc').classList.toggle('moving', isPlaying())
       $('ring').querySelector('circle').setAttribute('cx', x)
       $('ring').querySelector('circle').setAttribute('cy', y)
+      if (isMatch()) drawMatch(f)
+      else if (isChess()) standOn({ x, y }, f === 1)
       $('ring').setAttribute('aria-valuemax', Math.round(duration))
       $('ring').setAttribute('aria-valuenow', Math.round(time))
       $('ring').setAttribute('aria-valuetext', `${clock(time)} of ${clock(duration)}`)
@@ -1280,11 +1359,14 @@
     $('ring').onpointerdown = event => {
       if (!duration) return
       const move = e => moveDot(ringFraction(e))
+      held = undefined
+      held = ringFraction(event)
       $('ring').setPointerCapture(event.pointerId)
       holdUntil = Infinity
       $('ring').onpointermove = move
       $('ring').onpointerup = $('ring').onpointercancel = () => {
         $('ring').onpointermove = $('ring').onpointerup = $('ring').onpointercancel = null
+        held = undefined
         seek()
         if (state === 0 && time > duration - 1) ended() // it ran out while held, and was let go at the end
       }
@@ -1366,7 +1448,8 @@
       press('shuffle', shuffle)
     }
     $('square').onclick = () => {
-      localStorage.traySquare = localStorage.traySquare === '1' ? 0 : 1
+      if (isChess()) localStorage.trayMatch = isMatch() ? 0 : 1
+      else localStorage.traySquare = localStorage.traySquare === '1' ? 0 : 1
       drawShape()
     }
     // As the app wants them, and how they read. The first number is the sum of 1 for Alt, 2 for Ctrl and 4 for Shift.
@@ -1391,9 +1474,11 @@
     })
     function drawAccent() {
       const own = localStorage.trayAccent, { style } = document.documentElement
-      if (own) style.setProperty('--accent', own)
-      else style.removeProperty('--accent')
-      accentField.value = own ?? (option('trayDark') ? '#f59e42' : '#b45309') // the same as in the styles
+      for (const name of ['--accent', '--walked']) {
+        if (own) style.setProperty(name, own)
+        else style.removeProperty(name)
+      }
+      accentField.value = own ?? (option('trayDark') ? '#f59e42' : isChess() ? '#8a3a06' : '#b45309') // the same as in the styles
       accentReset.hidden = !own
     }
     /** Fields side by side, for the end of a line. */
@@ -1414,12 +1499,14 @@
       return fields(...all)
     }
     function applyOptions() {
+      const wasChess = document.documentElement.classList.contains('chess')
       document.documentElement.classList.toggle('dark', option('trayDark') === 1)
       document.documentElement.classList.toggle('zoom', option('trayZoom') === 1)
-      const crystal = option('trayCrystal'), glass = option('trayGlass') || crystal, songName = option('traySongName')
+      const style = option('trayStyle'), glass = Number(style ? style === CRYSTAL : option('trayGlass')), songName = option('traySongName')
       document.documentElement.classList.toggle('glass', glass === 1)
-      document.documentElement.classList.toggle('crystal', crystal === 1)
-      document.documentElement.classList.toggle('wavy', option('trayWave') === 1)
+      document.documentElement.classList.toggle('crystal', style === CRYSTAL)
+      if (document.documentElement.classList.toggle('chess', style === CHESS) !== wasChess && ringPoints) drawShape()
+      document.documentElement.classList.toggle('wavy', option('trayWave') === 1 && style !== CHESS)
       document.documentElement.style.setProperty('--fade', option('trayFade') / 100)
       drawAccent()
       tellApp('glass', `${glass}${option('trayDark')}`)
@@ -2746,6 +2833,7 @@
     /** One button for each name. `pick` gets the name of the one that was clicked. */
     const chips = (names, chosen, pick) => names.map(name => {
       const chip = textButton(name, () => pick(name))
+      chip.dataset.name = name
       chip.setAttribute('aria-pressed', name === chosen)
       return chip
     })
@@ -2895,6 +2983,7 @@
       const heading = line(title, fields(arrow('back', -1), arrow('more', 1)))
       if (action) heading.firstChild.replaceChildren(textButton(title, action))
       element.className = 'shelf'
+      element.dataset.name = title
       box.className = 'cards'
       element.append(heading, box)
       element.put = cards => {

@@ -42,7 +42,7 @@ The songs and covers in these pictures are made up. They show version 0.5.
 - Lists the last 100 songs you played in the app (the clock button).
 - Shows the album cover round or as a full square, and enlarges covers under the mouse.
 - Moves smoothly from one view to the next, unless animations are switched off in Windows.
-- Has a dark theme, a highlight color you can pick, a see-through background, a **Crystal theme** that looks like glass (with the dark theme or the light one), shuffle, repeat, a queue, volume, like and dislike. Like and dislike change your real account.
+- Has a dark theme, a highlight color you can pick, a see-through background, two more styles besides the standard one, each with the dark theme or the light one (**Crystal** looks like glass; **Chess** is a wooden board, a board in the colors of the cover, where famous matches are played as the song goes on), shuffle, repeat, a queue, volume, like and dislike. Like and dislike change your real account.
 
 ### Mini-player
 
@@ -120,13 +120,14 @@ The app ends up in `target\release\ytm-tray.exe` and the installer in `target\re
 
 The app offers a new version when it opens (since 0.4.5). You can also run the installer of the newer version yourself. It asks nothing: it closes the running app, replaces it in the same folder and opens the new version. You stay signed in.
 
-To offer a version to everyone, make a GitHub release with its installer attached, and leave the installer's name as it is: the app reads the version from it. Name the tag like the version, as in `v0.8.4`. What the app says about each version comes from `CHANGELOG.md`, so add the new version there first.
+To offer a version to everyone, make a GitHub release with its installer attached, and leave the installer's name as it is: the app reads the version from it. Name the tag like the version, as in `v0.8.5`. What the app says about each version comes from `CHANGELOG.md`, so add the new version there first.
 
 ## Code
 
 - `src/main.rs`: the window, the tray icon, and which pages may load.
 - `src/panel.js`: the whole interface, the library requests and playback.
 - `src/visual.js`: the visualizer.
+- `src/chess.js`: the Chess style's pieces and the matches on its board.
 - `src/room.js`: the encrypted connection for listening together.
 - `src/strip.rs`: the mini-player on the taskbar.
 - `src/startup.rs`: starting with Windows.

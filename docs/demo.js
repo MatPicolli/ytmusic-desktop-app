@@ -244,7 +244,7 @@
     return script.replace(from, () => to)
   }
   try {
-    const [cargo, room, visual, panel] = await Promise.all(['Cargo.toml', 'src/room.js', 'src/visual.js', 'src/panel.js'].map(read))
+    const [cargo, room, visual, chess, panel] = await Promise.all(['Cargo.toml', 'src/room.js', 'src/visual.js', 'src/chess.js', 'src/panel.js'].map(read))
     version = /^version = "(.*)"/m.exec(cargo)[1]
     let script = panel
     script = swap(script, "const HOME = 'https://music.youtube.com/robots.txt'", 'const HOME = location.href')
@@ -265,7 +265,7 @@
       else system(what, value)
     }
     const element = create('script')
-    element.textContent = `{ const VERSION = '${version}';\n${room}${visual}${script}}`
+    element.textContent = `{ const VERSION = '${version}';\n${room}${visual}${chess}${script}}`
     document.head.append(element)
     if (!window.panel) throw new Error('src/panel.js did not start')
   } catch (error) {
@@ -335,13 +335,14 @@
       inside.redrawVisual()
     },
     cover(isSquare) {
+      if (localStorage.trayStyle === '2') set({ trayStyle: 0 }) // on the chess board it is always square
       inside.setCompact(false)
       toPlayer()
       localStorage.trayVisual = 0
       inside.redrawVisual()
       if ((localStorage.traySquare === '1') !== isSquare) $('square').click()
     },
-    look: (dark, crystal) => set({ trayDark: Number(dark), trayCrystal: Number(crystal) }),
+    look: (dark, crystal) => set({ trayDark: Number(dark), trayStyle: Number(crystal) }),
     strip: style => set({ trayStripStyle: style }),
     view(name) {
       inside.setCompact(false)

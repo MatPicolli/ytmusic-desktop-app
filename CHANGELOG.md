@@ -2,6 +2,13 @@
 
 The app shows this list under Settings, What's new, and in the question about a new version. Keep the form: `## version (date)`, then one `- ` for each change.
 
+## 0.8.5 (Dec 29, 2026)
+
+- Chess, a new style next to Crystal: a wooden board, with chess pieces in place of some icons. It goes with the dark theme and with the light one.
+- In place of the cover, Chess has a board in the cover's colors that plays famous matches along with the song. The pawn button brings the cover back, with a pawn that jumps around it from square to square.
+- Settings has one choice for the style: Standard, Crystal or Chess. If you had Crystal, you still do.
+- Dragging a little past the end of a song no longer takes you back to its start.
+
 ## 0.8.4 (Dec 27, 2026)
 
 - The + for a new playlist is in the middle of its button.
