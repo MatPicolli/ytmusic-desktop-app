@@ -2,6 +2,13 @@
 
 The app shows this list under Settings, What's new, and in the question about a new version. Keep the form: `## version (date)`, then one `- ` for each change.
 
+## 0.9.0 (Dec 29, 2026)
+
+- The search finds the original of a song far more often. For some people, YouTube's list of songs lacks it, and the app then showed a bigger hit of the same artist instead.
+- A profile, behind the button that was Listen together: your hours, genres, last seven days, top artists and top songs. Its second tab has your friends and everything for listening together.
+- Daily mix and Never heard open with a click on their name, so that you can see the songs first. The round button still plays them at once. This also works while listening together.
+- Recommended songs in the Hub: single songs in the style of the ones you play.
+
 ## 0.8.8 (Dec 29, 2026)
 
 - The music suggestions have a tab of their own, the Hub, and the app opens on it. Your playlists have theirs, right next to it.

@@ -20,8 +20,9 @@ The songs and covers in these pictures are made up. They show version 0.5.
 - Shrinks to a compact player with the cover behind the buttons (the button next to the pin). It sits in the same corner and moves the same way; drag it by any free spot. The button with the square and the circle changes its shape: wide, **Square**, **Circle**, **CD** or **Vinyl**. The CD and the record have the cover on them and turn while the song plays. With an ad it is always wide. A setting turns the played part of the line into a moving wave, and the dot rides on it, but not on the two discs.
 - Lets the compact player's text and buttons step back while the mouse is elsewhere, so that you see more of the cover or the visualizer. Settings has how transparent they get, from 0 to 100 %.
 - Shows your playlists and your saved songs, albums and artists.
-- Opens on the **Hub**, the first tab of your library. **Daily mix** and **Never heard** play with one click: songs you know with others like them, new each day, and songs you never heard, or only for a few seconds, in the style of the ones you play. Below them is a line for each kind of music that says what is inside and unfolds with a click. **Mixes** are playlists in the styles of the artists you listened to lately. **Latest singles** has the newest ones of those artists; a click plays the song, and then songs like it. **Most played** has your songs and how often you heard them. **Genres** starts with the ones of your artists and opens their playlists. **New releases and charts** also has the latest from your artists. The app counts what you hear on your PC only; a song counts from 30 seconds on. Settings can hide each part.
+- Opens on the **Hub**, the first tab of your library. **Daily mix** has songs you know with others like them, new each day; **Never heard** has songs you never heard, or only for a few seconds, in the style of the ones you play. The round button plays them at once, and a click on the name shows the songs first. Below them is a line for each kind of music that says what is inside and unfolds with a click. **Recommended songs** are single songs like the ones you play most, and with an account also from YouTube Music's own picks. **Mixes** are playlists in the styles of the artists you listened to lately. **Latest singles** has the newest ones of those artists; a click plays the song, and then songs like it. **Most played** has your songs and how often you heard them. **Genres** starts with the ones of your artists and opens their playlists. **New releases and charts** also has the latest from your artists. The app counts what you hear on your PC only; a song counts from 30 seconds on. Settings can hide each part.
 - Shows at the top of the Hub which of your friends are online and what they play, with **Quick join** to ask one of them to listen together.
+- Has a **profile** (the button with the person): how long you listened, your genres, the last seven days, your top artists and songs, and the friend you listen with most. Only this app counts, from 0.9.0 on day by day, and the numbers stay on your PC. The genres are an estimate: they come from what YouTube Music writes about your artists and the playlists it has them on.
 - Creates, renames and deletes playlists, and adds songs to them or takes them out. New playlists are private.
 - Searches as you type, also without signing in: songs and artists (marked with a microphone), videos, albums, and playlists that other people made.
 - Shows an artist's songs, albums and videos: click them in the search, or click their name under a song.
@@ -62,19 +63,19 @@ How soon the song shows, how fast it scrolls and more can be changed in Settings
 
 Two people can hear the same songs at the same time. Both need the same version of the app; signing in is optional.
 
-1. One opens **Listen together** (the button with the two people) and creates a code.
+1. One opens the profile (the button with the person), then **Friends**, and creates a code.
 2. The other types that code in the same place.
 
 Both can play, pause, skip, jump within a song, and add songs. Both also see the queue of the one who made the code, and can reorder it, take songs out and pick one. That person can switch this off with **Share my queue**; the other one then sees only the current song. Shuffle and repeat always belong to the one who made the code. Each sees the name of the other's account, or "Guest". Volume stays separate. While you are together, a small tab with two people sticks out of the left side of the mini-player.
 
 #### Friends
 
-1. In **Listen together**, choose **Add a friend** and make a code.
+1. In the profile, under **Friends**, choose **Add a friend** and make a code.
 2. Your friend chooses **Add a friend** too and types it. Both apps must be open. The code works once.
 
-You then see in **Listen together** what your friends are playing. Click a friend to play the same song, or to ask to listen together: they get a question on their screen, and don't need a code. The question doesn't take the keyboard away from what they are doing, and doesn't open over a full-screen app. It goes away after two minutes.
+You then see there what your friends are playing. Click a friend to play the same song, or to ask to listen together: they get a question on their screen, and don't need a code. The question doesn't take the keyboard away from what they are doing, and doesn't open over a full-screen app. It goes away after two minutes.
 
-**Your picture** shows a picture of yours in your friends' lists. The app makes a small copy of it (128 by 128 pixels) and sends only that, to your friends' PCs.
+**Your picture** shows a picture of yours in your friends' lists and in your profile. The app makes a small copy of it (128 by 128 pixels) and sends only that, to your friends' PCs.
 
 **Friends see what I listen to** hides your song; your friends then only see that your app is open. Removing a friend also removes you from their list, if their app is open at that moment.
 

@@ -240,6 +240,10 @@
     trayDark: Number(matchMedia('(prefers-color-scheme: dark)').matches),
     trayRecent: JSON.stringify(history.map(({ plays, ...song }) => song)),
     trayPlays: JSON.stringify(history.map(({ seconds, ...song }) => song)),
+    trayStats: JSON.stringify({
+      seconds: 151200, together: { Mia: { name: 'Mia', seconds: 11400, songs: 52 }, Theo: { name: 'Theo', seconds: 2700, songs: 12 } },
+      days: Object.fromEntries([95, 40, 130, 75, 20, 165, 50].map((minutes, i) => [new Date(now - (6 - i) * 864e5).toLocaleDateString('sv'), minutes * 60])),
+    }),
     trayRest: 3, // seconds until the mini-player shows the song: 5 in the app
     ...(matchMedia('(hover: none)').matches || parent.innerWidth < 1000) && { trayFade: 0 }, // without a mouse, the compact player would always stay faint
   })
@@ -372,9 +376,10 @@
         inside.show('player')
         if ($('words').hidden) $('lyrics').click()
       }
-      if (name === 'together') {
+      if (name === 'profile' || name === 'together') {
         inside.show('browse')
-        $('together').click()
+        $('profile').click()
+        document.querySelector(`[data-name=${name === 'profile' ? 'You' : 'Friends'}]`).click()
       }
     },
   }
