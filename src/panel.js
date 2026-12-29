@@ -74,6 +74,7 @@
       traySuggestions: ['Suggestions', 1],
     },
     'Compact player': {
+      trayCompactShape: ['Shape', 0, ['Wide', 'Square', 'Circle']],
       trayCompactScale: ['Size', 2, SCALES],
       trayFade: ['Fade text and buttons (%)', 60, 0, 100],
       trayWave: ['Wavy progress line', 0],
@@ -119,11 +120,12 @@
     trayGlass: 'Blurs what is behind the window',
     trayScale: 'As far as your screen has room',
     Library: 'What to show above your playlists.',
-    traySessions: 'Mixes, and songs you never heard',
+    traySessions: 'Mixes, singles, and songs you never heard',
     trayMostPlayed: 'What you play most in this app',
     trayGenres: 'Playlists for each genre',
     traySuggestions: 'Daily mix, new releases and charts',
     'Compact player': 'The small window with the cover behind the buttons.',
+    trayCompactShape: 'With an ad it is always wide, to have room for it',
     trayFade: 'While the mouse is away. 0: not at all, 100: only the cover is left',
     'Mini-player': 'The strip on the taskbar while the window is closed.',
     trayStripStyle: 'Color: buttons under the mouse',
@@ -170,6 +172,9 @@
   localStorage.traySongName ??= localStorage.trayStack === '1' ? 2 : localStorage.traySong ?? 1 // until 0.8.3 these were two
 
   const button = (id, label, cls = '') => `<button type="button" id="${id}" class="${cls}" aria-label="${label}" title="${label}">${ICONS[id] ?? ''}</button>`
+
+  /** How far the wavy line is from its middle at this pixel. It is made of curves that are 10 wide and 3 high, in turns above and below. */
+  const rise = x => (x % 20 < 10 ? -12 : 12) * (x % 10 / 10) * (1 - x % 10 / 10)
 
   const PAGE = `
 <head><title>YouTube Music</title><style>
@@ -233,9 +238,12 @@
   /* The played part as a moving wave, cut off at the dot. It is flat while the music is paused.
      Not a part of the ring, because sliding a whole picture takes much less work than drawing the ring again. */
   #wave { display: none; position: absolute; margin-left: 8px; height: 20px; overflow: hidden; pointer-events: none }
-  #wave svg { display: block; width: 270px; height: 20px; fill: none; stroke: var(--accent); stroke-width: 4; will-change: transform; animation: wave 1.2s steps(20) infinite }
+  #wave svg { display: block; width: 310px; height: 20px; fill: none; stroke: var(--accent); stroke-width: 4; will-change: transform; animation: wave 1.2s steps(20) infinite }
   .compact.wavy .moving #wave { display: block } .compact.wavy .moving .played { display: none }
   @keyframes wave { to { transform: translateX(-20px) } }
+  /* The dot goes up and down with the end of it, in the same 20 steps. Where it is in them comes from drawProgress(). */
+  .compact #ring { overflow: visible } .compact.wavy .moving #ring circle { translate: 0 var(--rise); animation: bob 1.2s step-end infinite }
+  @keyframes bob { ${Array.from({ length: 20 }, (_, i) => `${i * 5}% { translate: 0 ${rise(i)}px }`).join(' ')} }
   #ring:focus-visible circle { stroke: var(--ink) }
   #cover { position: absolute; inset: 24px; overflow: hidden; border-radius: 50%; background: var(--tint); transition: scale .15s, opacity .2s, border-radius .2s }
   #disc.square #cover { border-radius: 14px }
@@ -310,8 +318,9 @@
   .option input[type=text] { width: 140px !important; text-align: center; cursor: pointer }
   .option input:is([type=number], [type=text]) { width: 72px; height: 32px; padding: 0 8px; border: 0; border-radius: 10px; background: var(--tint); font: inherit; color: inherit }
   /* Sessions: cards side by side above the playlists. */
+  details.picks > summary { min-height: 34px; margin: 0 8px; padding: 0 10px 0 2px !important; font-weight: 600 } .picks[open]:not(:has(.shelf:not([hidden]))) { display: none } /* folded, only a click on it loads something */
   .shelf .option { min-height: 34px; font-weight: 600 } .shelf .option span { overflow: visible } .shelf .option span button { height: 28px; min-width: 0; margin-left: -8px; padding: 0 8px }
-  .shelf .fields { gap: 0 } .shelf .fields button { height: 28px } .shelf .fields svg { width: 17px; height: 17px } .shelf + .option { font-weight: 600; min-height: 34px }
+  .shelf .fields { gap: 0 } .shelf .fields button { height: 28px } .shelf .fields svg { width: 17px; height: 17px } .picks + .option { font-weight: 600; min-height: 34px }
   .cards { display: flex; gap: 8px; overflow-x: auto; margin: 0 8px; padding-bottom: 6px; scrollbar-width: none; scroll-snap-type: x; scroll-behavior: smooth }
   .card { flex: none; height: auto; display: flex; align-items: center; gap: 8px; text-align: left; border-radius: 10px; scroll-snap-align: start; outline-offset: -2px !important }
   .card div { min-width: 0 } .card :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .card b { font-size: 12.500px; font-weight: 500; line-height: 16px } .card small { font-size: 11.500px; line-height: 15px; opacity: .7 }
@@ -358,7 +367,7 @@
   .chess #disc.match #ring { background: var(--frame); box-shadow: 0 0 0 1px var(--line), 0 10px 26px #0005 } .chess #disc.match #ring .piece { display: none }
   .chess #disc.match #ring :is(.track, circle) { display: block } .chess #disc.match #ring .track { stroke: #fff3 } .chess #disc.match #ring circle { fill: var(--walked) }
   .chess #disc.match #ring .played { stroke-width: 5; opacity: 1 } .chess #disc.match #ring .hit { stroke-width: 17 }
-  .chess.compact #ring { background: repeating-linear-gradient(90deg, var(--dark) 0 30.250px, var(--light) 0 60.500px); box-shadow: 0 0 0 2px var(--frame) } .chess.compact #ring :is(.played, .hit) { stroke-width: 30.250; transform: scaleY(.661); transform-origin: 0 10px } /* as wide as a square, and as high as the row */
+  .chess.compact #ring { background: repeating-linear-gradient(90deg, var(--dark) 0 calc(var(--bar, 242) / 8 * 1px), var(--light) 0 calc(var(--bar, 242) / 4 * 1px)); box-shadow: 0 0 0 2px var(--frame) } .chess.compact #ring :is(.played, .hit) { stroke-width: calc(var(--bar, 242) / 8 * 1px); transform: scaleY(calc(160 / var(--bar, 242))); transform-origin: 0 10px } /* as wide as a square, and as high as the row */
   .chess #previous path, .chess #next path { d: path("${PIECES.knight}") } .chess #square path { d: path("${PIECES.pawn}"); fill: currentColor; stroke: none } .chess #next path { transform: matrix(-1, 0, 0, 1, 24, 0) } .chess:not(.compact) :is(#previous, #next) svg { width: 34px; height: 34px }
   .chess .mix > i path { d: path("${PIECES.knight}"); fill: currentColor; stroke: none } .chess .top small path { d: path("${PIECES.queen}") }
   ${Object.entries({ Playlists: 'rook', Songs: 'pawn', Albums: 'bishop', Artists: 'king', Sessions: 'knight', 'Most played': 'queen', Genres: 'bishop', Suggestions: 'rook' }).map(([name, piece]) => `[data-name="${name}"] { --piece: ${mask(piece)} }`).join(' ')}
@@ -391,18 +400,35 @@
   .compact .controls { display: contents }
   .compact .names { order: 1; width: calc(100% - 64px); text-align: left } .compact h2 { font-size: 17px } .compact #artist { margin-left: -6px; max-width: calc(100% + 6px); padding: 0 6px; border-radius: 6px; font-size: 13px; opacity: .85 }
   .compact #play { position: relative; z-index: 1 /* the names swipe by behind it */; order: 2; width: 48px; height: 48px } .compact #play svg { width: 26px; height: 26px }
-  .compact #previous { order: 3 } .compact #disc { order: 4; position: static; width: 242px; height: 20px } .compact #ring { position: relative; display: block } .compact #next { order: 5 }
+  .compact #previous { order: 3 } .compact #disc { order: 4; position: static; width: calc(var(--bar, 242) * 1px); height: 20px } .compact #ring { position: relative; display: block } .compact #next { order: 5 }
   .compact :is(#shuffle, #dislike, #like, #repeat, #queue, #volume) { height: 32px; opacity: .85 } .compact .on { opacity: 1 !important }
   .compact #shuffle { order: 6 } .compact #dislike { order: 7 } .compact :is(#times, #level) { order: 8; width: 96px; padding: 0; line-height: 26px; height: 26px; text-align: center }
   .compact #times span { color: inherit } .compact #player:has(#level:not([hidden])) #times { display: none }
   .compact #like { order: 9 } .compact #repeat { order: 10 } .compact #queue { order: 11 } .compact #volume { order: 12 }
   /* Without the mouse, what is in front of the cover steps back. Not opacity, which some of it has already. */
-  .compact :is(header, .names, .controls > *, #times, #level, #ring, #wave) { transition: filter .15s, background-color .15s, color .15s, opacity .15s }
-  .compact:not(.ad) body:not(:hover, :has(:focus-visible)) :is(header, .names, .controls > *, #times, #level, #ring, #wave) { filter: opacity(calc(1 - var(--fade))); transition: filter .4s .3s }
+  .compact :is(header, .circle header > *, .names, .controls > *, #times, #level, #ring, #wave) { transition: filter .15s, background-color .15s, color .15s, opacity .15s }
+  .compact:not(.ad) body:not(:hover, :has(:focus-visible)) :is(header, .circle header > *, .names, .controls > *, #times, #level, #ring, #wave) { filter: opacity(calc(1 - var(--fade))); transition: filter .4s .3s }
   .compact:not(.ad) body:not(:hover, :has(:focus-visible)) #cover { --seen: var(--fade); transition: opacity .4s .3s }
   .compact #words { transition: none } /* it would cover the buttons while it fades */
   .compact #cover:has(#visual:not([hidden])) { opacity: calc(.16 + .84 * var(--seen, 0)) !important } /* it moves behind the words */
-  .compact #cover { inset: 0; z-index: -1; border-radius: var(--round, 33px); opacity: calc(.3 + .7 * var(--seen, 0)) !important; pointer-events: none }
+  .compact #cover { inset: 0; z-index: -1; border-radius: var(--round, 33px); opacity: calc(var(--dim, .3) + (1 - var(--dim, .3)) * var(--seen, 0)) !important; pointer-events: none }
+  /* Its other shapes show more of the cover. --bar is how long the line is, also in BARS. */
+  :root.tile { --bar: 290; --dim: .5 } :root.circle { --bar: 184; --dim: .5; --round: 50% } :root.tile:not(.glass) { --round: 14px }
+  :is(.tile, .circle) :is(h1, .names, #times) { text-shadow: 0 0 3px var(--bg), 0 0 8px var(--bg), 0 0 14px var(--bg) } :is(.tile, .circle) :is(header, .controls) button:not(#play) svg { filter: drop-shadow(0 0 2px var(--bg)) drop-shadow(0 0 5px var(--bg)) }
+  :is(.tile, .circle) :is(h1, .soft, #artist, .controls > *) { opacity: 1 } :is(.tile, .circle) .names { text-align: center } :is(.tile, .circle) #artist { margin: 0; max-width: 100% } :is(.tile, .circle) #times { opacity: 1; font-size: 12px; font-weight: 600 }
+  .tile header { padding: 8px 12px 0 }
+  .tile body.playing #player { display: grid; grid-template: auto 52px 20px 32px / repeat(2, 34px) 1fr repeat(4, 34px); row-gap: 8px; align-content: end; padding: 0 14px 10px }
+  .tile .names { grid-area: 1 / 1 / 2 / -1; width: auto } .tile #disc { grid-area: 3 / 1 / 4 / -1 } .tile :is(#times, #level) { width: 100% } .tile .controls > * { min-width: 0 }
+  .tile :is(#previous, #play, #next) { grid-area: 2 / 1 / 3 / -1; place-self: center } .tile :is(#previous, #next) { width: 40px; height: 40px } .tile #previous { margin-right: 124px } .tile #next { margin-left: 124px }
+  /* The small buttons are along the edge, --at this angle from the top. */
+  .circle header { display: contents } .circle body.playing #player { display: block; padding: 0 } .circle :is(header > *, .names, .controls > *, #times, #level) { position: absolute }
+  .circle :is(header button, .controls > *) { width: 34px; min-width: 0; height: 34px; left: calc(50% - 17px + sin(var(--at)) * 131px); top: calc(50% - 17px - cos(var(--at)) * 131px) }
+  .circle #close { --at: -46deg } .circle #compact { --at: 36deg } .circle #pin { --at: 57deg } .circle #shuffle { --at: 221.5deg } .circle #dislike { --at: 205deg } .circle #like { --at: 188.3deg } .circle #repeat { --at: 171.7deg } .circle #queue { --at: 155deg } .circle #volume { --at: 138.5deg }
+  .circle h1 { left: 95px; right: 95px; top: 20px } .circle .names { left: 82px; right: 82px; top: 62px; width: auto } .circle header > * { z-index: 1 } .circle #disc { margin: 217px auto 0 } .circle :is(#times, #level) { left: calc(50% - 48px); top: 240px }
+  .circle #play { width: 70px; height: 70px; left: calc(50% - 35px); top: calc(50% - 35px); box-shadow: 0 0 0 8px color-mix(in srgb, var(--ink) 24%, transparent) } .circle #play svg { width: 34px; height: 34px }
+  .circle :is(#previous, #next) { width: 36px; height: 36px; top: 209px; left: calc(50% - 132px) } .circle #next { left: calc(50% + 96px) }
+  .circle body { background-color: var(--bg) } /* Windows can only blur behind a rectangle */
+  .circle #toast { left: 52px; right: 52px; bottom: 56px } .circle #ask { width: 226px; padding: 14px } .circle #question { max-height: 136px }
   /* While YouTube plays an ad, its player is in front of the cover. The compact window makes room for it. */
   .ad :is(#ring, #wave, #visual, #words) { display: none !important }
   .ad #disc #cover { inset: 38px 0; border-radius: 0; opacity: 1 !important; scale: none; transition: none } .ad #cover iframe { visibility: visible; z-index: 1; width: 100%; height: 100% }
@@ -416,7 +442,7 @@
     <button type="button" id="times" title="Switch between total and remaining time"></button>
     <div id="disc">
       <div id="cover"><div id="pictures"><img id="art" alt=""></div><canvas id="visual" title="Next style" hidden></canvas><svg id="match" viewBox="0 0 192 192" role="img"></svg></div>
-      <div id="wave"><svg><path d="M-8 10q5 -6 10 0${'t10 0'.repeat(24)}"/></svg></div>
+      <div id="wave"><svg><path d="M-8 10q5 -6 10 0${'t10 0'.repeat(29)}"/></svg></div>
       <svg id="ring" viewBox="0 0 320 320" role="slider" tabindex="0" aria-label="Position in song" aria-valuemin="0">
         <path class="track" pathLength="1" stroke-dasharray="1 2"/><path class="played" pathLength="1" stroke-dasharray="1 2"/><path class="hit"/><circle r="8"/><path class="piece"/></svg>
       <div id="words" tabindex="0" aria-label="Lyrics" hidden></div>
@@ -627,10 +653,10 @@
   const ROUND = 'M241.7 34.200A150 150 0 1 1 78.300 34.200'
   const SQUARE = 'M220 10H290A20 20 0 0 1 310 30V290A20 20 0 0 1 290 310H30A20 20 0 0 1 10 290V30A20 20 0 0 1 30 10H100'
   const FRAME = 'M220 8.400H311.600V311.600H8.400V8.400H100' // around the board that plays matches
-  const FLAT = 'M10 10H232' // for the compact player
-  // Through the middle of the squares: along the edge of the board, clockwise from right of the top's middle, and one row of it.
-  const EDGE = 'M180 20H300V300H20V20H140', RANK = 'M15 10H227'
-  const STEPS = 756 // about one per pixel, and 28 for each move on EDGE, 108 on RANK
+  const BARS = [242, 290, 184] // how long the line of the compact player is, in each of its shapes
+  // Through the middle of the squares: along the edge of the board, clockwise from right of the top's middle.
+  const EDGE = 'M180 20H300V300H20V20H140'
+  const STEPS = 756 // about one per pixel, and 28 for each move on EDGE, 108 on the line of the compact player
 
   function start() {
     document.documentElement.innerHTML = PAGE
@@ -647,6 +673,7 @@
     let removed = new Set() // what was taken out of the queue, so that switching shuffle doesn't bring it back
     const likes = {} // what was pressed here, by song: the same song can be in several lists
     let shuffle = false, repeat = 'off', failures = 0
+    let compact = false // not kept for the next start, because that one begins without a song
     let ad = false // whether YouTube plays an advertisement in place of the song
     let afterAd // the song that was chosen meanwhile: the id and where to start
     let adEnded = false // until the player has told where the song goes on
@@ -682,7 +709,10 @@
       adEnded = !on
       adDragged = false
       document.documentElement.classList.toggle('ad', on)
-      if (compact) applyPin(localStorage.trayCompactPlace)
+      if (compact) {
+        applyShape()
+        applyPin(localStorage.trayCompactPlace)
+      }
       hideAt()
       if (on && !document.body.classList.contains('playing')) toast('YouTube is playing an ad. You can see it in the player.')
       if (!on) {
@@ -1152,16 +1182,20 @@
     const isChess = () => option('trayStyle') === CHESS
     const isMatch = () => isChess() && !compact && localStorage.trayMatch !== '0'
     const isSquare = () => isChess() || localStorage.traySquare === '1'
+    /** Which shape the compact player has now: 0 wide, 1 square, 2 circle. */
+    let toldGlass = ''
+  const shape = () => compact && !ad ? option('trayCompactShape') : 0
     let ringPoints
     function drawShape() {
-      const square = isSquare(), track = $('ring').querySelector('.track')
+      const square = isSquare(), bar = BARS[shape()], track = $('ring').querySelector('.track')
       press('square', isChess() ? isMatch() : square)
       $('square').title = $('square').ariaLabel = isChess() ? 'Chess match in place of the cover' : 'Square cover'
       if (!$('disc').classList.toggle('match', isMatch())) $('cover').title = ''
       $('disc').classList.toggle('square', square && !compact)
-      $('ring').setAttribute('viewBox', compact ? '0 0 242 20' : '0 0 320 320')
-      const shape = isMatch() ? FRAME : isChess() ? compact ? RANK : EDGE : compact ? FLAT : square ? SQUARE : ROUND
-      for (const path of $('ring').querySelectorAll('path:not(.piece)')) path.setAttribute('d', shape)
+      $('ring').setAttribute('viewBox', compact ? `0 0 ${bar} 20` : '0 0 320 320')
+      const inset = isChess() ? bar / 16 : 10 // to the middle of the first of its eight squares
+      const line = compact ? `M${inset} 10H${bar - inset}` : isMatch() ? FRAME : isChess() ? EDGE : square ? SQUARE : ROUND
+      for (const path of $('ring').querySelectorAll('path:not(.piece)')) path.setAttribute('d', line)
       const length = track.getTotalLength()
       ringPoints = Array.from({ length: STEPS + 1 }, (_, i) => track.getPointAtLength(length * i / STEPS))
       drawProgress()
@@ -1213,8 +1247,11 @@
       $('ring').querySelector('.track').setAttribute('stroke-dashoffset', -f) // only the rest, or it would show behind the wave
       $('wave').style.width = `${x - 8}px`
       $('disc').classList.toggle('moving', isPlaying())
-      $('ring').querySelector('circle').setAttribute('cx', x)
-      $('ring').querySelector('circle').setAttribute('cy', y)
+      const dot = $('ring').querySelector('circle'), step = Math.round(x) % 20
+      dot.setAttribute('cx', x)
+      dot.setAttribute('cy', y)
+      dot.style.setProperty('--rise', `${rise(step)}px`)
+      dot.style.animationDelay = `${step * -60}ms`
       if (isMatch()) drawMatch(f)
       else if (isChess()) standOn({ x, y }, f === 1)
       $('ring').setAttribute('aria-valuemax', Math.round(duration))
@@ -1499,21 +1536,29 @@
       return fields(...all)
     }
     function applyOptions() {
-      const wasChess = document.documentElement.classList.contains('chess')
       document.documentElement.classList.toggle('dark', option('trayDark') === 1)
       document.documentElement.classList.toggle('zoom', option('trayZoom') === 1)
-      const style = option('trayStyle'), glass = Number(style ? style === CRYSTAL : option('trayGlass')), songName = option('traySongName')
-      document.documentElement.classList.toggle('glass', glass === 1)
+      const style = option('trayStyle'), songName = option('traySongName')
       document.documentElement.classList.toggle('crystal', style === CRYSTAL)
-      if (document.documentElement.classList.toggle('chess', style === CHESS) !== wasChess && ringPoints) drawShape()
+      document.documentElement.classList.toggle('chess', style === CHESS)
       document.documentElement.classList.toggle('wavy', option('trayWave') === 1 && style !== CHESS)
       document.documentElement.style.setProperty('--fade', option('trayFade') / 100)
       drawAccent()
-      tellApp('glass', `${glass}${option('trayDark')}`)
+      applyShape()
       tellApp('options', [Number(songName === 1), ...['trayCover', 'trayRest', 'traySpeed', 'trayStep'].map(option), Number(songName === 2), ...['trayTips', 'trayTipRest', 'trayStripStyle'].map(option)])
       tellApp('strip', localStorage.trayStripScreen ?? 0)
       tellApp('hotkey', option('trayHotkey') ? hotkey().slice(0, 2) : '')
       showNeeded()
+    }
+    /** The shape of the compact player, and the blur behind the window: Windows can't cut that round. */
+    function applyShape() {
+      const looks = document.documentElement.classList, style = option('trayStyle'), glass = shape() !== 2 && (style ? style === CRYSTAL : option('trayGlass') === 1)
+      looks.toggle('tile', shape() === 1)
+      looks.toggle('circle', shape() === 2)
+      looks.toggle('glass', glass)
+      const look = `${Number(glass)}${option('trayDark')}`
+      if (look !== toldGlass) tellApp('glass', toldGlass = look) // only then: starting the blur again while the window changes its size can stop it
+      if (ringPoints) drawShape()
     }
     function showNeeded() {
       for (const row of $('list').querySelectorAll('[data-needs]')) row.hidden = !NEEDS[row.dataset.needs]()
@@ -1642,14 +1687,17 @@
     applyOptions()
 
     // Both players sit in the same corner of the screen. Dragged far enough, they go to another one, and the pin detaches them from it.
-    let compact = false // not kept for the next start, because that one begins without a song
     const pinName = () => compact ? 'trayCompactPin' : 'trayPin'
     const placeName = () => compact ? 'trayCompactPlace' : 'trayPlace' // where it was last, while detached
     const isPinned = () => localStorage[pinName()] === '1'
     /** `place` is where the window was, or empty to leave it where it is. */
     function applyPin(place = '') {
       press('pin', isPinned())
-      tellApp('window', [compact ? 1 + ad : 0, Number(isPinned()), localStorage.trayCorner ?? 0, localStorage.trayScreen ?? 0, parseInt(SCALES[option(compact ? 'trayCompactScale' : 'trayScale')]), place])
+      const shown = compact ? ad ? 2 : [1, 3, 4][shape()] : 0, zoom = parseInt(SCALES[option(compact ? 'trayCompactScale' : 'trayScale')])
+      const last = compact ? 'trayCompactLast' : 'trayLast' // the shape and zoom that the window had at this place, to see if it needs more room now
+      if (place) place += `,${localStorage[last] ?? [Number(compact), zoom]}`
+      tellApp('window', [shown, Number(isPinned()), localStorage.trayCorner ?? 0, localStorage.trayScreen ?? 0, zoom, place])
+      if (!ad || !compact) localStorage[last] = [shown, zoom]
     }
     $('pin').onclick = () => {
       localStorage[pinName()] = Number(!isPinned())
@@ -1666,7 +1714,7 @@
       $('compact').setAttribute('aria-label', $('compact').title)
       hideTip()
       appear(document.body, '0 0')
-      drawShape()
+      applyShape()
       applyPin(localStorage[placeName()])
     }
     /** Settings for which monitor to use. Only there with more than one. */
@@ -2866,9 +2914,10 @@
         return { ...genre, count: found.length, artist: found[0]?.[1] }
       }).filter(({ name, count }) => count || usual.includes(name)).sort((a, b) => b.count - a.count || place(a.name) - place(b.name)).slice(0, 14)
     }
-    /** YouTube's playlists for the styles of these artists, for the whole world and for everybody, its genres, and whether all of it could be loaded. */
+    /** YouTube's playlists for the styles of these artists, for the whole world and for everybody, the artists' newest singles, its genres, and whether all of it could be loaded. */
     async function findSessions(artists) {
       let isWhole = true
+      const singles = [] // of each artist
       const get = body => api('browse', body).catch(() => { isWhole = false }) // the others are still there
       const cardsOf = page => find(page, 'musicTwoRowItemRenderer').map(toCard).filter(({ id }) => id?.startsWith('VL'))
       const [home, charts, genres, ...pages] = await Promise.all([
@@ -2876,8 +2925,12 @@
         get({ browseId: 'FEmusic_charts', formData: { selectedValues: ['ZZ'] } }).then(cardsOf),
         get({ browseId: 'FEmusic_moods_and_genres' }).then(page => find(find(page, 'gridRenderer').find(({ header }) => text(header?.gridHeaderRenderer?.title) === 'Genres'), 'musicNavigationButtonRenderer')
           .map(({ buttonText, solid, clickCommand }) => ({ name: text(buttonText), color: `#${(solid?.leftStripeColor >>> 0).toString(16).slice(-6).padStart(6, '0')}`, params: clickCommand?.browseEndpoint?.params }))),
-        ...artists.map(([, id]) => get({ browseId: id }).then(page => cardsOf(find(page, 'musicCarouselShelfRenderer')
-          .find(({ header }) => text(header?.musicCarouselShelfBasicHeaderRenderer?.title) === 'Featured on')))),
+        ...artists.map(([artist, id], n) => get({ browseId: id }).then(page => {
+          // Some are there twice, with another id.
+          singles[n] = albumsOf(page).filter(({ sub }) => /^Single\b/.test(sub)).filter(({ title }, i, all) => all.findIndex(card => card.title === title) === i)
+            .slice(0, 2).map(card => ({ ...card, sub: `Single \u2022 ${artist}` }))
+          return cardsOf(find(page, 'musicCarouselShelfRenderer').find(({ header }) => text(header?.musicCarouselShelfBasicHeaderRenderer?.title) === 'Featured on'))
+        })),
       ])
       const styles = new Map()
       pages.forEach((cards, n) => cards.forEach((card, i) => {
@@ -2892,7 +2945,7 @@
       const rest = once(home).filter(({ id }) => id.startsWith('VLRD') && !best.some(card => card.id === id)).sort((a, b) => isOwn(b) - isOwn(a)).slice(0, 5)
       const cards = [...best, ...charts.slice(0, 2).map(card => ({ ...card, sub: 'Worldwide' })), ...rest.map(card => ({ ...card, sub: isOwn(card) ? 'For you' : 'Suggested' }))]
         .map(({ id, title, sub, thumb }) => ({ id, title, sub, thumb }))
-      return { cards, genres: sortGenres(genres, pages.flatMap((cards, n) => cards.map(({ title }) => [title, artists[n][0]]))), isWhole }
+      return { cards, singles: once([0, 1].flatMap(i => singles.flatMap(own => own[i] ?? []))).slice(0, 6), genres: sortGenres(genres, pages.flatMap((cards, n) => cards.map(({ title }) => [title, artists[n][0]]))), isWhole }
     }
     /** The radios of these songs, in turns: the first song of each, then the second ones, and so on. */
     async function mixOf(starts) {
@@ -3001,14 +3054,16 @@
       if (!shown.length) return []
       listen()
       const top = mostPlayed(), heard = heardSongs(), artists = favorites(), signedIn = Boolean(loginKey())
-      const saved = JSON.parse(localStorage.traySessionCards ?? '{}'), isOurs = saved.genres && saved.signedIn === signedIn // 0.8.2 kept no genres
+      const saved = JSON.parse(localStorage.traySessionCards ?? '{}'), isOurs = saved.singles && saved.signedIn === signedIn // 0.8.5 kept no singles
       const card = (cls, item) => shelfCard(cls, item, () => open(item.id, item.title, () => library()))
       const put = (name, cards) => { if (shown.includes(name)) all[name].put(cards()) }
-      const draw = ({ cards, genres }) => {
+      const draw = ({ cards, singles, genres }) => {
         const isWorld = ({ sub }) => sub === 'Worldwide', mine = genres.filter(({ count }) => count).slice(0, 2).map(({ name }) => name.split(' & ')[0]).join(' & ')
+        const mixes = cards.filter(card => !isWorld(card))
         put('traySessions', () => [
           ...(heard.length ? [shelfCard('mix', { title: 'Never heard', sub: 'New, in your style', art: drawing('unheard') }, () => openMix('Never heard', unheard))] : []),
-          ...cards.filter(card => !isWorld(card)).map(item => card('mix', item)),
+          // In turns, so that both are there without scrolling.
+          ...[...mixes.flatMap((mix, i) => [mix, ...singles.slice(i, i + 1)]), ...singles.slice(mixes.length)].map(item => card('mix', item)),
         ])
         put('trayMostPlayed', () => top.length < 3 ? [] : top.slice(0, 20).map((song, i) => shelfCard('top', { ...song, sub: [drawing('flame'), `${song.plays} ${song.plays === 1 ? 'play' : 'plays'}`] }, () => {
           playFrom(top, i, 'Most played')
@@ -3021,7 +3076,7 @@
           return element
         }))
         put('traySuggestions', () => {
-          const covers = oneEach(top.filter(({ thumb }) => thumb), 4).map(({ thumb }) => Object.assign(document.createElement('img'), { alt: '', src: sized(thumb, 60) }))
+          const covers = oneEach(top.filter(({ thumb }) => thumb), 4).map(({ thumb }) => Object.assign(document.createElement('img'), { loading: 'lazy', alt: '', src: sized(thumb, 60) }))
           const daily = heard.length && shelfCard('idea', { title: mine ? `Daily mix: ${mine}` : 'Daily mix', sub: 'New each day', art: covers.length === 4 ? covers : drawing('shuffle') }, () => openMix('Daily mix', dailyMix))
           if (daily && covers.length === 4) daily.firstChild.className = 'four'
           const fresh = shelfCard('idea', { title: 'New releases', sub: 'Albums & singles', art: 'NEW' }, () => openMix('New releases', async () => albumsOf(await api('browse', { browseId: 'FEmusic_new_releases_albums' })), false))
@@ -3031,19 +3086,27 @@
             ...cards.filter(isWorld).map(item => card('idea', item))]
         })
       }
-      draw(isOurs ? saved : { cards: [], genres: [] })
+      draw(isOurs ? saved : { cards: [], singles: [], genres: [] })
       // Six hours, or at once when there are artists to go by for the first time. The most played ones are only on this PC.
-      if (shown.some(name => name !== 'trayMostPlayed') && (!isOurs || Date.now() - saved.at > 6 * 3600e3 || !saved.byArtists && artists.length)) {
+      const isOld = !isOurs || Date.now() - saved.at > 6 * 3600e3 || !saved.byArtists && artists.length
+      const refresh = () => {
         sessionsSoon ??= findSessions(artists).finally(() => { sessionsSoon = undefined })
         sessionsSoon.then(({ isWhole, ...found }) => {
-          if (!isWhole && isOurs) found = { cards: saved.cards, genres: saved.genres } // better than a part of the new ones
+          if (!isWhole && isOurs) found = { cards: saved.cards, singles: saved.singles, genres: saved.genres } // better than a part of the new ones
           if (!found.cards.length) return
           const at = Date.now() - (isWhole ? 0 : 6 * 3600e3 - 600e3) // or again in ten minutes
           localStorage.traySessionCards = JSON.stringify({ at, signedIn, byArtists: artists.length > 0, ...found })
           draw(found)
         })
       }
-      return shown.map(name => all[name])
+      const part = foldable('For you', ...shown.map(name => all[name]))
+      part.className = 'picks'
+      // While it is folded, nothing is loaded for it.
+      if (isOld && shown.some(name => name !== 'trayMostPlayed')) {
+        if (part.open) refresh()
+        else part.addEventListener('toggle', refresh, { once: true })
+      }
+      return [part]
     }
 
     function library(tab = 'Playlists') {
@@ -3177,15 +3240,15 @@
     })
     document.addEventListener('contextmenu', event => event.preventDefault())
 
-    /** Asks once each time the app starts. The version is in the installer's name, like "YTM.Tray_0.4.5_x64-setup.exe". */
     let isUpdating = false
-    const rank = version => version.split('.').reduce((sum, part) => sum * 1000 + Number(part), 0)
+    /** A number to compare versions by. 0.8.6-2 is a second build of 0.8.6: it comes after that one and before 0.8.7. */
+    const rank = version => [...version.split(/[.-]/), 0].slice(0, 4).reduce((sum, part) => sum * 1000 + Number(part), 0)
     /** What changed in each version, the newest first, from CHANGELOG.md at GitHub. */
     async function loadNews(tag = 'main') {
       const answer = await fetch(`https://raw.githubusercontent.com/MatPicolli/ytmusic-desktop-app/${encodeURIComponent(tag)}/CHANGELOG.md`, { signal: AbortSignal.timeout(8000) })
       if (!answer.ok) throw new Error(`GitHub answered ${answer.status}.`)
       return (await answer.text()).split(/^## /m).slice(1).map(part => {
-        const [head, ...changes] = part.split(/^- /m), [, version, date] = /^([\d.]+)(?: \((.*)\))?/.exec(head) ?? []
+        const [head, ...changes] = part.split(/^- /m), [, version, date] = /^([\d.-]+)(?: \((.*)\))?/.exec(head) ?? []
         return { version, date, changes: changes.map(change => change.replace(/\s+/g, ' ').trim()) }
       }).filter(({ version }) => version)
     }
@@ -3213,13 +3276,14 @@
         if (viewing === mine) note("Couldn't load the list from GitHub.", 'Try again', again)
       }
     }
-    /** `isAsked` is for the button in the settings: it always checks, and always says what came of it. */
+    /** Asks once each time the app starts. The version is in the installer's name, like "YTM.Tray_0.4.5_x64-setup.exe" or "YTM.Tray_0.8.6-2_x64-setup.exe".
+     *  `isAsked` is for the button in the settings: it always checks, and always says what came of it. */
     async function checkUpdate(isAsked) {
       if (isUpdating) return toast('Downloading the update\u2026')
       if (sessionStorage.trayChecked && !isAsked) return // the page also starts again after signing in or out
       try {
         const release = await (await fetch('https://api.github.com/repos/MatPicolli/ytmusic-desktop-app/releases/latest')).json()
-        const version = release.assets.map(file => /^YTM\.Tray_(\d+\.\d+\.\d+)_x64-setup\.exe$/.exec(file.name)?.[1]).find(Boolean)
+        const version = release.assets.map(file => /^YTM\.Tray_(\d+\.\d+\.\d+(?:-\d+)?)_x64-setup\.exe$/.exec(file.name)?.[1]).filter(Boolean).sort((a, b) => rank(b) - rank(a))[0]
         sessionStorage.trayChecked = 1
         if (!version || rank(version) <= rank(VERSION)) return isAsked && toast(`You have the newest version, ${VERSION}.`)
         const news = (await loadNews(release.tag_name).catch(() => [])).filter(({ version }) => rank(version) > rank(VERSION)).flatMap(({ changes }) => changes)

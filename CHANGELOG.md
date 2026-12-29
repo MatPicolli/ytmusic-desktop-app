@@ -2,6 +2,14 @@
 
 The app shows this list under Settings, What's new, and in the question about a new version. Keep the form: `## version (date)`, then one `- ` for each change.
 
+## 0.8.6 (Dec 29, 2026)
+
+- The compact player has two new shapes, Square and Circle, with the cover behind everything. Choose one in Settings, under the compact player. During an ad it is wide, to have room for it.
+- With the wavy line on, the dot goes up and down with the wave.
+- Sessions has singles too: the newest ones of the artists you listen to, between the mixes.
+- Everything above your playlists is now under one title, For you. A click on it folds it, and it stays that way until you open it again.
+- The app also recognizes a second build of a version, like 0.8.6-2, and offers it to you.
+
 ## 0.8.5 (Dec 29, 2026)
 
 - Chess, a new style next to Crystal: a wooden board, with chess pieces in place of some icons. It goes with the dark theme and with the light one.

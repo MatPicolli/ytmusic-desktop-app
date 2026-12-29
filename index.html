@@ -149,6 +149,7 @@
   #window { position: fixed; z-index: 2; left: 0; top: 0; width: var(--wide); height: var(--high); transform: translate(var(--x), var(--y)); border-radius: calc(34px * var(--zoom)); box-shadow: 0 24px 60px -12px oklch(.1 .05 var(--near) / .5) }
   #window.glides { transition: transform .42s cubic-bezier(.3, 1.35, .5, 1) }
   #window.glass { border-radius: calc(8px * var(--zoom)); backdrop-filter: blur(28px) saturate(1.4) }
+  #window.tile:not(.glass) { border-radius: calc(14px * var(--zoom)) } #window.circle { border-radius: 50%; clip-path: circle() }
   #window.closed { visibility: hidden }
   #window iframe { display: block; border: 0; width: calc(var(--wide) / var(--zoom)); height: calc(var(--high) / var(--zoom)); transform: scale(var(--zoom)); transform-origin: 0 0 }
   #window.opens { animation: open .5s cubic-bezier(.2, .8, .2, 1) }
@@ -195,6 +196,8 @@
       <button type="button" data-do="size tray"><i style="--w: 176; --h: 38; --r: 10"></i><span>Mini-player<small>Rest on an arrow to see the song it leads to. Turn the wheel for the volume.</small></span></button>
     </div>
     <div class="try needs-demo">
+      <button type="button" data-do="size square">Compact player as a square</button>
+      <button type="button" data-do="size circle">As a circle</button>
       <button type="button" data-do="strip 0">Mini-player with buttons</button>
       <button type="button" data-do="strip 1">In the color of the cover</button>
     </div>
@@ -359,9 +362,9 @@
   let place = [0, 0], isOpen = false, dragFrom
   const area = () => ({ width: root.clientWidth, height: innerHeight - $('taskbar').offsetHeight })
   function size() {
-    const { width, height } = area(), high = [740, 180, 380][look.shape]
-    const zoom = Math.max(.5, Math.min(look.scale / 100, (height - 2 * MARGIN) / Math.min(600, high), (width - 8) / 364))
-    return { zoom, wide: 364 * zoom, high: Math.min(high * zoom, height - 2 * MARGIN) }
+    const { width, height } = area(), [wide, high] = [[364, 740], [364, 180], [364, 380], [320, 320], [320, 320]][look.shape]
+    const zoom = Math.max(.5, Math.min(look.scale / 100, (height - 2 * MARGIN) / Math.min(600, high), (width - 8) / wide))
+    return { zoom, wide: wide * zoom, high: Math.min(high * zoom, height - 2 * MARGIN) }
   }
   function spot(corner) {
     const { width, height } = area(), { wide, high } = size()
@@ -373,6 +376,8 @@
     if (look.isDetached && !narrow.matches) place = [Math.max(0, Math.min(place[0], width - wide)), Math.max(0, Math.min(place[1], height - high))]
     else place = spot(look.corner)
     box.classList.toggle('glides', Boolean(glides))
+    box.classList.toggle('tile', look.shape === 3)
+    box.classList.toggle('circle', look.shape === 4)
     root.classList.toggle('mirrored', Boolean(look.corner & LEFT) && !look.isDetached)
     for (const [name, value] of Object.entries({ '--zoom': zoom, '--wide': `${wide}px`, '--high': `${high}px`, '--x': `${place[0]}px`, '--y': `${place[1]}px` })) box.style.setProperty(name, value)
   }
@@ -642,7 +647,9 @@
     size(name) {
       if (name === 'tray') return setOpen(false)
       setOpen(true)
-      demo.compact(name === 'compact')
+      const shape = ['compact', 'square', 'circle'].indexOf(name)
+      if (shape < 0) demo.compact(false)
+      else demo.compact(true, String(shape))
     },
     strip(style) {
       demo.strip(style)
@@ -672,7 +679,7 @@
     },
   }
   const isNow = {
-    size: name => name === (!isOpen ? 'tray' : demo.isCompact() ? 'compact' : 'window'),
+    size: name => name === (!isOpen ? 'tray' : demo.isCompact() ? ['compact', 'square', 'circle'][demo.option('trayCompactShape') ?? 0] : 'window'),
     strip: style => style === (demo.option('trayStripStyle') ?? '0'),
     visual: style => demo.option('trayVisual') === '1' && style === (demo.option('trayVisualStyle') ?? '0'),
     colors: palette => demo.option('trayVisual') === '1' && palette === (demo.option('trayVisualColors') ?? '0'),
@@ -731,8 +738,9 @@
   tick()
   // Without an answer, the buttons lead to the page with the newest release.
   fetch('https://api.github.com/repos/MatPicolli/ytmusic-desktop-app/releases/latest').then(answer => answer.json()).then(({ assets }) => {
-    for (const { name, size, browser_download_url: address } of assets) {
-      const [, version] = /^YTM\.Tray_(\d+\.\d+\.\d+)_x64-setup\.exe$/.exec(name) ?? []
+    // The newest one comes last, and stays: 0.8.6-2 after 0.8.6.
+    for (const { name, size, browser_download_url: address } of assets.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }))) {
+      const [, version] = /^YTM\.Tray_(\d+\.\d+\.\d+(?:-\d+)?)_x64-setup\.exe$/.exec(name) ?? []
       if (!version) continue
       for (const link of document.querySelectorAll('.download')) link.href = address
       for (const words of document.querySelectorAll('.version')) words.textContent = `Version ${version}, ${(size / 1e6).toFixed(1)} MB installer.`

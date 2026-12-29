@@ -17,10 +17,10 @@ The songs and covers in these pictures are made up. They show version 0.5.
 ## What it does
 
 - Opens as a small panel in a corner of the screen, the bottom right one at first. Drag it by its top: let go early and it springs back, drag it further and it moves to another corner. The pin detaches it, so that it stays wherever you put it.
-- Shrinks to a compact player with the cover behind the buttons (the button next to the pin). It sits in the same corner and moves the same way; drag it by any free spot. A setting turns the played part of its line into a moving wave.
+- Shrinks to a compact player with the cover behind the buttons (the button next to the pin). It sits in the same corner and moves the same way; drag it by any free spot. Settings has two more shapes for it, **Square** and **Circle**; with an ad it is always wide. Another setting turns the played part of its line into a moving wave, and the dot rides on it.
 - Lets the compact player's text and buttons step back while the mouse is elsewhere, so that you see more of the cover or the visualizer. Settings has how transparent they get, from 0 to 100 %.
 - Shows your playlists and your saved songs, albums and artists.
-- Suggests music above your playlists. **Sessions** has songs you never heard, or only for a few seconds, that are like the ones you play, and playlists in the styles of the artists you listened to lately. **Most played** has your songs and how often you heard them. **Genres** starts with the ones of your artists and opens their playlists. **Suggestions** has a mix that changes each day, new releases, the latest from your artists and the worldwide charts. The app counts what you hear on your PC only; a song counts from 30 seconds on. Settings can hide each of the four.
+- Suggests music above your playlists, under **For you**; a click on that title folds it. **Sessions** has songs you never heard, or only for a few seconds, that are like the ones you play, playlists in the styles of the artists you listened to lately, and their newest singles. **Most played** has your songs and how often you heard them. **Genres** starts with the ones of your artists and opens their playlists. **Suggestions** has a mix that changes each day, new releases, the latest from your artists and the worldwide charts. The app counts what you hear on your PC only; a song counts from 30 seconds on. Settings can hide each of the four.
 - Creates, renames and deletes playlists, and adds songs to them or takes them out. New playlists are private.
 - Searches as you type, also without signing in: songs and artists (marked with a microphone), videos, albums, and playlists that other people made.
 - Shows an artist's songs, albums and videos: click them in the search, or click their name under a song.
@@ -120,7 +120,9 @@ The app ends up in `target\release\ytm-tray.exe` and the installer in `target\re
 
 The app offers a new version when it opens (since 0.4.5). You can also run the installer of the newer version yourself. It asks nothing: it closes the running app, replaces it in the same folder and opens the new version. You stay signed in.
 
-To offer a version to everyone, make a GitHub release with its installer attached, and leave the installer's name as it is: the app reads the version from it. Name the tag like the version, as in `v0.8.5`. What the app says about each version comes from `CHANGELOG.md`, so add the new version there first.
+To offer a version to everyone, make a GitHub release with its installer attached, and leave the installer's name as it is: the app reads the version from it. Name the tag like the version, as in `v0.8.6`. What the app says about each version comes from `CHANGELOG.md`, so add the new version there first.
+
+A second build of the same version can be called `0.8.6-2`, in `Cargo.toml` and in all of these names. The app takes it as newer than 0.8.6 and older than 0.8.7. Versions before 0.8.6 don't know such names and would offer nothing, so attach the plain installer to that release as well: they update to that one first, and then to the second build. Leave **Set as the latest release** ticked on GitHub, because the app only looks at that one.
 
 ## Code
 

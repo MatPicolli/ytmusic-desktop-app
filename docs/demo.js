@@ -102,6 +102,9 @@
   } })
   const card = (id, title, sub, address) => ({ musicTwoRowItemRenderer: { title: runs(title), subtitle: runs(sub), navigationEndpoint: { browseEndpoint: { browseId: id } }, thumbnailRenderer: picture(address) } })
   const albumCard = id => card(id, albums[id].title, `Album \u2022 ${albums[id].artist} \u2022 ${albums[id].year}`, covers[id])
+  /** The first song of an artist that no album is called like, on its own. */
+  const singleOf = name => list.find(song => song.artist === name && !Object.values(albums).some(({ title }) => title === song.title))
+  const singleCard = song => card(`MPREbOne-${song.id}`, song.title, `Single \u2022 ${albums[song.album].year}`, covers[song.album])
   const ownCard = ([id, { title, songs }]) => card(id, title, `${songs.length} ${songs.length === 1 ? 'song' : 'songs'}`, songs.length ? covers[byId(songs[0].id).album] : covers.MPREbNorth)
   const otherCard = id => card(id, ...others[id], covers[songsOf(id)[0].album])
   const albumsBy = name => Object.keys(albums).filter(id => albums[id].artist === name)
@@ -180,6 +183,13 @@
     if (id === 'FEmusic_moods_and_genres') return { gridRenderer: { header: { gridHeaderRenderer: { title: runs('Genres') } }, items: GENRES.map(name => ({ musicNavigationButtonRenderer: { buttonText: runs(name), clickCommand: { browseEndpoint: { params: name } } } })) } }
     if (id === 'FEmusic_moods_and_genres_category') return grid(Object.keys(others).filter(other => /^VLRD(?!TMAK)/.test(other)).sort((a, b) => weigh(a + params) - weigh(b + params)).map(otherCard))
     if (id.startsWith('MPLY')) return { musicDescriptionShelfRenderer: { description: runs(LYRICS[id.slice(4)]), footer: runs('Made up for this demo') } }
+    if (id.startsWith('MPREbOne-')) {
+      const song = byId(id.slice(9))
+      return {
+        header: { musicResponsiveHeaderRenderer: { title: runs(song.title), straplineTextOne: runs(artistLink(song.artist)), thumbnail: picture(covers[song.album]) } },
+        musicShelfRenderer: { contents: [songItem(song)] },
+      }
+    }
     if (id.startsWith('MPREb')) return {
       header: { musicResponsiveHeaderRenderer: { title: runs(albums[id].title), straplineTextOne: runs(artistLink(albums[id].artist)), thumbnail: picture(covers[id]), playlistId: `RDAMPL${id}` } },
       musicShelfRenderer: { contents: list.filter(song => song.album === id).map(song => songItem(song)) },
@@ -187,7 +197,7 @@
     if (id.startsWith('UC')) {
       const name = Object.keys(artists).find(name => artists[name] === id), songs = list.filter(song => song.artist === name)
       const styles = Object.keys(others).filter(other => others[other][1].includes(name) && !other.startsWith('VLRDTMAK'))
-      return { contents: [{ musicShelfRenderer: { title: runs('Top songs'), contents: songs.map(song => songItem(song)) } }, carousel('Albums', albumsBy(name).map(albumCard)), carousel('Featured on', styles.map(otherCard))] }
+      return { contents: [{ musicShelfRenderer: { title: runs('Top songs'), contents: songs.map(song => songItem(song)) } }, carousel('Albums', albumsBy(name).map(albumCard)), carousel('Singles & EPs', [singleOf(name)].filter(Boolean).map(singleCard)), carousel('Featured on', styles.map(otherCard))] }
     }
     const mine = own.get(id)
     if (mine) return {
@@ -322,8 +332,10 @@
     isCompact: inside.isCompact,
     option: name => localStorage[name],
     hear: () => player?.hear(),
-    compact(on) {
+    compact(on, shape = localStorage.trayCompactShape ?? 0) {
       if (on) inside.show('player')
+      if (on && shape !== (localStorage.trayCompactShape ?? 0)) inside.setCompact(false) // it only takes another shape when it opens
+      localStorage.trayCompactShape = shape
       inside.setCompact(on)
     },
     play() { if (!inside.isPlaying()) panel.toggle() },

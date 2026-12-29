@@ -22,12 +22,14 @@ use tauri::{
 };
 use windows::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, WPARAM},
+    Graphics::Gdi::{CreateEllipticRgn, SetWindowRgn},
     UI::{
         Input::KeyboardAndMouse::{HOT_KEY_MODIFIERS, MOD_NOREPEAT, RegisterHotKey, UnregisterHotKey},
         Shell::{DefSubclassProc, SetWindowSubclass},
         WindowsAndMessaging::{
-            DefWindowProcW, IsWindowVisible, KillTimer, SC_KEYMENU, SetForegroundWindow, SetTimer, WM_DISPLAYCHANGE, WM_EXITSIZEMOVE, WM_HOTKEY,
-            WM_NCACTIVATE, WM_SYSCOMMAND, WM_TIMER,
+            DefWindowProcW, GWL_STYLE, GetWindowLongW, IsWindowVisible, KillTimer, SC_KEYMENU, STYLESTRUCT, SetForegroundWindow, SetTimer,
+            SetWindowLongW, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_EXITSIZEMOVE, WM_HOTKEY, WM_NCACTIVATE, WM_NCPAINT, WM_STYLECHANGING, WM_SYSCOMMAND,
+            WM_TIMER, WS_CAPTION,
         },
     },
 };
@@ -49,6 +51,7 @@ const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreen
 const SIZE: (f64, f64) = (364.0, 740.0);
 const COMPACT_SIZE: (f64, f64) = (364.0, 180.0);
 const AD_SIZE: (f64, f64) = (364.0, 380.0); // the compact player with room for YouTube's ad
+const EVEN_SIZE: (f64, f64) = (320.0, 320.0); // the compact player as a square or a circle
 
 // Google's own list, from https://www.google.com/supported_domains. Sign-in passes through country domains.
 const GOOGLE_DOMAINS: &str = include_str!("google_domains.txt");
@@ -127,19 +130,43 @@ fn set_glass(window: &WebviewWindow, on: bool, dark: bool) {
     let _ = unsafe { DwmSetWindowAttribute(handle, DWMWA_WINDOW_CORNER_PREFERENCE, (&raw const corners).cast(), size) };
     let _ = window.set_theme(Some(if dark { Theme::Dark } else { Theme::Light })); // the blur is tinted to match
     let _ = window.set_effects(on.then(|| EffectsBuilder::new().effect(Effect::Acrylic).build()));
+    if on {
+        clip(window, false, (0, 0)); // there is no blur for a circle
+    }
     // The blur starts when the frame becomes active, which it may be already.
     for active in [0, 1] {
-        unsafe { DefWindowProcW(handle, WM_NCACTIVATE, WPARAM(active), LPARAM(0)) };
+        unsafe { DefWindowProcW(handle, WM_NCACTIVATE, WPARAM(active), frame_paint(handle)) };
     }
+}
+
+/// Whether Windows would paint an old title bar, which it does while the window is a circle, and after that until it is shown again.
+fn has_old_frame(window: HWND) -> bool {
+    use windows::Win32::Graphics::Dwm::{DWMWA_NCRENDERING_ENABLED, DwmGetWindowAttribute};
+    use windows::core::BOOL;
+    let mut modern = BOOL(1);
+    let _ = unsafe { DwmGetWindowAttribute(window, DWMWA_NCRENDERING_ENABLED, (&raw mut modern).cast(), size_of::<BOOL>() as u32) };
+    !modern.as_bool()
+}
+
+/// What goes with WM_NCACTIVATE: -1 stands for no painting. Only when needed, because otherwise the blur may not start.
+fn frame_paint(window: HWND) -> LPARAM {
+    LPARAM(if has_old_frame(window) { -1 } else { 0 })
 }
 
 const SCREENS_CHANGED: usize = 0x59_54_4D; // a timer, with a number that nobody else uses
 
 /// Sees the window's messages first.
 unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM, _: usize, _: usize) -> LRESULT {
+    let l = if message == WM_NCACTIVATE { frame_paint(window) } else { l };
     let w = match message {
         // Windows stops the blur when the window loses the focus, unless its frame is drawn as active.
         WM_NCACTIVATE => WPARAM(1),
+        WM_NCPAINT if has_old_frame(window) => return LRESULT(0),
+        // Tauri gives the window its hidden title bar again whenever it shows it.
+        WM_STYLECHANGING if ROUND.get() && w.0 as i32 == GWL_STYLE.0 => {
+            unsafe { (*(l.0 as *mut STYLESTRUCT)).styleNew &= !WS_CAPTION.0 };
+            w
+        }
         // The Alt key opens the window's menu. There is none to see, but the page freezes until another key is pressed.
         WM_SYSCOMMAND if w.0 as u32 & 0xFFF0 == SC_KEYMENU => return LRESULT(0),
         WM_HOTKEY => {
@@ -169,6 +196,12 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
         _ => w,
     };
     let result = unsafe { DefSubclassProc(window, message, w, l) };
+    // The window has its new size by now, and a circle has to be cut again.
+    if message == WM_DPICHANGED && ROUND.get() {
+        APP.with(|app| if let Some(app) = app.get() { with_main(app, |window| if let Ok(size) = window.outer_size() {
+            clip(window, true, (size.width as i32, size.height as i32));
+        }) });
+    }
     if message == WM_EXITSIZEMOVE {
         APP.with(|app| if let Some(app) = app.get() { with_main(app, settle) });
     }
@@ -205,9 +238,9 @@ fn set_startup(app: &AppHandle, wanted: &str) {
 const RELEASE: &str = "https://github.com/MatPicolli/ytmusic-desktop-app/releases/latest/download";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-/// Digits and dots only, because it becomes part of an address and of a file name.
+/// Digits, dots and dashes only, as in 0.8.6-2, because it becomes part of an address and of a file name.
 fn installer_name(version: &str) -> Option<String> {
-    let is_version = !version.is_empty() && version.bytes().all(|byte| byte.is_ascii_digit() || byte == b'.');
+    let is_version = !version.is_empty() && version.bytes().all(|byte| byte.is_ascii_digit() || matches!(byte, b'.' | b'-'));
     is_version.then(|| format!("YTM.Tray_{version}_x64-setup.exe"))
 }
 
@@ -237,6 +270,8 @@ fn update(app: &AppHandle, version: &str) {
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Look {
     size: (f64, f64),
+    /// Whether the window is a circle.
+    round: bool,
     /// Whether it stays where the user puts it, instead of in a corner.
     detached: bool,
     corner: Corner,
@@ -245,24 +280,32 @@ struct Look {
     zoom: f64,
 }
 
-/// Reads "shape,detached,corner,screen,zoom" and maybe ",x,y", the place for a detached window. The shape is 1 for the
-/// compact player and 2 for the one with an ad. The zoom is in percent.
-fn read_look(numbers: &str) -> Option<(Look, Option<(i32, i32)>)> {
-    let numbers: Vec<i32> = numbers.split(',').map_while(|number| number.parse().ok()).collect();
-    let [shape, detached, corner, screen, zoom, ref place @ ..] = numbers[..] else { return None };
-    let size = match shape {
+/// The shape is 1 for the compact player, 2 for the one with an ad, 3 for a square one and 4 for a circle.
+fn size_of_shape(shape: i32) -> (f64, f64) {
+    match shape {
         1 => COMPACT_SIZE,
         2 => AD_SIZE,
+        3 | 4 => EVEN_SIZE,
         _ => SIZE,
-    };
+    }
+}
+
+/// Where a detached window was, and the shape and zoom it had there.
+type Place = ((i32, i32), (i32, i32));
+
+/// Reads "shape,detached,corner,screen,zoom" and maybe ",x,y,shape,zoom", the `Place`. The zoom is in percent.
+fn read_look(numbers: &str) -> Option<(Look, Option<Place>)> {
+    let numbers: Vec<i32> = numbers.split(',').map_while(|number| number.parse().ok()).collect();
+    let [shape, detached, corner, screen, zoom, ref place @ ..] = numbers[..] else { return None };
     let look = Look {
-        size,
+        size: size_of_shape(shape),
+        round: shape == 4,
         detached: detached == 1,
         corner: corner as Corner & (LEFT | TOP),
         screen: screen.try_into().unwrap_or(0),
         zoom: f64::from(zoom.clamp(50, 300)) / 100.0,
     };
-    Some((look, if let [x, y] = *place { Some((x, y)) } else { None }))
+    Some((look, if let [x, y, shape, zoom] = *place { Some(((x, y), (shape, zoom))) } else { None }))
 }
 
 fn screen_of(monitor: &tauri::Monitor) -> Screen {
@@ -302,6 +345,24 @@ fn put(window: &WebviewWindow, screen: Screen, (x, y): (i32, i32)) {
     let zoom = screen.zoom(look.zoom, look.size.1);
     if ZOOM.replace(zoom) != zoom {
         let _ = window.set_zoom(zoom);
+    }
+    clip(window, look.round, (width, height));
+}
+
+/// Cuts the window to a circle, so that clicks beside it go to what is there. The page draws the smooth edge itself, a pixel further in.
+fn clip(window: &WebviewWindow, round: bool, (width, height): (i32, i32)) {
+    if !ROUND.replace(round) && !round {
+        return;
+    }
+    let Ok(handle) = window.hwnd() else { return };
+    unsafe {
+        if round {
+            // Takes the hidden title bar away, see WM_STYLECHANGING. With it, Windows would paint an old one, and undo the circle when the
+            // window is shown again.
+            SetWindowLongW(handle, GWL_STYLE, GetWindowLongW(handle, GWL_STYLE));
+        }
+        // Windows owns the region afterwards.
+        SetWindowRgn(handle, round.then(|| CreateEllipticRgn(-1, -1, width + 2, height + 2)), true);
     }
 }
 
@@ -380,26 +441,34 @@ fn on_screen(window: &WebviewWindow, x: i32, y: i32) -> Option<Screen> {
 }
 
 /// The monitor that has the bar which the window is dragged by, with the window at this place.
-fn screen_at(window: &WebviewWindow, (x, y): (i32, i32)) -> Option<Screen> {
+fn screen_at(window: &WebviewWindow, place: (i32, i32)) -> Option<Screen> {
     let width = window.outer_size().map_or(0, |size| size.width as i32);
+    screen_under(window, place, width)
+}
+
+fn screen_under(window: &WebviewWindow, (x, y): (i32, i32), width: i32) -> Option<Screen> {
     on_screen(window, x + width / 2, y + 20)
+}
+
+/// Whether the window needs more room than it had with this shape and zoom, in either direction.
+fn outgrew((shape, zoom): (i32, i32), look: Look) -> bool {
+    let (width, height) = size_of_shape(shape);
+    let zoom = f64::from(zoom) / 100.0;
+    width * zoom < look.size.0 * look.zoom || height * zoom < look.size.1 * look.zoom
 }
 
 /// See `read_look`.
 fn arrange(window: &WebviewWindow, look: &str) {
     let Some((look, place)) = read_look(look) else { return };
     let old = LOOK.replace(look);
-    let mut zooms = ZOOMS.get();
-    let before = std::mem::replace(&mut zooms[usize::from(look.size != SIZE)], look.zoom);
-    ZOOMS.set(zooms);
     let released = !look.detached && Look { detached: true, ..look } == old;
     if released {
         return glide(window); // from the pin
     }
-    if look.detached && let Some(place) = place && let Some(screen) = screen_at(window, place) {
+    // With the width it is about to have, not the one it still has.
+    if look.detached && let Some((place, last)) = place && let Some(screen) = screen_under(window, place, (look.size.0 * look.zoom) as i32) {
         // Bigger than when it was put there, so all of it has to stay on the screen.
-        let grown = look.size == AD_SIZE || before != 0.0 && before != look.zoom;
-        return put(window, screen, if grown { screen.keep(place, screen.fit(look.size, look.zoom)) } else { place });
+        return put(window, screen, if outgrew(last, look) { screen.keep(place, screen.fit(look.size, look.zoom)) } else { place });
     }
     if (Look { detached: false, ..look }) != old {
         anchor(window);
@@ -479,9 +548,9 @@ static GLIDE: AtomicU32 = AtomicU32::new(0);
 thread_local! {
     /// Whether a song has been opened. Until then the strip's buttons open the panel instead.
     static HAS_SONG: Cell<bool> = const { Cell::new(false) };
-    static LOOK: Cell<Look> = const { Cell::new(Look { size: SIZE, detached: false, corner: 0, screen: 0, zoom: 1.0 }) };
-    /// The zoom that the player and the compact player had when they were last shown, or 0.
-    static ZOOMS: Cell<[f64; 2]> = const { Cell::new([0.0; 2]) };
+    static LOOK: Cell<Look> = const { Cell::new(Look { size: SIZE, round: false, detached: false, corner: 0, screen: 0, zoom: 1.0 }) };
+    /// Whether the window is cut to a circle now.
+    static ROUND: Cell<bool> = const { Cell::new(false) };
     /// How much the page is enlarged now.
     static ZOOM: Cell<f64> = const { Cell::new(1.0) };
     /// For the hotkey, which arrives as a message to the window.
@@ -707,19 +776,32 @@ mod tests {
 
     #[test]
     fn reads_how_the_window_is_to_look() {
-        let look = Look { size: SIZE, detached: false, corner: 0, screen: 0, zoom: 1.0 };
+        let look = Look { size: SIZE, round: false, detached: false, corner: 0, screen: 0, zoom: 1.0 };
         assert_eq!(read_look("0,0,0,0,100,"), Some((look, None)));
-        let compact = Look { size: COMPACT_SIZE, detached: true, corner: LEFT | TOP, screen: 2, zoom: 1.25 };
-        assert_eq!(read_look("1,1,3,2,125,-300,40"), Some((compact, Some((-300, 40)))));
+        let compact = Look { size: COMPACT_SIZE, round: false, detached: true, corner: LEFT | TOP, screen: 2, zoom: 1.25 };
+        assert_eq!(read_look("1,1,3,2,125,-300,40,3,100"), Some((compact, Some(((-300, 40), (3, 100))))));
         assert_eq!(read_look("2,0,1,-1,9999,5").map(|(look, place)| (look.size, look.screen, look.zoom, place)), Some((AD_SIZE, 0, 3.0, None)));
+        assert_eq!(["3,0,0,0,100", "4,0,0,0,100"].map(|look| read_look(look).map(|(look, _)| (look.size, look.round))), [Some((EVEN_SIZE, false)), Some((EVEN_SIZE, true))]);
         for bad in ["", "0,0,0,0", "a,0,0,0,100"] {
             assert_eq!(read_look(bad), None, "{bad}");
         }
     }
 
     #[test]
+    fn notices_a_window_that_needs_more_room() {
+        let grown = |last, now: &str| outgrew(last, read_look(now).unwrap().0);
+        assert!(grown((1, 100), "3,1,0,0,100")); // higher
+        assert!(grown((4, 100), "1,1,0,0,100")); // wider
+        assert!(grown((1, 100), "2,1,0,0,100"));
+        assert!(grown((0, 100), "0,1,0,0,125"));
+        assert!(!grown((3, 100), "4,1,0,0,100"));
+        assert!(!grown((0, 125), "0,1,0,0,100"));
+    }
+
+    #[test]
     fn only_versions_become_file_names() {
         assert_eq!(installer_name("0.4.5").as_deref(), Some("YTM.Tray_0.4.5_x64-setup.exe"));
+        assert_eq!(installer_name("0.8.6-2").as_deref(), Some("YTM.Tray_0.8.6-2_x64-setup.exe"));
         for bad in ["", "0.4.5/x", "..\\0.4.5", "0.4.5 -o", "0.4.5%2f"] {
             assert_eq!(installer_name(bad), None, "{bad}");
         }
