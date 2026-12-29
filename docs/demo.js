@@ -11,6 +11,7 @@
   // In place of the settings on the PC. The page keeps them, because this frame starts again after signing in or out.
   const isBack = Boolean(host?.kept), kept = host?.kept ?? Object.create(null)
   if (host) host.kept = kept
+  delete kept.trayFriends // the made-up ones come anew each time
   const storage = new Proxy(kept, { set: (all, name, value) => { all[name] = String(value); return true } })
   Object.defineProperty(window, 'localStorage', { value: storage })
   Object.defineProperty(window, 'sessionStorage', { value: new Proxy(Object.create(null), {}) })
@@ -263,7 +264,7 @@
     script = script.replaceAll('location.href = SIGN_IN', "tellDemo('signin')")
     script = script.replaceAll("'Nothing found.'", "'Nothing found. This demo only has a few made-up songs, try \"harbor\". The app searches all of YouTube Music.'")
     script = swap(script, 'window.panel = {', `window.panel = {
-      inside: { show: (...all) => show(...all), library: () => library(), setCompact: on => setCompact(on), applyOptions: () => applyOptions(), redrawVisual: () => redrawVisual(), isPlaying: () => isPlaying(), isCompact: () => compact, newVisual, STYLES, PALETTES },`)
+      inside: { show: (...all) => show(...all), library: () => library(), setCompact: on => setCompact(on), applyOptions: () => applyOptions(), redrawVisual: () => redrawVisual(), isPlaying: () => isPlaying(), isCompact: () => compact, meet: (...all) => { friends.push(...all.map(friend => ({ seen: Infinity, version: VERSION, ...friend }))); drawFriends() }, newVisual, STYLES, PALETTES },`)
     window.tellDemo = (what, value = '') => {
       if (what === 'startup') {
         if (value !== '') kept.demoStartup = String(value)
@@ -278,6 +279,8 @@
     element.textContent = `{ const VERSION = '${version}';\n${room}${visual}${chess}${script}}`
     document.head.append(element)
     if (!window.panel) throw new Error('src/panel.js did not start')
+    // Made-up friends, who are always online and never answer.
+    window.panel.inside.meet(...[['Mia', 'orbit', true], ['Theo', 'garden', true], ['Sam', 'ferry', false]].map(([name, id, playing]) => ({ id: name, name, channel: name, track: played(id, 1), playing })))
   } catch (error) {
     console.error(error)
     return host?.failed()

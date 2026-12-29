@@ -20,10 +20,7 @@
     back: icon('M15 5l-7 7 7 7', LINE),
     ahead: icon('M9 5l7 7-7 7', LINE),
     plus: icon('M12 5v14M5 12h14', LINE),
-    unheard: icon('M12 3l2 6.500 6.500 2.500-6.500 2.500-2 6.500-2-6.500L3.500 12l6.500-2.500z', LINE),
     guitar: icon('M20 4l-7.500 7.500M18 3l3 3M12.500 9.500c-1.500-1.500-4-1-4.500 1-.3 1.300-1.500 1.500-2.700 2-2.600 1.100-3 4.500-1 6.500s5.400 1.600 6.500-1c.5-1.200.7-2.400 2-2.700 2-.5 2.500-3 1-4.500zM8.500 15.500h.01', LINE),
-    bolt: icon('M13 3L6 13h5l-1 8 7-10h-5z', LINE),
-    tape: icon('M3 6h18v12H3zM8.500 10a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3zM15.500 10a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3zM10 11.500h4M7 18l1.500-2.500h7L17 18', LINE),
     radar: icon('M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5M12 12l6-6M12 12h.01', LINE),
     flame: icon('M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-2.500 1.200-4 2.500-5 .2 1.500.8 2.300 1.700 2.500C10 8.500 10.300 5 12 2z'),
     library: icon('M4 5v14M9 5v14M14 5.5l5 13.5', LINE),
@@ -73,12 +70,14 @@
       trayScale: ['Size of the window', 2, SCALES],
       trayZoom: ['Enlarge covers under the mouse', 1],
     },
-    Library: {
-      traySessions: ['Sessions', 1],
-      traySingles: ['Singles', 1],
+    Hub: {
+      trayLounge: ['Listen together', 1],
+      trayStarts: ['Daily mix and Never heard', 1],
+      traySessions: ['Mixes', 1],
+      traySingles: ['Latest singles', 1],
       trayMostPlayed: ['Most played', 1],
       trayGenres: ['Genres', 1],
-      traySuggestions: ['Suggestions', 1],
+      traySuggestions: ['New releases and charts', 1],
     },
     'Compact player': {
       trayCompactShape: ['Shape', 0, ['Wide', 'Square', 'Circle', 'CD', 'Vinyl']],
@@ -126,12 +125,13 @@
     trayStyle: 'Crystal looks like glass, Chess like a board. Each is light or dark',
     trayGlass: 'Blurs what is behind the window',
     trayScale: 'As far as your screen has room',
-    Library: 'What to show above your playlists.',
-    traySessions: 'Mixes, and songs you never heard',
-    traySingles: 'The newest ones of your artists. A click plays them',
+    Hub: 'What to show on the first tab of the library.',
+    trayLounge: 'Which friends are online, and a button to join them',
+    trayStarts: 'Two buttons that play at once',
+    traySessions: 'Playlists in the style of your artists',
+    traySingles: 'Of your artists. A click plays them',
     trayMostPlayed: 'What you play most in this app',
     trayGenres: 'Playlists for each genre',
-    traySuggestions: 'Daily mix, new releases and charts',
     'Compact player': 'The small window with the cover behind the buttons.',
     trayCompactShape: 'Its own button changes it too. With an ad it is always wide',
     trayWave: 'Not on the CD and the vinyl record',
@@ -178,6 +178,8 @@
   localStorage.trayCompactScale ??= option('trayScale') // until 0.8.1 it was the same for both
   for (const name of ['trayMostPlayed', 'trayGenres', 'traySuggestions']) localStorage[name] ??= option('traySessions') // until 0.8.2 it was for all of them
   localStorage.traySingles ??= option('traySessions') // in 0.8.6 they were in there
+  localStorage.trayStarts ??= Math.max(option('traySessions'), option('traySuggestions')) // until 0.8.7 each had one of the two
+  localStorage.trayLounge ??= Number(Object.keys(SETTINGS.Hub).some(name => name !== 'trayLounge' && option(name))) // who had all of them off still starts on the playlists
 
   localStorage.traySongName ??= localStorage.trayStack === '1' ? 2 : localStorage.traySong ?? 1 // until 0.8.3 these were two
 
@@ -287,6 +289,8 @@
   nav button { padding: 0 11px; height: 30px; font-size: 13px; background: var(--tint); grid-auto-flow: column; gap: 5px }
   /* The four of the search only just fit. */
   nav:has([aria-pressed] svg) { gap: 4px } nav:has([aria-pressed] svg) button { padding: 0 7px; font-size: 12px; gap: 4px } nav :is([aria-pressed], .plus) svg { width: 14px; height: 14px } .plus svg { stroke-width: 2.4 }
+  /* The tabs of the library, with the hub and the +. */
+  nav:has([data-name=Hub]) { gap: 5px } nav:has([data-name=Hub]) button { flex: none; min-width: 34px; padding: 0 9px; font-size: 12.500px }
   nav button[aria-pressed=true] { background: var(--ink); color: var(--bg) }
   #list { flex: 1; overflow-y: auto; overflow-anchor: none; padding-bottom: 14px; scrollbar-width: thin; scrollbar-color: var(--line) transparent }
   .row { width: 100%; height: 56px; display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; padding: 0 10px; border-radius: 12px;
@@ -327,21 +331,28 @@
   ::-webkit-color-swatch-wrapper { padding: 0 } ::-webkit-color-swatch { border: 1px solid var(--line); border-radius: 50% }
   .option input[type=text] { width: 140px !important; text-align: center; cursor: pointer }
   .option input:is([type=number], [type=text]) { width: 72px; height: 32px; padding: 0 8px; border: 0; border-radius: 10px; background: var(--tint); font: inherit; color: inherit }
-  /* Sessions: cards side by side above the playlists. */
-  details.picks > summary { min-height: 34px; margin: 0 8px; padding: 0 10px 0 2px !important; font-weight: 600 } .picks[open]:not(:has(.shelf:not([hidden]))) { display: none } /* folded, only a click on it loads something */
-  .shelf .option { min-height: 34px; font-weight: 600 } .shelf .option span { overflow: visible } .shelf .option span button { height: 28px; min-width: 0; margin-left: -8px; padding: 0 8px }
-  .shelf .fields { gap: 0 } .shelf .fields button { height: 28px } .shelf .fields svg { width: 17px; height: 17px } .picks + .option { font-weight: 600; min-height: 34px }
-  .cards { display: flex; gap: 8px; overflow-x: auto; margin: 0 8px; padding-bottom: 6px; scrollbar-width: none; scroll-snap-type: x; scroll-behavior: smooth }
-  .card { flex: none; height: auto; display: flex; align-items: center; gap: 8px; text-align: left; border-radius: 10px; scroll-snap-align: start; outline-offset: -2px !important }
-  .card div { min-width: 0 } .card :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .card b { font-size: 12.500px; font-weight: 500; line-height: 16px } .card small { font-size: 11.500px; line-height: 15px; opacity: .7 }
-  .card > :is(img, i) { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 7px; object-fit: cover; background: var(--tint) }
-  .mix { width: 92px; flex-direction: column; align-items: stretch; gap: 5px } .mix > :is(img, i) { width: 92px; height: 92px; border-radius: 9px } .mix svg { width: 36px; height: 36px; opacity: .75 }
-  .single { position: relative } .single > span { position: absolute; top: 65px; right: 5px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; background: #000a } .single span svg { width: 13px; height: 13px; opacity: 1 } .single:hover > span { background: var(--accent) } .single[aria-busy] { opacity: .5 }
-  .top { max-width: 150px } .top small svg { width: 11px; height: 11px; margin-right: 3px; vertical-align: -1px; color: #f97316 }
-  .genre { position: relative; width: 98px; height: 58px; padding: 0 9px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--genre) 45%, transparent); background: linear-gradient(135deg, color-mix(in srgb, var(--genre) 50%, var(--bg)), color-mix(in srgb, var(--genre) 14%, var(--bg))) }
-  .genre:hover { background: color-mix(in srgb, var(--genre) 50%, var(--bg)) } .genre > i { position: absolute; right: 3px; bottom: 3px; background: none; opacity: .3 } .genre svg { width: 32px; height: 32px } .genre div { z-index: 1 }
-  .idea { width: 156px; height: 52px; padding: 0 9px; flex-direction: row-reverse; background: var(--tint) } .idea div { flex: 1 } .idea b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2 }
-  .new { font-size: 9px; font-weight: 700; font-style: normal; color: #04252b; background: #67e8f9 !important } .four { grid-template: 1fr 1fr / 1fr 1fr; overflow: hidden } .four img { width: 100%; height: 100%; object-fit: cover }
+  /* The hub: friends to listen with, two buttons that play, and a line for each kind of music that unfolds. */
+  .hub { padding: 0 8px } .hub button { outline-offset: -2px } .hub h3 { padding: 2px 2px 8px; font-size: 14px; font-weight: 600 } .hub b { font-weight: 500 } .hub :is(b, small) { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .hub small { font-size: 12px; opacity: .72 }
+  .hub button { height: auto; min-width: 0; text-align: left; transition: background-color .15s, opacity .15s } .hub [aria-busy] { opacity: .55 } .hub div { min-width: 0 }
+  .starts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 6px } .start { display: flex; align-items: center; gap: 10px; height: 62px !important; padding: 0 10px; border-radius: 14px; background: var(--tint) } .start:hover { background: var(--line) }
+  .start > i { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--bg); background: var(--accent) } .start svg { width: 18px; height: 18px } .start b { font-weight: 600 } .start small { font-size: 11.500px; line-height: 14px; white-space: normal }
+  .hub details > summary { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto 16px; gap: 11px; height: 52px; padding: 0 8px 0 4px !important; border-radius: 10px } .hub summary:hover { background: var(--tint) } .hub summary svg { width: 22px; height: 22px; rotate: none !important } .hub summary svg:last-child { width: 16px; height: 16px } .hub [open] > summary svg:last-child { rotate: 90deg !important }
+  .hub details:not([hidden]) ~ details { border-top: 1px solid var(--line) } .hub details > div { padding: 2px 0 12px } .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px }
+  .peek { display: flex } .peek :is(img, i) { width: 28px; height: 28px; border: 2px solid var(--bg); border-radius: 7px; object-fit: cover; background: var(--tint) } .peek :not(:first-child) { margin-left: -10px } .peek i { width: 14px; height: 14px; border-radius: 50%; background: var(--genre) } .peek i:not(:first-child) { margin-left: -5px }
+  .cell { position: relative; display: flex; align-items: center; gap: 9px; height: 56px !important; padding: 0 6px; border-radius: 11px } .cell > :is(img, i) { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 9px; object-fit: cover; background: var(--tint) }
+  .cell b { font-size: 12.500px; line-height: 15px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2 } .cell small { font-size: 11.500px } .cell > span { position: absolute; left: 28px; bottom: 9px; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; color: #fff; background: #000b } .cell > span svg { width: 11px; height: 11px } .cell:hover > span { background: var(--accent); color: var(--bg) }
+  .place { width: 100%; height: 44px !important; padding: 0 8px; display: grid; grid-template-columns: 16px 34px minmax(0, 1fr) auto; place-items: center stretch; gap: 10px; border-radius: 10px } .place > :is(img, i) { width: 34px; height: 34px; border-radius: 7px; object-fit: cover; background: var(--tint) } .place > span { font-weight: 600; opacity: .6; text-align: center }
+  .hub .all { height: 36px; padding: 0 8px; font-weight: 600; color: var(--accent) }
+  .kind { display: flex; align-items: center; justify-content: start; gap: 9px; height: 38px !important; padding: 0 9px; border-radius: 10px } .kind i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--genre) }
+  .hint { padding: 12px 4px; line-height: 1.5; text-align: center } .hub .hint button { display: block; margin: 10px auto 4px; padding: 0 16px; line-height: 34px; background: var(--tint) }
+  /* The friends to listen with. */
+  .lounge { margin-bottom: 14px } .hub > .alone { margin-bottom: 10px } .alone i { display: grid } .alone > div { width: 100% } .alone { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr) 16px; gap: 11px; width: 100%; height: 52px !important; padding: 0 10px 0 12px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line) } .alone svg:last-child { width: 16px; height: 16px }
+  .live { --card: color-mix(in srgb, #7180f5 9%, var(--bg)); position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; align-items: center; padding: 11px 12px 11px 14px; border: 1.500px solid transparent; border-radius: 16px; background: linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(110deg, var(--from, #2dd4bf), var(--mid, #60a5fa) 55%, var(--to, #c084fc)) border-box; box-shadow: 0 0 16px -3px color-mix(in srgb, var(--from, #2dd4bf) 45%, transparent) }
+  .live > button:first-child { justify-self: start; outline-offset: 2px; max-width: 100%; font-size: 15px; font-weight: 600; border-radius: 6px } .live > button:first-child::after { content: ""; position: absolute; inset: 0; border-radius: 15px } .live > button:first-child:hover { background: none }
+  .badge { justify-self: end; display: flex; align-items: center; gap: 5px; height: 19px; padding: 0 7px; border-radius: 6px; font-size: 10.500px; font-weight: 700; letter-spacing: .3px; color: #fff; background: #d92638 } .badge::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: #fff }
+  .wave { will-change: transform /* or the whole card is drawn again each time */; width: 78px !important; height: 22px !important; justify-self: end; fill: none !important; stroke: url(#beat); stroke-width: 2.2; stroke-linecap: round } .with { display: flex; align-items: center; gap: 8px; margin-top: 7px } .with b { font-size: 13px }
+  .faces { flex: none; display: flex } .faces :is(img, i) { width: 28px; height: 28px; display: grid; place-items: center; border: 2px solid var(--card); border-radius: 50%; object-fit: cover; font-size: 12px; font-weight: 600; font-style: normal; background: color-mix(in srgb, var(--mid, #60a5fa) 32%, var(--bg)) } .faces :not(:first-child) { margin-left: -9px }
+  .live .join { position: relative; justify-self: end; margin-top: 7px; padding: 0 13px; line-height: 30px; font-size: 13px; font-weight: 600; border-radius: 9px; color: var(--bg); background: var(--ink) } .live .join:hover { background: color-mix(in srgb, var(--ink) 84%, var(--bg)) }
   /* The Crystal theme: glass with light on its edges. All of it is still, so it costs nothing once it is drawn. */
   :root.crystal { --bg: light-dark(#eef2f9, #2a313c); --tint: light-dark(#ffffff80, #ffffff1a); --line: light-dark(#8fa0bd55, #ffffff40);
     --window: radial-gradient(circle at 62% 3%, light-dark(#f0a8e055, #9b3b8f59), transparent 30%), radial-gradient(circle at 60% 23%, light-dark(#9ab8ff66, #3658c266), transparent 28%),
@@ -350,18 +361,15 @@
       radial-gradient(circle at 52% 83%, light-dark(#c9b0ff59, #5a3fa050), transparent 20%), light-dark(#e6ecf6b8, #222a34c4);
     --edge: inset 0 1px 1px light-dark(#fff, #ffffff8c), inset 0 0 0 1px light-dark(#ffffffb0, #ffffff38), inset 0 -7px 9px -7px light-dark(#fff, #ffffff59), 0 1px 3px light-dark(#5a6b8a40, #0004) }
   /* :where, so that the glows below are stronger. The ids have shadows of their own. */
-  .crystal :where(nav button, .add, .field, .group, .group button, .option select, .option input:is([type=number], [type=text]), .note button, .mix > i, .genre, .idea) { box-shadow: var(--edge) } .crystal :is(#query, #menu, #ask, #ask button) { box-shadow: var(--edge) } .crystal #play { box-shadow: var(--edge), 0 0 14px light-dark(#5a6b8a40, #ffffff40) }
+  .crystal :where(nav button, .add, .field, .group, .group button, .option select, .option input:is([type=number], [type=text]), .note button, .start) { box-shadow: var(--edge) } .crystal :is(#query, #menu, #ask, #ask button) { box-shadow: var(--edge) } .crystal #play { box-shadow: var(--edge), 0 0 14px light-dark(#5a6b8a40, #ffffff40) }
   .crystal nav { margin-bottom: 4px; border-bottom: 1px solid var(--line) } .crystal nav button[aria-pressed=true] { box-shadow: var(--edge), 0 0 10px light-dark(#5a6b8a40, #ffffff40) }
   /* Without the color, which the mouse and dragging change. */
   .crystal #list > :is(.row, .item) { background-image: linear-gradient(var(--line), var(--line)); background-position: 66px 100%; background-size: calc(100% - 76px) 1px; background-repeat: no-repeat }
-  /* Light splits into its colors at two corners. */
-  .crystal .mix > i { position: relative; background: linear-gradient(135deg, light-dark(#fff9, #ffffff30), light-dark(#fff5, #ffffff14)) }
-  .crystal .mix > i::before { content: ""; position: absolute; inset: 0; padding: 1.500px; border-radius: 9px; background: linear-gradient(135deg, #ffb36b, #ff7ad9 7%, #7ab8ff 14%, transparent 26% 74%, #7affd4 86%, #ffd36b 93%, #ff8a7a); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0) }
   /* The Chess style: a board of wood. The song is a pawn that jumps from square to square along its edge and becomes a queen on the last one; see standOn(). */
   :root.chess { --round: 10px; --bg: light-dark(#fbf2e0, #2a1a11); --ink: light-dark(#321d10, #f6e8d1); --accent: light-dark(#8a3a06, #f59e42); --tint: light-dark(#7a4a2018, #f6dcb014); --line: light-dark(#7a4a2045, #f6dcb038);
     --light: #e6c594; --dark: #8f5a34; --frame: light-dark(#6b3f22, #180d07); --walked: #f2b13c;
     --window: repeating-linear-gradient(91deg, light-dark(#a8713a0f, #0000001f) 0, transparent 7px 13px, light-dark(#a8713a0a, #ffffff05) 19px, transparent 31px), linear-gradient(170deg, light-dark(#fbf2e0, #38241a), light-dark(#f3e2c4, #21130b)) }
-  .chess button, .chess :is(#query, .field, .group, summary, .card > :is(img, i), #menu, #ask, .option select, .option input:is([type=number], [type=text])), .chess .row > :is(img, i):not(.face, .friend > i) { border-radius: 5px }
+  .chess button, .chess :is(#query, .field, .group, summary, .hub :is(img, i):not(.faces *, .start *, .kind *, .peek i), .live, .badge, #menu, #ask, .option select, .option input:is([type=number], [type=text])), .chess .row > :is(img, i):not(.face, .friend > i) { border-radius: 5px }
   .chess #play { border-radius: 8px } .chess :is(h1, h2) { font-family: "Sitka Heading", Georgia, serif } .chess h2 { font-size: 23px } .chess.compact h2 { font-size: 18px }
   /* A knight carved into the wood. */
   .chess body { position: relative; isolation: isolate; overflow: clip } .chess:not(.compact) body::before { content: ""; position: absolute; z-index: -1; right: -50px; bottom: -96px; width: 330px; height: 330px; pointer-events: none; background: light-dark(#7a4a2012, #0000002e); mask: ${mask('knight')} center / contain no-repeat }
@@ -380,11 +388,11 @@
   .chess #disc.match #ring .played { stroke-width: 5; opacity: 1 } .chess #disc.match #ring .hit { stroke-width: 17 }
   .chess.compact #ring { background: repeating-linear-gradient(90deg, var(--dark) 0 calc(var(--bar, 242) / 8 * 1px), var(--light) 0 calc(var(--bar, 242) / 4 * 1px)); box-shadow: 0 0 0 2px var(--frame) } .chess.compact #ring :is(.played, .hit) { stroke-width: calc(var(--bar, 242) / 8 * 1px); transform: scaleY(calc(160 / var(--bar, 242))); transform-origin: 0 10px } /* as wide as a square, and as high as the row */
   .chess #previous path, .chess #next path { d: path("${PIECES.knight}") } .chess #square path { d: path("${PIECES.pawn}"); fill: currentColor; stroke: none } .chess #next path { transform: matrix(-1, 0, 0, 1, 24, 0) } .chess:not(.compact) :is(#previous, #next) svg { width: 34px; height: 34px }
-  .chess .mix > i path { d: path("${PIECES.knight}"); fill: currentColor; stroke: none } .chess .top small path { d: path("${PIECES.queen}") }
-  ${Object.entries({ Playlists: 'rook', Songs: 'pawn', Albums: 'bishop', Artists: 'king', Sessions: 'knight', Singles: 'pawn', 'Most played': 'queen', Genres: 'bishop', Suggestions: 'rook' }).map(([name, piece]) => `[data-name="${name}"] { --piece: ${mask(piece)} }`).join(' ')}
-  .chess :is(nav [data-name]:not(:has(svg)), .shelf > .option > span, .note)::before { content: ""; flex: none; width: var(--wide, 15px); height: var(--wide, 15px); background: currentColor; mask: var(--piece) center / contain no-repeat }
-  .chess .shelf > .option > span { display: flex; align-items: center; gap: 7px } .chess .note { --piece: ${mask('king')}; --wide: 48px } .chess .note::before { display: block; margin: 0 auto 14px; opacity: .3 }
-  .chess nav:has([data-name]) { gap: 4px } .chess nav [data-name] { padding: 0 7px; font-size: 12px; gap: 4px }
+  .chess .live { --from: var(--walked); --mid: #c9803f; --to: var(--dark); --card: color-mix(in srgb, var(--walked) 12%, var(--bg)) } .chess .live > button:first-child::after { border-radius: 4px }
+  ${Object.entries({ Playlists: 'rook', Songs: 'pawn', Albums: 'bishop', Artists: 'king', Hub: 'queen', Mixes: 'knight', 'Latest singles': 'pawn', 'Most played': 'queen', Genres: 'bishop', 'New releases and charts': 'rook' }).map(([name, piece]) => `[data-name="${name}"] { --piece: ${mask(piece)} }`).join(' ')}
+  .chess :is(nav [data-name]:not(:has(svg)), .hub summary, .note)::before { content: ""; flex: none; width: var(--wide, 15px); height: var(--wide, 15px); background: currentColor; mask: var(--piece) center / contain no-repeat }
+  .chess .hub summary { --wide: 20px } .chess .hub summary > svg:first-of-type { display: none } .chess .note { --piece: ${mask('king')}; --wide: 48px } .chess .note::before { display: block; margin: 0 auto 14px; opacity: .3 }
+  .chess nav:has([data-name]) { gap: 4px } .chess nav [data-name] { padding: 0 7px; font-size: 12px; gap: 4px } .chess nav:has([data-name=Hub]) [aria-pressed=false]::before { display: none }
   /* The edge of the board above the lists, whose rows take turns like its squares. */
   .chess #browse::before { content: ""; flex: none; height: 7px; margin: 0 -12px 8px; background: repeating-linear-gradient(90deg, var(--dark) 0 14px, var(--light) 0 28px) }
   .chess #list > :is(.row, .item) { border-radius: 0 } .chess #list > :is(.row, .item):nth-child(even) { background-image: linear-gradient(var(--tint), var(--tint)) }
@@ -425,7 +433,7 @@
   .compact #cover:has(#visual:not([hidden])) { opacity: calc(.16 + .84 * var(--seen, 0)) !important } /* it moves behind the words */
   .compact #cover { inset: 0; z-index: -1; border-radius: var(--round, 33px); opacity: calc(var(--dim, .3) + (1 - var(--dim, .3)) * var(--seen, 0)) !important; pointer-events: none }
   /* Its other shapes show more of the cover. --bar is how long the line is, also in BARS. */
-  :root.tile { --bar: 290; --dim: .5 } :root.circle { --bar: 184; --dim: .5; --round: 50% } :root.tile:not(.glass) { --round: 14px }
+  :root.tile { --bar: 290; --dim: .5 } :root.circle { --bar: 144; --dim: .5; --round: 50% } :root.tile:not(.glass) { --round: 14px }
   :is(.tile, .circle) :is(h1, .names, #times) { text-shadow: 0 0 3px var(--bg), 0 0 8px var(--bg), 0 0 14px var(--bg) } :is(.tile, .circle) :is(header, .controls) button:not(#play) svg { filter: drop-shadow(0 0 2px var(--bg)) drop-shadow(0 0 5px var(--bg)) }
   :is(.tile, .circle) :is(h1, .soft, #artist, .controls > *) { opacity: 1 } :is(.tile, .circle) .names { text-align: center } :is(.tile, .circle) #artist { margin: 0; max-width: 100% } :is(.tile, .circle) #times { opacity: 1; font-size: 12px; font-weight: 600 }
   .tile header { padding: 8px 12px 0 }
@@ -434,32 +442,31 @@
   .tile :is(#previous, #play, #next) { grid-area: 2 / 1 / 3 / -1; place-self: center } .tile :is(#previous, #next) { width: 40px; height: 40px } .tile #previous { margin-right: 124px } .tile #next { margin-left: 124px }
   /* The small buttons are along the edge, --at this angle from the top. */
   .circle header { display: contents } .circle body.playing #player { display: block; padding: 0 } .circle :is(header > *, .names, .controls > *, #times, #level) { position: absolute }
-  .circle :is(header button, .controls > *) { width: 34px; min-width: 0; height: 34px; left: calc(50% - 17px + sin(var(--at)) * 131px); top: calc(50% - 17px - cos(var(--at)) * 131px) }
+  .circle :is(header button, .controls > *) { width: 34px; min-width: 0; height: 34px; left: calc(50% - 17px + sin(var(--at)) * 141px); top: calc(50% - 17px - cos(var(--at)) * 141px) }
   .circle #close { --at: -57deg } .circle #shape { --at: -36deg } .circle #compact { --at: 36deg } .circle #pin { --at: 57deg } .circle #shuffle { --at: 221.5deg } .circle #dislike { --at: 205deg } .circle #like { --at: 188.3deg } .circle #repeat { --at: 171.7deg } .circle #queue { --at: 155deg } .circle #volume { --at: 138.5deg }
-  .circle h1 { left: 95px; right: 95px; top: 20px } .circle .names { left: 82px; right: 82px; top: 62px; width: auto } .circle header > * { z-index: 1 } .circle #disc { margin: 217px auto 0 } .circle :is(#times, #level) { left: calc(50% - 48px); top: 240px }
-  .circle #play { width: 70px; height: 70px; left: calc(50% - 35px); top: calc(50% - 35px); box-shadow: 0 0 0 8px color-mix(in srgb, var(--ink) 24%, transparent) } .circle #play svg { width: 34px; height: 34px }
-  .circle :is(#previous, #next) { width: 36px; height: 36px; top: 209px; left: calc(50% - 132px) } .circle #next { left: calc(50% + 96px) }
+  .circle h1 { left: 95px; right: 95px; top: 20px } .circle .names { left: 82px; right: 82px; top: 62px; width: auto } .circle header > * { z-index: 1 } .circle #disc { margin: 248px auto 0 } .circle :is(#times, #level) { width: 82px; left: calc(50% - 41px); top: 269px; height: 14px; line-height: 14px }
+  /* The same places on every round one, below the middle, which the hole of the CD and the label of the record need. */
+  .circle #play { width: 44px; height: 44px; left: calc(50% - 22px); top: 202px; box-shadow: 0 1px 6px #0009 } .circle #play svg { width: 24px; height: 24px }
+  .circle :is(#previous, #next) { width: 36px; height: 36px; top: 206px; left: calc(50% - 70px) } .circle #next { left: calc(50% + 34px) }
   .circle body { background-color: var(--bg) } /* Windows can only blur behind a rectangle */
   /* A CD and a vinyl record: circles that turn, see turn(). Dark in every theme, like the real ones, and the hole of the CD goes through the window. */
   #arm, #bent { display: none } :root.disc { --bg: #0c0d10; --ink: #fff; --accent: #f59e42; --tint: #ffffff24; --line: #ffffff4d }
   .disc body { background: none; border-color: transparent } .disc #disc { position: absolute; inset: 0; width: auto; height: auto; margin: 0; pointer-events: none } .disc #ring { position: absolute } .disc #ring .hit { stroke-width: 20 }
   .disc #cover { opacity: 1 !important; overflow: visible } .disc #cover::after { content: ""; position: absolute; inset: 0; border-radius: 50% }
   .disc #pictures { border-radius: 50%; will-change: rotate } .disc #pictures img { border-radius: 50% }
-  .disc :is(header button, .controls > *) { left: calc(50% - 17px + sin(var(--at)) * 141px); top: calc(50% - 17px - cos(var(--at)) * 141px) }
-  .disc #play { width: 44px; height: 44px; left: calc(50% - 22px); box-shadow: 0 1px 6px #0009 } .disc #play svg { width: 24px; height: 24px }
   .disc #bent { display: block; position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--ink); font-size: 12px; text-anchor: middle; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: #0009; stroke-width: 2.5px; stroke-linejoin: round } #bent path { fill: none; stroke: none }
-  .disc #player:has(#level:not([hidden])) #under ~ text + text { display: none } .disc :is(h1, #times) { color: transparent; text-shadow: none } .disc #times span { visibility: hidden } .disc #level { width: 72px; left: calc(50% - 36px); top: 243px }
+  .disc #player:has(#level:not([hidden])) #under ~ text + text { display: none } .disc :is(h1, #times) { color: transparent; text-shadow: none } .disc #times span { visibility: hidden } .disc :is(#times, #level) { top: 246px; height: 20px } .disc #level { width: 72px; left: calc(50% - 36px) }
   .cd #cover { background: radial-gradient(circle, #0000 128px, #0006 130px, #0000 134px 154px, #ffffff59 157px, #0003 159px), conic-gradient(from 20deg, #69727e, #57606b 40deg, #5d7a78 70deg, #565f6a 100deg, #6a6484 150deg, #59616c 190deg, #6f7884 220deg, #56616b 260deg, #6d6480 300deg, #5a7577 330deg, #69727e); mask: radial-gradient(circle, #0000 19.500px, #000 20.500px) }
   .cd #pictures { inset: 30px }
   /* The light on it stays where it is while the disc turns. */
   .cd #cover::after { background: radial-gradient(circle, #fff9 20px 21.500px, #ffffff2e 22.500px 30px, #fff8 31px, #ffffff26 32px 39px, #0006 40px, #fff9 41px 42px, #0000 43px 126px, #fff6 129px, #0000 131px),
     conic-gradient(from 28deg, #0000, #ff9ad52b 9deg, #fff29a30 16deg, #8dffd62e 23deg, #8cb8ff2b 30deg, #0000 42deg 176deg, #8cb8ff26 187deg, #8dffd629 194deg, #fff29a2b 201deg, #ff9ad526 208deg, #0000 220deg) }
-  .cd #play { top: 202px } .cd :is(#previous, #next) { top: 206px; left: calc(50% - 70px) } .cd #next { left: calc(50% + 34px) } .cd .names { left: 72px; right: 72px; top: 66px }
+  .cd .names { left: 72px; right: 72px; top: 66px }
   :root.vinyl { --ink: #f7efdc }
   .vinyl #cover { background: conic-gradient(from 22deg, #0000, #ffffff30 14deg, #0000 34deg 172deg, #ffffff26 194deg, #0000 216deg), radial-gradient(circle, #0b0b0c 68px, #1b1b1e 69px 76px, #0000 77px 98px, #060607 99px 100px, #0000 101px 121px, #060607 122px 123px, #0000 124px 154px, #2c2c30 156px, #0a0a0b 159px),
     repeating-radial-gradient(circle, #17171a 0 1.500px, #242428 2.250px, #17171a 3px) }
   .vinyl #cover::after { background: radial-gradient(circle, #e8e8ea 1.500px, #8b8d93 3.500px, #26272a 4.500px, #0000 5.500px 66px, #0008 68px, #0000 69px) }
-  .vinyl #pictures { inset: 92px } .vinyl #play { top: 184px } .vinyl :is(#previous, #next) { top: 142px; left: calc(50% - 126px) } .vinyl #next { left: calc(50% + 90px) } .vinyl .names { left: 86px; right: 86px; top: 38px }
+  .vinyl #pictures { inset: 92px } .vinyl .names { left: 86px; right: 86px; top: 38px }
   .vinyl #arm { display: block; position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-linecap: round; filter: drop-shadow(-2px 3px 2px #000a) }
   #arm circle { fill: #2b2d31; stroke: #6d7178 } #arm circle:last-child { fill: #b9bec6; stroke: none } #arm path { stroke: #c3c8cf; stroke-width: 4 } #arm path:nth-child(2) { stroke: #34363b; stroke-width: 12; stroke-linecap: butt } #arm path:nth-child(3) { stroke: #3a3c42; stroke-width: 11; stroke-linecap: butt }
   #arm g { transform-origin: 301px 118px; rotate: var(--arm, -9deg); transition: rotate .6s ease-in-out }
@@ -691,7 +698,7 @@
   const ROUND = 'M241.7 34.200A150 150 0 1 1 78.300 34.200'
   const SQUARE = 'M220 10H290A20 20 0 0 1 310 30V290A20 20 0 0 1 290 310H30A20 20 0 0 1 10 290V30A20 20 0 0 1 30 10H100'
   const FRAME = 'M220 8.400H311.600V311.600H8.400V8.400H100' // around the board that plays matches
-  const BARS = [242, 290, 184] // how long the line of the compact player is, in each of its shapes
+  const BARS = [242, 290, 144] // how long the line of the compact player is, in each of its shapes
   // Through the middle of the squares: along the edge of the board, clockwise from right of the top's middle.
   const EDGE = 'M180 20H300V300H20V20H140'
   const BOW = 'M82.200 243.400A114 114 0 0 0 237.800 243.400' // the line on a disc, along its edge
@@ -877,8 +884,8 @@
     let started = 0 // counts what the user started, so a slow radio doesn't replace something newer
     /** `keep`: the song is already playing and goes on. */
     function playFrom(tracks, index, name, keep) {
+      started++ // also as a guest, or something slower that was asked for before would still come
       if (tellHost('play', tracks[index])) return
-      started++
       const waiting = addedSongs()
       list = tracks
       from = name
@@ -897,13 +904,14 @@
     }
     function playAll(tracks, name) {
       const some = forRoom(tracks)
+      started++
       if (tellHost('all', some)) return toast(`Sent ${some.length} songs to ${room.partner.name}`)
       playFrom(tracks, shuffle ? Math.floor(Math.random() * tracks.length) : 0, name)
     }
     /** `start` is a song, or the `{ radio, title }` of a playlist. `quiet` leaves the view as it is, because the other person asked for it. `anyway` plays the song also without songs like it. */
     async function startRadio(start, quiet, anyway) {
-      if (start.id && tellHost('radio', start)) return
       const mine = ++started
+      if (start.id && tellHost('radio', start)) return
       try {
         const known = new Set([start.id])
         const unknown = songs => songs.filter(song => !known.has(song.id) && known.add(song.id))
@@ -1290,7 +1298,7 @@
         spin = kind ? $('pictures').animate({ rotate: ['0deg', '360deg'] }, { duration: TURNS[kind], iterations: Infinity, easing: `steps(${Math.round(TURNS[kind] / 40)})` }) : undefined
         spin?.pause()
       }
-      if (kind) $('arm').style.setProperty('--arm', isPlaying() ? `${(f * 18).toFixed(1)}deg` : '-9deg')
+      if (kind) $('arm').style.setProperty('--arm', isPlaying() ? `${(f * 14).toFixed(1)}deg` : '-9deg')
       if (kind && !gaining) gain()
     }
     function gain() {
@@ -2240,6 +2248,7 @@
     const inGroups = code => `${code.slice(0, 5)}-${code.slice(5)}`
     const copyCode = code => navigator.clipboard.writeText(inGroups(code)).then(() => toast('Copied'), () => toast("Couldn't copy the code"))
     function drawRoom() {
+      drawLounge()
       press('together', Boolean(room?.partner))
       tellApp('together', Number(Boolean(room?.partner))) // for a sign on the mini-player
       if (heading !== 'Listen together') return
@@ -2330,6 +2339,7 @@
     }
     /** Tells the friends, once for several changes in a row, like the short gap between two songs. */
     function songChanged() {
+      drawLounge()
       clearTimeout(songSoon)
       if (friends.length) songSoon = setTimeout(() => {
         const song = option('trayShow') ? `${current()?.id} ${isPlaying()}` : ''
@@ -2387,6 +2397,7 @@
         saveFriends()
       } else if (message.type === 'ask') askedBy(friend)
       else if (message.type === 'gone') {
+        if (friend === asked) stopAsking()
         friends.splice(friends.indexOf(friend), 1)
         saveFriends()
         callFriends()
@@ -2405,14 +2416,16 @@
       asked = friend
       tell(friend, { type: 'ask' })
       toast(`Asked ${friend.name}. Waiting for the answer\u2026`)
+      drawLounge()
       askedTimer = setTimeout(() => {
-        asked = undefined
+        stopAsking()
         toast(`No answer from ${friend.name}`)
       }, 130000)
     }
     function stopAsking() {
       clearTimeout(askedTimer)
       asked = undefined
+      drawLounge()
     }
     let peeked = false // the app opened the panel for a question, and not the user
     /** Says yes to a friend, who then comes into this side's room. */
@@ -2544,6 +2557,7 @@
     }
     async function removeFriend(friend) {
       if (!await ask(`Remove ${friend.name} from your friends? You also disappear from their list.`, 'Remove') || !friends.includes(friend)) return
+      if (friend === asked) stopAsking()
       await tell(friend, { type: 'gone' })
       friends.splice(friends.indexOf(friend), 1)
       saveFriends()
@@ -2559,8 +2573,58 @@
       if (isOnline(friend) && !room?.partner) entries.push(['Ask to listen together', () => askFriend(friend)])
       openMenu(anchor, [...entries, ['Rename\u2026', () => renameFriend(friend)], ['Remove\u2026', () => removeFriend(friend)]])
     }
+    // The same friends in the hub. It is one element that stays, so it is right also when the user comes back to an older view.
+    const lounge = document.createElement('section')
+    let drawnLounge, beatSoon
+    function drawLounge() {
+      const partner = room?.partner, online = friends.filter(isOnline).sort((a, b) => Boolean(b.playing && b.track) - Boolean(a.playing && a.track)), [first] = online
+      const people = partner ? [{ name: 'You', face: myFace() }, friends.find(({ id }) => id === partner.id) ?? partner] : online
+      const song = partner ? current() : first?.track, isLive = Boolean(song && (partner ? isPlaying() : first.playing))
+      const state = JSON.stringify([Boolean(room), Boolean(partner), people.map(({ name, face }) => [name, face?.id]), song?.id, song?.title, isLive, asked?.id, friends.length])
+      if (state === drawnLounge) return
+      drawnLounge = state
+      const list = $('list'), height = lounge.offsetHeight, focused = lounge.contains(document.activeElement) && document.activeElement.className
+      const put = (...parts) => {
+        lounge.replaceChildren(...parts)
+        if (focused !== false) (lounge.querySelector('.join') && focused === 'join' ? lounge.querySelector('.join') : lounge.querySelector('button')).focus({ preventScroll: true })
+        if (list.scrollTop) list.scrollTop += lounge.offsetHeight - height // what is below stays under the mouse
+        beat()
+      }
+      const make = (kind, textContent, className = '') => Object.assign(document.createElement(kind), { textContent, className }), visit = () => $('together').click()
+      lounge.className = 'lounge'
+      if (room && !partner || !people.length) {
+        const row = textButton('', visit, 'alone'), names = make('div')
+        names.append(make('b', 'Listen together'), make('small', room ? 'Waiting for the other person\u2026' : friends.length ? 'None of your friends are online' : 'Hear the same songs as a friend'))
+        row.append(drawing('together'), names, drawing('ahead'))
+        return put(row)
+      }
+      const card = make('div', '', 'live'), faces = make('span', '', 'faces'), who = make('div', '', 'with'), waves = make('span')
+      faces.append(...people.slice(0, 3).map(({ name, face }) => face?.picture ? Object.assign(new Image(), { src: face.picture, alt: '' }) : make('i', [...name][0].toUpperCase())))
+      who.append(faces, make('b', partner ? `You and ${people[1].name}` : `${people.slice(0, 2).map(({ name }) => name).join(', ')}${people.length > 2 ? ` +${people.length - 2}` : ''}`))
+      if (isLive) waves.innerHTML = '<svg class="wave" viewBox="0 0 78 22" aria-hidden="true"><linearGradient id="beat" gradientUnits="userSpaceOnUse" x2="78"><stop stop-color="var(--from, #2dd4bf)"/><stop offset=".55" stop-color="var(--mid, #60a5fa)"/><stop offset="1" stop-color="var(--to, #c084fc)"/></linearGradient><path/></svg>'
+      const join = textButton(partner ? 'Open' : asked ? 'Asking\u2026' : 'Quick join', () => {
+        if (partner || asked) visit()
+        else if (online.length === 1) askFriend(first)
+        else openMenu(join, online.map(friend => [friend.playing && friend.track ? `${friend.name}: ${friend.track.title}` : friend.name, () => askFriend(friend)]))
+      }, 'join')
+      card.append(textButton('Listen together lounge', visit), isLive ? make('span', 'LIVE', 'badge') : make('span'),
+        make('small', partner ? song ? `${song.title} \u2013 ${song.artist}` : 'Pick a song for both of you' : isLive ? `${first.name} plays ${song.title}` : 'Hear the same songs at the same time'), waves, who, join)
+      put(make('h3', isLive || partner ? 'Live together now' : 'Friends online'), card)
+    }
+    /** Moves the wave of the lounge, five times a second and only while it is on screen. It doesn't follow the sound, which plays on another PC. */
+    function beat() {
+      clearTimeout(beatSoon)
+      const path = lounge.querySelector('.wave path')
+      if (!path) return
+      path.setAttribute('d', Array.from({ length: 19 }, (_, i) => {
+        const high = 1 + 8.5 * Math.random() * Math.sin((i + 1) / 20 * Math.PI)
+        return `M${i * 4 + 3} ${(11 - high).toFixed(1)}v${(high * 2).toFixed(1)}`
+      }).join(''))
+      if (!calm.matches && !document.hidden && lounge.checkVisibility()) beatSoon = setTimeout(beat, 200)
+    }
     let drawnFriends
     function drawFriends() {
+      drawLounge()
       if (heading !== 'Listen together') return
       const state = JSON.stringify([friends.map(friend => [friend.id, friend.name, isOnline(friend), friend.track, friend.playing, friend.face?.id]), pairing?.code, pairing?.other, option('trayShow'), myFace().id])
       if (state === drawnFriends) return
@@ -2616,6 +2680,7 @@
       $('swap').setAttribute('aria-label', $('swap').title)
       $('swap').style.visibility = playing || current() ? '' : 'hidden'
       if (playing) redrawVisual()
+      beat()
     }
 
     function row(item, sub, extra, action) {
@@ -2694,6 +2759,7 @@
         box.replaceChildren(...rows.filter(row => !row.gone))
         box.querySelectorAll('[data-id]').forEach(markCurrent)
         Object.assign(box, { scrollTop, onscroll })
+        beat()
         view.goOn?.()
         drawQueue() // if it is the queue
         if (view.failed) toast(`Couldn't load the whole list. ${view.failed}`)
@@ -2907,7 +2973,7 @@
       }
       if (!await attempt(create)) return
       toast(track ? `Added "${track.title}" to "${title}"` : `Created "${title}"`)
-      if (!track) redraw(mine, () => library())
+      if (!track) redraw(mine, () => library('Playlists'))
     }
 
     async function choosePlaylist(anchor, track) {
@@ -3000,28 +3066,25 @@
       })
       return [...found].sort(([, a], [, b]) => b.score - a.score).slice(0, 4).map(([id, { name }]) => [name, id])
     }
-    // What to say about the usual genres, with their picture and color. The rest comes from YouTube's list.
+    // The usual genres with their color. The rest comes from YouTube's list.
     const GENRES = {
-      Rock: ['Classic & hard', 'guitar', '#d0393f'], Metal: ['Thrash & doom', 'bolt', '#8b63f0'], 'Indie & alternative': ['Modern & folk', 'tape', '#2ba99b'],
-      'Dance & electronic': ['House & synthwave', 'visualizer', '#2f9fd6'], 'Hip-hop': ['Rap & beats', 'mic', '#d9822b'], Pop: ['Hits & classics', 'note', '#d94fa3'],
-      'R&B & soul': ['Smooth & funky', 'mic', '#a04fd9'], Jazz: ['Swing & bossa', 'note', '#4f7fd9'], Blues: ['Electric & delta', 'guitar', '#3b63c4'],
-      'Folk & acoustic': ['Calm & unplugged', 'guitar', '#4c9a4a'], Classical: ['Piano & orchestra', 'note', '#8c94a3'], 'Reggae & caribbean': ['Roots & dub', 'note', '#c9a227'],
+      Rock: '#d0393f', Metal: '#8b63f0', 'Indie & alternative': '#2ba99b', 'Dance & electronic': '#2f9fd6', 'Hip-hop': '#d9822b', Pop: '#d94fa3',
+      'R&B & soul': '#a04fd9', Jazz: '#4f7fd9', Blues: '#3b63c4', 'Folk & acoustic': '#4c9a4a', Classical: '#8c94a3', 'Reggae & caribbean': '#c9a227',
     }
     const once = cards => cards.filter(({ id }, i) => cards.findIndex(card => card.id === id) === i)
-    /** The genres at YouTube, first those that playlists with these artists are named after. `titles` are pairs of a title and an artist. */
+    /** The genres at YouTube, first those that these playlists are named after, which have the user's artists. */
     function sortGenres(all, titles) {
       const plain = words => ` ${words.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `
       const usual = Object.keys(GENRES), place = name => usual.includes(name) ? usual.indexOf(name) : 99
       return all.map(genre => {
-        const found = titles.filter(([title]) => genre.name.split(' & ').some(part => plain(title).includes(plain(part))))
-        return { ...genre, count: found.length, artist: found[0]?.[1] }
+        return { ...genre, count: titles.filter(title => genre.name.split(' & ').some(part => plain(title).includes(plain(part)))).length }
       }).filter(({ name, count }) => count || usual.includes(name)).sort((a, b) => b.count - a.count || place(a.name) - place(b.name)).slice(0, 14)
     }
-    /** YouTube's playlists for the styles of these artists, for the whole world and for everybody, the artists' newest singles, its genres, and whether all of it could be loaded. */
+    /** YouTube's playlists for the styles of these artists, for the whole world and for everybody, the artists' newest singles, its genres, and what went wrong if not all of it could be loaded. */
     async function findSessions(artists) {
-      let isWhole = true
+      let problem
       const singles = [] // of each artist
-      const get = body => api('browse', body).catch(() => { isWhole = false }) // the others are still there
+      const get = body => api('browse', body).catch(error => { problem = error }) // the others are still there
       const cardsOf = page => find(page, 'musicTwoRowItemRenderer').map(toCard).filter(({ id }) => id?.startsWith('VL'))
       const [home, charts, genres, ...pages] = await Promise.all([
         get({ browseId: 'FEmusic_home' }).then(cardsOf),
@@ -3048,7 +3111,7 @@
       const rest = once(home).filter(({ id }) => id.startsWith('VLRD') && !best.some(card => card.id === id)).sort((a, b) => isOwn(b) - isOwn(a)).slice(0, 5)
       const cards = [...best, ...charts.slice(0, 2).map(card => ({ ...card, sub: 'Worldwide' })), ...rest.map(card => ({ ...card, sub: isOwn(card) ? 'For you' : 'Suggested' }))]
         .map(({ id, title, sub, thumb }) => ({ id, title, sub, thumb }))
-      return { cards, singles: once([0, 1, 2].flatMap(i => singles.flatMap(own => own[i] ?? []))), genres: sortGenres(genres, pages.flatMap((cards, n) => cards.map(({ title }) => [title, artists[n][0]]))), isWhole }
+      return { cards, singles: once([0, 1, 2].flatMap(i => singles.flatMap(own => own[i] ?? []))), genres: sortGenres(genres, pages.flatMap(cards => cards.map(({ title }) => title))), problem }
     }
     /** The radios of these songs, in turns: the first song of each, then the second ones, and so on. */
     async function mixOf(starts) {
@@ -3086,11 +3149,11 @@
       // Ten of each, or one busy artist would fill the page.
       return newest(once(answers.flatMap(({ value }, n) => newest(albumsOf(value).map(card => ({ ...card, year: Number(/\b(?:19|20)\d\d\b/.exec(card.sub)?.[0] ?? 0) }))).slice(0, 10).map(card => ({ ...card, sub: `${artists[n][0]} \u2022 ${card.sub}` })))))
     }
-    /** A page with songs, or with playlists and albums. */
-    async function openMix(name, load, hasSongs = true) {
-      const again = () => openMix(name, load, hasSongs)
+    /** A page with songs, or with playlists and albums. `back` leads to where it was opened. */
+    async function openMix(name, load, hasSongs = true, back = wayBack()) {
+      const again = () => openMix(name, load, hasSongs, back)
       show('browse', name)
-      backTo(() => library())
+      backTo(back)
       const mine = viewing = {}
       note('Loading\u2026')
       try {
@@ -3115,38 +3178,58 @@
     // shortcut: a page of a genre is up to 3 MB and shows its first 100 playlists. Ask for less when YouTube allows it.
     const openGenre = ({ name, params }) => openMix(name, async () => once(find(await api('browse', { browseId: 'FEmusic_moods_and_genres_category', params }), 'musicTwoRowItemRenderer').map(toCard).filter(({ id }) => id?.startsWith('VL'))).slice(0, 100), false)
 
-    /** `cls` is mix, top, genre or idea. The picture is `thumb`, an address, or `art`, what to put in its place. */
-    function shelfCard(cls, { title, sub, thumb, art = drawing('note') }, action) {
-      const element = textButton('', action, `card ${cls}`), image = document.createElement(thumb ? 'img' : 'i'), names = document.createElement('div'), name = document.createElement('b'), small = document.createElement('small')
-      if (thumb) Object.assign(image, { loading: 'lazy', alt: '', src: sized(thumb, cls === 'mix' ? 208 : 72) })
-      else image.append(...[art].flat())
-      name.textContent = element.title = title
-      small.append(...[sub].flat())
-      names.append(name, small)
+    const drawing = name => document.createRange().createContextualFragment(ICONS[name])
+    /** A button of the hub with a picture and two texts. The picture is `thumb`, an address, or `art`, the name of an icon. */
+    function tile(cls, { title, sub, thumb, art = 'note' }, action) {
+      const element = textButton('', action, cls), image = document.createElement(thumb ? 'img' : 'i'), names = document.createElement('div')
+      if (thumb) Object.assign(image, { loading: 'lazy', alt: '', src: sized(thumb, 120) })
+      else image.append(drawing(art))
+      names.append(Object.assign(document.createElement('b'), { textContent: title }), Object.assign(document.createElement('small'), { textContent: sub }))
+      element.title = title
       element.append(image, names)
       return element
     }
-    const drawing = name => document.createRange().createContextualFragment(ICONS[name])
-    /** A row of cards with a title. It hides while it has none. */
-    function shelf(title, action) {
-      const element = document.createElement('section'), box = document.createElement('div')
-      const arrow = (label, side) => {
-        const button = textButton('', () => box.scrollBy({ left: side * box.clientWidth * .7 }))
-        button.innerHTML = side < 0 ? ICONS.back : ICONS.ahead
-        button.title = button.ariaLabel = `${title}: ${label}`
-        return button
+    let unfolded // the title of the line that is open in the hub
+    /** A line of the hub. A click unfolds it and folds the others. It hides until `put` gives it a preview, small pictures and a function that makes what is inside. */
+    function hubLine(title, art) {
+      const element = document.createElement('details'), head = document.createElement('summary'), names = document.createElement('div'), small = document.createElement('small'), peek = document.createElement('span'), box = document.createElement('div')
+      let make = () => []
+      const fold = open => {
+        element.open = open
+        box.replaceChildren(...open ? make() : []) // the pictures only load when someone wants to see them
       }
-      const heading = line(title, fields(arrow('back', -1), arrow('more', 1)))
-      if (action) heading.firstChild.replaceChildren(textButton(title, action))
-      element.className = 'shelf'
-      element.dataset.name = title
-      box.className = 'cards'
-      element.append(heading, box)
-      element.put = cards => {
-        box.replaceChildren(...cards)
-        element.hidden = !cards.length
+      head.dataset.name = title
+      peek.className = 'peek'
+      names.append(Object.assign(document.createElement('b'), { textContent: title }), small)
+      head.append(drawing(art), names, peek, drawing('ahead'))
+      element.append(head, box)
+      head.onclick = event => {
+        event.preventDefault() // the browser would do it later, and the list would jump
+        const { top } = head.getBoundingClientRect(), list = $('list'), opens = !element.open
+        unfolded = opens ? title : undefined
+        for (const other of element.parentNode.children) other.fold?.(opens && other === element)
+        list.scrollTop += head.getBoundingClientRect().top - top // the line stays under the mouse, if it can
+        const below = element.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom
+        if (opens && below > 0) list.scrollBy({ top: below, behavior: calm.matches ? 'auto' : 'smooth' })
+      }
+      element.hidden = true
+      element.fold = fold
+      element.put = (inside, pictures, cls, work) => {
+        element.hidden = !inside
+        small.textContent = inside
+        peek.replaceChildren(...pictures)
+        box.className = cls
+        make = work
+        fold(Boolean(inside) && unfolded === title)
       }
       return element
+    }
+    /** The first of these names, as many as fit in a line of the hub, and how many more there are. */
+    function some(names, fits = 20) {
+      const all = [...new Set(names)]
+      let count = 1
+      while (count < all.length && all.slice(0, count + 1).join(', ').length <= fits) count++
+      return all.length > count ? `${all.slice(0, count).join(', ')} and ${all.length - count} more` : all.join(', ')
     }
     /** Plays the first song of a single, and then songs like it. */
     async function playSingle({ id, title }, card) {
@@ -3164,90 +3247,137 @@
       })
       card.removeAttribute('aria-busy')
     }
+    /** Finds songs and plays them at once. */
+    async function playMix(name, load, button) {
+      const mine = ++started, small = button.querySelector('small'), sub = small.textContent
+      button.disabled = true
+      button.setAttribute('aria-busy', true)
+      small.textContent = 'Finding songs\u2026'
+      await attempt(async () => {
+        const tracks = await load()
+        if (mine !== started) return // something else was started meanwhile
+        if (!tracks.length) throw new Error('Nothing new was found this time.')
+        playAll(tracks, name)
+        show('player')
+      })
+      button.disabled = false
+      button.removeAttribute('aria-busy')
+      small.textContent = sub
+    }
+    const HUB = Object.keys(SETTINGS.Hub), hasHub = () => HUB.some(name => option(name))
     let sessionsSoon // while they load
-    /** What is above the playlists, or nothing. It shows what was found last time until there is something newer. */
-    function sessionRows() {
-      const showMost = () => openMix('Most played', async () => mostPlayed())
-      const all = { traySessions: shelf('Sessions'), traySingles: shelf('Singles'), trayMostPlayed: shelf('Most played', showMost), trayGenres: shelf('Genres'), traySuggestions: shelf('Suggestions') }
+    /** The first tab. It shows what was found last time until there is something newer. */
+    function hub() {
+      const element = document.createElement('section'), starts = document.createElement('div'), lines = document.createElement('div'), hint = document.createElement('p')
+      const all = { traySessions: hubLine('Mixes', 'playlist'), traySingles: hubLine('Latest singles', 'album'), trayMostPlayed: hubLine('Most played', 'flame'), trayGenres: hubLine('Genres', 'guitar'), traySuggestions: hubLine('New releases and charts', 'radar') }
       const shown = Object.keys(all).filter(name => option(name))
-      if (!shown.length) return []
       listen()
       const top = mostPlayed(), heard = heardSongs(), artists = favorites(), signedIn = Boolean(loginKey())
       const saved = JSON.parse(localStorage.traySessionCards ?? '{}'), isOurs = saved.singles && saved.signedIn === signedIn // 0.8.5 kept no singles
-      const card = (cls, item) => shelfCard(cls, item, () => open(item.id, item.title, () => library()))
-      const put = (name, cards) => { if (shown.includes(name)) all[name].put(cards()) }
+      const say = (message, label, action) => {
+        hint.replaceChildren(message, ...label ? [textButton(label, action)] : [])
+        hint.hidden = !message
+      }
+      const pictures = cards => cards.filter(({ thumb }) => thumb).slice(0, 3).map(({ thumb }) => Object.assign(document.createElement('img'), { loading: 'lazy', alt: '', src: sized(thumb, 60) }))
+      const put = (name, items, ...rest) => all[name].put(...items.length ? rest : ['', [], '', () => []])
       const draw = ({ cards, singles, genres }) => {
-        const isWorld = ({ sub }) => sub === 'Worldwide', mine = genres.filter(({ count }) => count).slice(0, 2).map(({ name }) => name.split(' & ')[0]).join(' & ')
-        const mixes = cards.filter(card => !isWorld(card))
-        put('traySessions', () => [
-          ...(heard.length ? [shelfCard('mix', { title: 'Never heard', sub: 'New, in your style', art: drawing('unheard') }, () => openMix('Never heard', unheard))] : []),
-          ...mixes.map(item => card('mix', item)),
-        ])
-        put('traySingles', () => singles.map(single => {
-          const element = shelfCard('mix', single, () => playSingle(single, element)), sign = document.createElement('span')
-          element.classList.add('single')
+        const isWorld = ({ sub }) => sub === 'Worldwide', mixes = cards.filter(card => !isWorld(card)), world = cards.filter(isWorld)
+        const page = item => tile('cell', item, () => open(item.id, item.title, wayBack()))
+        const like = mixes.flatMap(({ sub }) => /^Like (.+)/.exec(sub)?.[1] ?? [])
+        put('traySessions', mixes, like.length ? `Like ${some(like, 15)}` : some(mixes.map(({ title }) => title)), pictures(mixes), 'two', () => mixes.map(page))
+        put('traySingles', singles, some(singles.map(({ sub }) => sub)), pictures(singles), 'two', () => singles.map(single => {
+          const element = tile('cell', single, () => playSingle(single, element)), sign = document.createElement('span')
           element.title = `Play ${single.title}`
-          sign.innerHTML = ICONS.play
+          sign.append(drawing('play'))
           element.append(sign)
           return element
         }))
-        put('trayMostPlayed', () => top.length < 3 ? [] : top.slice(0, 20).map((song, i) => shelfCard('top', { ...song, sub: [drawing('flame'), `${song.plays} ${song.plays === 1 ? 'play' : 'plays'}`] }, () => {
-          playFrom(top, i, 'Most played')
-          show('player')
-        })))
-        put('trayGenres', () => genres.map(genre => {
-          const [sub, art, color] = GENRES[genre.name] ?? ['Genre', 'note', genre.color]
-          const element = shelfCard('genre', { title: genre.name, sub: genre.artist ? `Like ${genre.artist}` : sub, art: drawing(art) }, () => openGenre(genre))
-          element.style.setProperty('--genre', color)
+        put('trayMostPlayed', top.length < 3 ? [] : top, some(top.map(({ title }) => title)), pictures(top), '', () => [
+          ...top.slice(0, 5).map((song, i) => {
+            const element = tile('place', { ...song, sub: song.artist }, () => {
+              playFrom(top, i, 'Most played')
+              show('player')
+            })
+            element.prepend(Object.assign(document.createElement('span'), { textContent: i + 1 }))
+            element.append(Object.assign(document.createElement('small'), { textContent: `${song.plays} ${song.plays === 1 ? 'play' : 'plays'}` }))
+            return element
+          }),
+          ...top.length > 5 ? [textButton(`See all ${top.length}`, () => openMix('Most played', async () => mostPlayed()), 'all')] : [],
+        ])
+        const dot = ({ name, color }) => {
+          const element = document.createElement('i')
+          element.style.setProperty('--genre', GENRES[name] ?? color)
+          return element
+        }
+        put('trayGenres', genres, some(genres.map(({ name }) => name.split(' & ')[0]), 22), genres.slice(0, 4).map(dot), 'two', () => genres.map(genre => {
+          const element = textButton('', () => openGenre(genre), 'kind')
+          element.title = genre.name
+          element.append(dot(genre), Object.assign(document.createElement('b'), { textContent: genre.name }))
           return element
         }))
-        put('traySuggestions', () => {
-          const covers = oneEach(top.filter(({ thumb }) => thumb), 4).map(({ thumb }) => Object.assign(document.createElement('img'), { loading: 'lazy', alt: '', src: sized(thumb, 60) }))
-          const daily = heard.length && shelfCard('idea', { title: mine ? `Daily mix: ${mine}` : 'Daily mix', sub: 'New each day', art: covers.length === 4 ? covers : drawing('shuffle') }, () => openMix('Daily mix', dailyMix))
-          if (daily && covers.length === 4) daily.firstChild.className = 'four'
-          const fresh = shelfCard('idea', { title: 'New releases', sub: 'Albums & singles', art: 'NEW' }, () => openMix('New releases', async () => albumsOf(await api('browse', { browseId: 'FEmusic_new_releases_albums' })), false))
-          fresh.firstChild.className = 'new'
-          return [...(daily ? [daily] : []), fresh,
-            ...(artists.length ? [shelfCard('idea', { title: 'New from your artists', sub: 'Their latest', art: drawing('radar') }, () => openMix('New from your artists', latest, false))] : []),
-            ...cards.filter(isWorld).map(item => card('idea', item))]
-        })
+        put('traySuggestions', [1], some(['New albums', ...world.map(({ title }) => title)], 40), [], 'two', () => [
+          tile('cell', { title: 'New releases', sub: 'Albums & singles', art: 'album' }, () => openMix('New releases', async () => albumsOf(await api('browse', { browseId: 'FEmusic_new_releases_albums' })), false)),
+          ...artists.length ? [tile('cell', { title: 'From your artists', sub: 'Their latest', art: 'mic' }, () => openMix('New from your artists', latest, false))] : [],
+          ...world.map(page),
+        ])
       }
+      element.className = 'hub'
+      starts.className = 'starts'
+      hint.className = 'hint'
+      say('')
+      if (option('trayLounge')) element.append(lounge)
+      if (option('trayStarts')) {
+        const start = (title, sub, load) => {
+          const button = tile('start', { title, sub, art: 'play' }, () => playMix(title, load, button))
+          return button
+        }
+        if (heard.length) starts.append(start('Daily mix', 'Songs you know, and more', dailyMix), start('Never heard', 'New, in your style', unheard))
+        element.append(heard.length ? starts : Object.assign(document.createElement('p'), { className: 'hint', textContent: 'Play a few songs, and mixes made for you show up here.' }))
+      }
+      lines.append(...shown.map(name => all[name]))
+      element.append(lines, hint)
       draw(isOurs ? saved : { cards: [], singles: [], genres: [] })
       // Six hours, or at once when there are artists to go by for the first time. The most played ones are only on this PC.
       const isOld = !isOurs || Date.now() - saved.at > 6 * 3600e3 || !saved.byArtists && artists.length || saved.singles.some(({ sub }) => sub.startsWith('Single \u2022')) // as 0.8.6 had them, fewer
       const refresh = () => {
+        if (!isOurs) say('Loading\u2026')
         sessionsSoon ??= findSessions(artists).finally(() => { sessionsSoon = undefined })
-        sessionsSoon.then(({ isWhole, ...found }) => {
-          if (!isWhole && isOurs) found = { cards: saved.cards, singles: saved.singles, genres: saved.genres } // better than a part of the new ones
+        sessionsSoon.then(({ problem, ...found }) => {
+          say('')
+          if (problem === SIGNED_OUT) say(problem.message, 'Sign in with Google', () => { location.href = SIGN_IN })
+          else if (problem && !isOurs) say(`Couldn't load everything. ${problem.message}`, 'Try again', refresh)
+          if (problem && isOurs) found = { cards: saved.cards, singles: saved.singles, genres: saved.genres } // better than a part of the new ones
           if (!found.cards.length) return
-          const at = Date.now() - (isWhole ? 0 : 6 * 3600e3 - 600e3) // or again in ten minutes
+          const at = Date.now() - (problem ? 6 * 3600e3 - 600e3 : 0) // or again in ten minutes
           localStorage.traySessionCards = JSON.stringify({ at, signedIn, byArtists: artists.length > 0, ...found })
           draw(found)
         })
       }
-      const part = foldable('For you', ...shown.map(name => all[name]))
-      part.className = 'picks'
-      // While it is folded, nothing is loaded for it.
-      if (isOld && shown.some(name => name !== 'trayMostPlayed')) {
-        if (part.open) refresh()
-        else part.addEventListener('toggle', refresh, { once: true })
-      }
-      return [part]
+      if (isOld && shown.some(name => name !== 'trayMostPlayed')) refresh()
+      return element
     }
 
-    function library(tab = 'Playlists') {
+    function library(tab = hasHub() ? 'Hub' : 'Playlists') {
       show('browse', 'Library')
-      $('list').onscroll = null
+      Object.assign($('list'), { onscroll: null, scrollTop: 0 })
       turning = true // also from one tab to another
+      sorting = undefined
       if (!loginKey()) {
         $('tabs').replaceChildren()
-        sorting = undefined
         viewing = {}
-        askSignIn('Sign in to see your playlists and saved music.')
-        return $('list').prepend(...sessionRows())
+        if (!hasHub()) return askSignIn('Sign in to see your playlists and saved music.')
+        const signIn = tile('alone', { title: 'Sign in with Google', sub: 'For your playlists and saved music', art: 'library' }, () => { location.href = SIGN_IN }), part = hub()
+        signIn.append(drawing('ahead'))
+        part.prepend(signIn)
+        $('list').replaceChildren(part)
+        return beat()
       }
-      $('tabs').replaceChildren(...chips(Object.keys(TABS), tab, library))
-      sorting = undefined
+      $('tabs').replaceChildren(...chips([...hasHub() ? ['Hub'] : [], ...Object.keys(TABS)], tab, library))
+      if (tab === 'Hub') {
+        viewing = {}
+        $('list').replaceChildren(hub())
+        return beat()
+      }
       if (tab === 'Playlists') {
         const plus = textButton('', () => newPlaylist(), 'plus')
         plus.innerHTML = ICONS.plus // the letter + would sit too low
@@ -3257,13 +3387,7 @@
       }
       const empty = `No saved ${tab.toLowerCase()} yet.`
       if (tab === 'Songs') return fill(TABS.Songs, empty, trackPages('Saved songs'))
-      let isFirst = tab === 'Playlists'
-      return fill(TABS[tab], empty, items => {
-        const cards = items.map(toCard).filter(card => card.id).map(card => cardRow(card, () => library(tab)))
-        const above = isFirst ? sessionRows() : []
-        isFirst = false
-        return above.length ? [...above, line('Playlists'), ...(cards.length ? cards : [line(empty)])] : cards
-      })
+      return fill(TABS[tab], empty, items => items.map(toCard).filter(card => card.id).map(card => cardRow(card, () => library(tab))))
     }
 
     let searchFor = 'Songs' // or another one of the filters
@@ -3363,6 +3487,7 @@
       drawLyrics()
       hideTip()
       hideAt()
+      beat()
     })
     document.addEventListener('contextmenu', event => event.preventDefault())
 

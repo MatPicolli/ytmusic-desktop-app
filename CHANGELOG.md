@@ -2,6 +2,14 @@
 
 The app shows this list under Settings, What's new, and in the question about a new version. Keep the form: `## version (date)`, then one `- ` for each change.
 
+## 0.8.8 (Dec 29, 2026)
+
+- The music suggestions have a tab of their own, the Hub, and the app opens on it. Your playlists have theirs, right next to it.
+- In the Hub, each kind of music is one line that says what is inside. A click unfolds it, so nothing is hidden to the side any more.
+- Daily mix and Never heard start playing with one click.
+- The Hub shows which of your friends are online and what they play. Quick join asks one of them to listen together.
+- Play, previous and next are in the same places on all round compact players: Circle and Vinyl now have them where the CD does.
+
 ## 0.8.7 (Dec 29, 2026)
 
 - The compact player has two more shapes: a CD and a vinyl record, with the cover on them. They turn while the song plays and come to a stop when you pause. The arm of the record moves inwards with the song.
