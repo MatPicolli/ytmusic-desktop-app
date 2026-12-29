@@ -1,6 +1,6 @@
 [package]
 name = "ytm-tray"
-version = "0.8.6"
+version = "0.8.6-2"
 edition = "2024"
 
 [build-dependencies]

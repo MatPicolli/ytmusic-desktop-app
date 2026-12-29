@@ -69,6 +69,7 @@
     },
     Library: {
       traySessions: ['Sessions', 1],
+      traySingles: ['Singles', 1],
       trayMostPlayed: ['Most played', 1],
       trayGenres: ['Genres', 1],
       traySuggestions: ['Suggestions', 1],
@@ -120,7 +121,8 @@
     trayGlass: 'Blurs what is behind the window',
     trayScale: 'As far as your screen has room',
     Library: 'What to show above your playlists.',
-    traySessions: 'Mixes, singles, and songs you never heard',
+    traySessions: 'Mixes, and songs you never heard',
+    traySingles: 'The newest ones of your artists. A click plays them',
     trayMostPlayed: 'What you play most in this app',
     trayGenres: 'Playlists for each genre',
     traySuggestions: 'Daily mix, new releases and charts',
@@ -168,6 +170,7 @@
   localStorage.trayStyle ??= localStorage.trayCrystal === '1' ? CRYSTAL : 0 // until 0.8.4 only that one could be chosen
   localStorage.trayCompactScale ??= option('trayScale') // until 0.8.1 it was the same for both
   for (const name of ['trayMostPlayed', 'trayGenres', 'traySuggestions']) localStorage[name] ??= option('traySessions') // until 0.8.2 it was for all of them
+  localStorage.traySingles ??= option('traySessions') // in 0.8.6 they were in there
 
   localStorage.traySongName ??= localStorage.trayStack === '1' ? 2 : localStorage.traySong ?? 1 // until 0.8.3 these were two
 
@@ -326,6 +329,7 @@
   .card div { min-width: 0 } .card :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .card b { font-size: 12.500px; font-weight: 500; line-height: 16px } .card small { font-size: 11.500px; line-height: 15px; opacity: .7 }
   .card > :is(img, i) { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 7px; object-fit: cover; background: var(--tint) }
   .mix { width: 92px; flex-direction: column; align-items: stretch; gap: 5px } .mix > :is(img, i) { width: 92px; height: 92px; border-radius: 9px } .mix svg { width: 36px; height: 36px; opacity: .75 }
+  .single { position: relative } .single > span { position: absolute; top: 65px; right: 5px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; background: #000a } .single span svg { width: 13px; height: 13px; opacity: 1 } .single:hover > span { background: var(--accent) } .single[aria-busy] { opacity: .5 }
   .top { max-width: 150px } .top small svg { width: 11px; height: 11px; margin-right: 3px; vertical-align: -1px; color: #f97316 }
   .genre { position: relative; width: 98px; height: 58px; padding: 0 9px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--genre) 45%, transparent); background: linear-gradient(135deg, color-mix(in srgb, var(--genre) 50%, var(--bg)), color-mix(in srgb, var(--genre) 14%, var(--bg))) }
   .genre:hover { background: color-mix(in srgb, var(--genre) 50%, var(--bg)) } .genre > i { position: absolute; right: 3px; bottom: 3px; background: none; opacity: .3 } .genre svg { width: 32px; height: 32px } .genre div { z-index: 1 }
@@ -370,7 +374,7 @@
   .chess.compact #ring { background: repeating-linear-gradient(90deg, var(--dark) 0 calc(var(--bar, 242) / 8 * 1px), var(--light) 0 calc(var(--bar, 242) / 4 * 1px)); box-shadow: 0 0 0 2px var(--frame) } .chess.compact #ring :is(.played, .hit) { stroke-width: calc(var(--bar, 242) / 8 * 1px); transform: scaleY(calc(160 / var(--bar, 242))); transform-origin: 0 10px } /* as wide as a square, and as high as the row */
   .chess #previous path, .chess #next path { d: path("${PIECES.knight}") } .chess #square path { d: path("${PIECES.pawn}"); fill: currentColor; stroke: none } .chess #next path { transform: matrix(-1, 0, 0, 1, 24, 0) } .chess:not(.compact) :is(#previous, #next) svg { width: 34px; height: 34px }
   .chess .mix > i path { d: path("${PIECES.knight}"); fill: currentColor; stroke: none } .chess .top small path { d: path("${PIECES.queen}") }
-  ${Object.entries({ Playlists: 'rook', Songs: 'pawn', Albums: 'bishop', Artists: 'king', Sessions: 'knight', 'Most played': 'queen', Genres: 'bishop', Suggestions: 'rook' }).map(([name, piece]) => `[data-name="${name}"] { --piece: ${mask(piece)} }`).join(' ')}
+  ${Object.entries({ Playlists: 'rook', Songs: 'pawn', Albums: 'bishop', Artists: 'king', Sessions: 'knight', Singles: 'pawn', 'Most played': 'queen', Genres: 'bishop', Suggestions: 'rook' }).map(([name, piece]) => `[data-name="${name}"] { --piece: ${mask(piece)} }`).join(' ')}
   .chess :is(nav [data-name]:not(:has(svg)), .shelf > .option > span, .note)::before { content: ""; flex: none; width: var(--wide, 15px); height: var(--wide, 15px); background: currentColor; mask: var(--piece) center / contain no-repeat }
   .chess .shelf > .option > span { display: flex; align-items: center; gap: 7px } .chess .note { --piece: ${mask('king')}; --wide: 48px } .chess .note::before { display: block; margin: 0 auto 14px; opacity: .3 }
   .chess nav:has([data-name]) { gap: 4px } .chess nav [data-name] { padding: 0 7px; font-size: 12px; gap: 4px }
@@ -860,17 +864,17 @@
       if (tellHost('all', some)) return toast(`Sent ${some.length} songs to ${room.partner.name}`)
       playFrom(tracks, shuffle ? Math.floor(Math.random() * tracks.length) : 0, name)
     }
-    /** `start` is a song, or the `{ radio, title }` of a playlist. `quiet` leaves the view as it is, because the other person asked for it. */
-    async function startRadio(start, quiet) {
+    /** `start` is a song, or the `{ radio, title }` of a playlist. `quiet` leaves the view as it is, because the other person asked for it. `anyway` plays the song also without songs like it. */
+    async function startRadio(start, quiet, anyway) {
       if (start.id && tellHost('radio', start)) return
       const mine = ++started
       try {
         const known = new Set([start.id])
         const unknown = songs => songs.filter(song => !known.has(song.id) && known.add(song.id))
-        let { tracks, token } = await radioPage(start)
+        let { tracks, token } = await radioPage(start).catch(error => { if (anyway) return { tracks: [] }; throw error })
         if (mine !== started) return
         tracks = [...(start.id ? [{ ...start, added: false }] : []), ...unknown(tracks)]
-        if (tracks.length < 2) return toast(`There is no radio for "${start.title}"`)
+        if (tracks.length < 2 && !anyway) return toast(`There is no radio for "${start.title}"`)
         if (isGuest()) return playAll(tracks) // only for a playlist, which the host may not be able to open
         playFrom(tracks, 0, `Radio: ${start.title}`, start.id && current()?.id === start.id && isPlaying())
         if (!quiet) show('player')
@@ -892,6 +896,7 @@
           } catch {} // the next song tries again
           loading = false
         }
+        if (tracks.length < 2) more() // a single alone has no next song
       } catch (error) {
         toast(`Couldn't start the radio. ${error.message}`)
       }
@@ -2928,7 +2933,7 @@
         ...artists.map(([artist, id], n) => get({ browseId: id }).then(page => {
           // Some are there twice, with another id.
           singles[n] = albumsOf(page).filter(({ sub }) => /^Single\b/.test(sub)).filter(({ title }, i, all) => all.findIndex(card => card.title === title) === i)
-            .slice(0, 2).map(card => ({ ...card, sub: `Single \u2022 ${artist}` }))
+            .slice(0, 3).map(card => ({ ...card, sub: artist }))
           return cardsOf(find(page, 'musicCarouselShelfRenderer').find(({ header }) => text(header?.musicCarouselShelfBasicHeaderRenderer?.title) === 'Featured on'))
         })),
       ])
@@ -2945,7 +2950,7 @@
       const rest = once(home).filter(({ id }) => id.startsWith('VLRD') && !best.some(card => card.id === id)).sort((a, b) => isOwn(b) - isOwn(a)).slice(0, 5)
       const cards = [...best, ...charts.slice(0, 2).map(card => ({ ...card, sub: 'Worldwide' })), ...rest.map(card => ({ ...card, sub: isOwn(card) ? 'For you' : 'Suggested' }))]
         .map(({ id, title, sub, thumb }) => ({ id, title, sub, thumb }))
-      return { cards, singles: once([0, 1].flatMap(i => singles.flatMap(own => own[i] ?? []))).slice(0, 6), genres: sortGenres(genres, pages.flatMap((cards, n) => cards.map(({ title }) => [title, artists[n][0]]))), isWhole }
+      return { cards, singles: once([0, 1, 2].flatMap(i => singles.flatMap(own => own[i] ?? []))), genres: sortGenres(genres, pages.flatMap((cards, n) => cards.map(({ title }) => [title, artists[n][0]]))), isWhole }
     }
     /** The radios of these songs, in turns: the first song of each, then the second ones, and so on. */
     async function mixOf(starts) {
@@ -3045,11 +3050,27 @@
       }
       return element
     }
+    /** Plays the first song of a single, and then songs like it. */
+    async function playSingle({ id, title }, card) {
+      listen()
+      const mine = ++started // of two quick clicks, the last one counts
+      card.setAttribute('aria-busy', true)
+      await attempt(async () => {
+        const tracks = []
+        await browse(id, (items, header) => { tracks.push(...items.map(item => toTrack(item, header)).filter(track => track.id)) })
+        if (!tracks.length) throw new Error(`"${title}" can't be played here.`)
+        if (mine !== started) return // something else was started meanwhile
+        const [song] = tracks
+        if (!song.links.some(isAlbum)) song.links.push([title, id])
+        await startRadio(song, false, true)
+      })
+      card.removeAttribute('aria-busy')
+    }
     let sessionsSoon // while they load
     /** What is above the playlists, or nothing. It shows what was found last time until there is something newer. */
     function sessionRows() {
       const showMost = () => openMix('Most played', async () => mostPlayed())
-      const all = { traySessions: shelf('Sessions'), trayMostPlayed: shelf('Most played', showMost), trayGenres: shelf('Genres'), traySuggestions: shelf('Suggestions') }
+      const all = { traySessions: shelf('Sessions'), traySingles: shelf('Singles'), trayMostPlayed: shelf('Most played', showMost), trayGenres: shelf('Genres'), traySuggestions: shelf('Suggestions') }
       const shown = Object.keys(all).filter(name => option(name))
       if (!shown.length) return []
       listen()
@@ -3062,9 +3083,16 @@
         const mixes = cards.filter(card => !isWorld(card))
         put('traySessions', () => [
           ...(heard.length ? [shelfCard('mix', { title: 'Never heard', sub: 'New, in your style', art: drawing('unheard') }, () => openMix('Never heard', unheard))] : []),
-          // In turns, so that both are there without scrolling.
-          ...[...mixes.flatMap((mix, i) => [mix, ...singles.slice(i, i + 1)]), ...singles.slice(mixes.length)].map(item => card('mix', item)),
+          ...mixes.map(item => card('mix', item)),
         ])
+        put('traySingles', () => singles.map(single => {
+          const element = shelfCard('mix', single, () => playSingle(single, element)), sign = document.createElement('span')
+          element.classList.add('single')
+          element.title = `Play ${single.title}`
+          sign.innerHTML = ICONS.play
+          element.append(sign)
+          return element
+        }))
         put('trayMostPlayed', () => top.length < 3 ? [] : top.slice(0, 20).map((song, i) => shelfCard('top', { ...song, sub: [drawing('flame'), `${song.plays} ${song.plays === 1 ? 'play' : 'plays'}`] }, () => {
           playFrom(top, i, 'Most played')
           show('player')
@@ -3088,7 +3116,7 @@
       }
       draw(isOurs ? saved : { cards: [], singles: [], genres: [] })
       // Six hours, or at once when there are artists to go by for the first time. The most played ones are only on this PC.
-      const isOld = !isOurs || Date.now() - saved.at > 6 * 3600e3 || !saved.byArtists && artists.length
+      const isOld = !isOurs || Date.now() - saved.at > 6 * 3600e3 || !saved.byArtists && artists.length || saved.singles.some(({ sub }) => sub.startsWith('Single \u2022')) // as 0.8.6 had them, fewer
       const refresh = () => {
         sessionsSoon ??= findSessions(artists).finally(() => { sessionsSoon = undefined })
         sessionsSoon.then(({ isWhole, ...found }) => {

@@ -2,6 +2,10 @@
 
 The app shows this list under Settings, What's new, and in the question about a new version. Keep the form: `## version (date)`, then one `- ` for each change.
 
+## 0.8.6-2 (Dec 29, 2026)
+
+- Singles have a row of their own under Sessions, with more of them. A click plays the song, and then songs like it. Settings can hide the row.
+
 ## 0.8.6 (Dec 29, 2026)
 
 - The compact player has two new shapes, Square and Circle, with the cover behind everything. Choose one in Settings, under the compact player. During an ad it is wide, to have room for it.

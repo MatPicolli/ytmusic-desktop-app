@@ -4112,7 +4112,7 @@ dependencies = [
 
 [[package]]
 name = "ytm-tray"
-version = "0.8.6"
+version = "0.8.6-2"
 dependencies = [
  "open",
  "tauri",
