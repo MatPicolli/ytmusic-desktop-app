@@ -40,6 +40,12 @@
     recent: icon('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3.500 2', LINE),
     compact: icon('M4 5h16v14H4zM12 12.500h4.500v3H12z', LINE),
     expand: icon('M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7', LINE),
+    shape: icon('M4 4h11v11H4zM15 9.200a5.800 5.800 0 1 1-5.800 5.800', LINE),
+    wide: icon('M3 7h18v10H3z', LINE),
+    tile: icon('M5 5h14v14H5z', LINE),
+    circle: icon('M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z', LINE),
+    cd: icon('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM6.500 12A5.500 5.500 0 0 1 12 6.500', LINE),
+    vinyl: icon('M16.500 4.200a9 9 0 1 0 3.700 4.100M11.500 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM11.500 12h.01M20.500 3v7l-3.500 5', LINE),
     pin: icon('M9 4h6l-1 6 3 3H7l3-3zM12 13v7', LINE),
     options: icon('M4 8h8M17 8h3M4 16h3M12 16h8M14.500 5.500v5M9.500 13.500v5', LINE),
     square: icon('M4 4h16v16H4zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', LINE),
@@ -75,7 +81,7 @@
       traySuggestions: ['Suggestions', 1],
     },
     'Compact player': {
-      trayCompactShape: ['Shape', 0, ['Wide', 'Square', 'Circle']],
+      trayCompactShape: ['Shape', 0, ['Wide', 'Square', 'Circle', 'CD', 'Vinyl']],
       trayCompactScale: ['Size', 2, SCALES],
       trayFade: ['Fade text and buttons (%)', 60, 0, 100],
       trayWave: ['Wavy progress line', 0],
@@ -127,7 +133,8 @@
     trayGenres: 'Playlists for each genre',
     traySuggestions: 'Daily mix, new releases and charts',
     'Compact player': 'The small window with the cover behind the buttons.',
-    trayCompactShape: 'With an ad it is always wide, to have room for it',
+    trayCompactShape: 'Its own button changes it too. With an ad it is always wide',
+    trayWave: 'Not on the CD and the vinyl record',
     trayFade: 'While the mouse is away. 0: not at all, 100: only the cover is left',
     'Mini-player': 'The strip on the taskbar while the window is closed.',
     trayStripStyle: 'Color: buttons under the mouse',
@@ -387,6 +394,7 @@
   #menu, #ask { border: 1px solid var(--line); border-radius: 14px; background: var(--bg); color: inherit; box-shadow: 0 6px 24px #0004 }
   #menu { inset: auto; margin: 0; padding: 6px; max-width: 280px; max-height: min(320px, 100vh - 24px); overflow-y: auto; scrollbar-width: thin }
   #menu button { width: 100%; padding: 0 12px; display: block; line-height: 36px; border-radius: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  #menu.icons:popover-open { display: flex; gap: 2px } #menu.icons button { width: 38px; padding: 0; display: grid } #menu.icons [aria-pressed=true] { background: var(--tint); color: var(--accent) }
   #ask { margin: auto; width: 290px; padding: 20px } #ask::backdrop { background: #0006; border-radius: var(--round, 34px) }
   #question { outline: none; white-space: pre-line; max-height: 55vh; overflow-y: auto; scrollbar-width: thin } #ask p { line-height: 1.5; overflow-wrap: anywhere } #ask div { display: flex; justify-content: end; gap: 8px; margin-top: 18px }
   #ask button { background: var(--tint) } #ask #yes, .strong { background: var(--ink) !important; color: var(--bg) }
@@ -396,7 +404,7 @@
   #at { position: absolute; z-index: 2; pointer-events: none; padding: 3px 8px; border-radius: 8px; background: var(--ink); color: var(--bg); font-size: 12px; font-variant-numeric: tabular-nums }
   #tip * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } #tip b { font-weight: 500 } #tip small { opacity: .7 }
   /* The compact player: the same buttons in three rows, in front of the cover. main.rs has the size of its window. */
-  body:not(.playing) #compact { display: none }
+  :is(body:not(.playing), :root:not(.compact), .ad) #shape, body:not(.playing) #compact { display: none }
   .compact body { position: relative; isolation: isolate } .compact body { cursor: move }
   .compact header { gap: 4px; padding: 8px 14px 0 } .compact h1 { font-size: 12px; opacity: .7 }
   .compact :is(#swap, #words, #lyrics, #more, #square, #visualizer) { display: none }
@@ -410,8 +418,8 @@
   .compact #times span { color: inherit } .compact #player:has(#level:not([hidden])) #times { display: none }
   .compact #like { order: 9 } .compact #repeat { order: 10 } .compact #queue { order: 11 } .compact #volume { order: 12 }
   /* Without the mouse, what is in front of the cover steps back. Not opacity, which some of it has already. */
-  .compact :is(header, .circle header > *, .names, .controls > *, #times, #level, #ring, #wave) { transition: filter .15s, background-color .15s, color .15s, opacity .15s }
-  .compact:not(.ad) body:not(:hover, :has(:focus-visible)) :is(header, .circle header > *, .names, .controls > *, #times, #level, #ring, #wave) { filter: opacity(calc(1 - var(--fade))); transition: filter .4s .3s }
+  .compact :is(header, .circle header > *, .names, .controls > *, #times, #level, #ring, #wave, #bent) { transition: filter .15s, background-color .15s, color .15s, opacity .15s }
+  .compact:not(.ad) body:not(:hover, :has(:focus-visible)) :is(header, .circle header > *, .names, .controls > *, #times, #level, #ring, #wave, #bent) { filter: opacity(calc(1 - var(--fade))); transition: filter .4s .3s }
   .compact:not(.ad) body:not(:hover, :has(:focus-visible)) #cover { --seen: var(--fade); transition: opacity .4s .3s }
   .compact #words { transition: none } /* it would cover the buttons while it fades */
   .compact #cover:has(#visual:not([hidden])) { opacity: calc(.16 + .84 * var(--seen, 0)) !important } /* it moves behind the words */
@@ -427,11 +435,34 @@
   /* The small buttons are along the edge, --at this angle from the top. */
   .circle header { display: contents } .circle body.playing #player { display: block; padding: 0 } .circle :is(header > *, .names, .controls > *, #times, #level) { position: absolute }
   .circle :is(header button, .controls > *) { width: 34px; min-width: 0; height: 34px; left: calc(50% - 17px + sin(var(--at)) * 131px); top: calc(50% - 17px - cos(var(--at)) * 131px) }
-  .circle #close { --at: -46deg } .circle #compact { --at: 36deg } .circle #pin { --at: 57deg } .circle #shuffle { --at: 221.5deg } .circle #dislike { --at: 205deg } .circle #like { --at: 188.3deg } .circle #repeat { --at: 171.7deg } .circle #queue { --at: 155deg } .circle #volume { --at: 138.5deg }
+  .circle #close { --at: -57deg } .circle #shape { --at: -36deg } .circle #compact { --at: 36deg } .circle #pin { --at: 57deg } .circle #shuffle { --at: 221.5deg } .circle #dislike { --at: 205deg } .circle #like { --at: 188.3deg } .circle #repeat { --at: 171.7deg } .circle #queue { --at: 155deg } .circle #volume { --at: 138.5deg }
   .circle h1 { left: 95px; right: 95px; top: 20px } .circle .names { left: 82px; right: 82px; top: 62px; width: auto } .circle header > * { z-index: 1 } .circle #disc { margin: 217px auto 0 } .circle :is(#times, #level) { left: calc(50% - 48px); top: 240px }
   .circle #play { width: 70px; height: 70px; left: calc(50% - 35px); top: calc(50% - 35px); box-shadow: 0 0 0 8px color-mix(in srgb, var(--ink) 24%, transparent) } .circle #play svg { width: 34px; height: 34px }
   .circle :is(#previous, #next) { width: 36px; height: 36px; top: 209px; left: calc(50% - 132px) } .circle #next { left: calc(50% + 96px) }
   .circle body { background-color: var(--bg) } /* Windows can only blur behind a rectangle */
+  /* A CD and a vinyl record: circles that turn, see turn(). Dark in every theme, like the real ones, and the hole of the CD goes through the window. */
+  #arm, #bent { display: none } :root.disc { --bg: #0c0d10; --ink: #fff; --accent: #f59e42; --tint: #ffffff24; --line: #ffffff4d }
+  .disc body { background: none; border-color: transparent } .disc #disc { position: absolute; inset: 0; width: auto; height: auto; margin: 0; pointer-events: none } .disc #ring { position: absolute } .disc #ring .hit { stroke-width: 20 }
+  .disc #cover { opacity: 1 !important; overflow: visible } .disc #cover::after { content: ""; position: absolute; inset: 0; border-radius: 50% }
+  .disc #pictures { border-radius: 50%; will-change: rotate } .disc #pictures img { border-radius: 50% }
+  .disc :is(header button, .controls > *) { left: calc(50% - 17px + sin(var(--at)) * 141px); top: calc(50% - 17px - cos(var(--at)) * 141px) }
+  .disc #play { width: 44px; height: 44px; left: calc(50% - 22px); box-shadow: 0 1px 6px #0009 } .disc #play svg { width: 24px; height: 24px }
+  .disc #bent { display: block; position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--ink); font-size: 12px; text-anchor: middle; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: #0009; stroke-width: 2.5px; stroke-linejoin: round } #bent path { fill: none; stroke: none }
+  .disc #player:has(#level:not([hidden])) #under ~ text + text { display: none } .disc :is(h1, #times) { color: transparent; text-shadow: none } .disc #times span { visibility: hidden } .disc #level { width: 72px; left: calc(50% - 36px); top: 243px }
+  .cd #cover { background: radial-gradient(circle, #0000 128px, #0006 130px, #0000 134px 154px, #ffffff59 157px, #0003 159px), conic-gradient(from 20deg, #69727e, #57606b 40deg, #5d7a78 70deg, #565f6a 100deg, #6a6484 150deg, #59616c 190deg, #6f7884 220deg, #56616b 260deg, #6d6480 300deg, #5a7577 330deg, #69727e); mask: radial-gradient(circle, #0000 19.500px, #000 20.500px) }
+  .cd #pictures { inset: 30px }
+  /* The light on it stays where it is while the disc turns. */
+  .cd #cover::after { background: radial-gradient(circle, #fff9 20px 21.500px, #ffffff2e 22.500px 30px, #fff8 31px, #ffffff26 32px 39px, #0006 40px, #fff9 41px 42px, #0000 43px 126px, #fff6 129px, #0000 131px),
+    conic-gradient(from 28deg, #0000, #ff9ad52b 9deg, #fff29a30 16deg, #8dffd62e 23deg, #8cb8ff2b 30deg, #0000 42deg 176deg, #8cb8ff26 187deg, #8dffd629 194deg, #fff29a2b 201deg, #ff9ad526 208deg, #0000 220deg) }
+  .cd #play { top: 202px } .cd :is(#previous, #next) { top: 206px; left: calc(50% - 70px) } .cd #next { left: calc(50% + 34px) } .cd .names { left: 72px; right: 72px; top: 66px }
+  :root.vinyl { --ink: #f7efdc }
+  .vinyl #cover { background: conic-gradient(from 22deg, #0000, #ffffff30 14deg, #0000 34deg 172deg, #ffffff26 194deg, #0000 216deg), radial-gradient(circle, #0b0b0c 68px, #1b1b1e 69px 76px, #0000 77px 98px, #060607 99px 100px, #0000 101px 121px, #060607 122px 123px, #0000 124px 154px, #2c2c30 156px, #0a0a0b 159px),
+    repeating-radial-gradient(circle, #17171a 0 1.500px, #242428 2.250px, #17171a 3px) }
+  .vinyl #cover::after { background: radial-gradient(circle, #e8e8ea 1.500px, #8b8d93 3.500px, #26272a 4.500px, #0000 5.500px 66px, #0008 68px, #0000 69px) }
+  .vinyl #pictures { inset: 92px } .vinyl #play { top: 184px } .vinyl :is(#previous, #next) { top: 142px; left: calc(50% - 126px) } .vinyl #next { left: calc(50% + 90px) } .vinyl .names { left: 86px; right: 86px; top: 38px }
+  .vinyl #arm { display: block; position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-linecap: round; filter: drop-shadow(-2px 3px 2px #000a) }
+  #arm circle { fill: #2b2d31; stroke: #6d7178 } #arm circle:last-child { fill: #b9bec6; stroke: none } #arm path { stroke: #c3c8cf; stroke-width: 4 } #arm path:nth-child(2) { stroke: #34363b; stroke-width: 12; stroke-linecap: butt } #arm path:nth-child(3) { stroke: #3a3c42; stroke-width: 11; stroke-linecap: butt }
+  #arm g { transform-origin: 301px 118px; rotate: var(--arm, -9deg); transition: rotate .6s ease-in-out }
   .circle #toast { left: 52px; right: 52px; bottom: 56px } .circle #ask { width: 226px; padding: 14px } .circle #question { max-height: 136px }
   /* While YouTube plays an ad, its player is in front of the cover. The compact window makes room for it. */
   .ad :is(#ring, #wave, #visual, #words) { display: none !important }
@@ -440,15 +471,18 @@
   [hidden] { display: none !important }
 </style></head>
 <body>
-  <header>${button('close', 'Close to tray')}<h1 id="heading">Library</h1>${button('compact', 'Compact player', 'soft')}${button('pin', 'Detach, to move the window freely', 'soft')}${button('swap', 'Library')}</header>
+  <header>${button('close', 'Close to tray')}<h1 id="heading">Library</h1>${button('shape', 'Shape', 'soft')}${button('compact', 'Compact player', 'soft')}${button('pin', 'Detach, to move the window freely', 'soft')}${button('swap', 'Library')}</header>
   <main id="player">
     <div class="names"><h2 id="title"></h2><button type="button" class="artist" id="artist" title="Songs and albums by this artist"></button></div>
     <button type="button" id="times" title="Switch between total and remaining time"></button>
     <div id="disc">
-      <div id="cover"><div id="pictures"><img id="art" alt=""></div><canvas id="visual" title="Next style" hidden></canvas><svg id="match" viewBox="0 0 192 192" role="img"></svg></div>
+      <div id="cover"><div id="pictures"><img id="art" alt=""></div><canvas id="visual" title="Next style" hidden></canvas><svg id="match" viewBox="0 0 192 192" role="img"></svg>
+        <svg id="arm" viewBox="0 0 320 320"><circle cx="301" cy="118" r="10"/><g><path d="M302 100v18q2 44-13 78l-17 32"/><path d="M302 97v10"/><path d="M275 222l-8 15"/></g><circle cx="301" cy="118" r="4"/></svg></div>
       <div id="wave"><svg><path d="M-8 10q5 -6 10 0${'t10 0'.repeat(29)}"/></svg></div>
       <svg id="ring" viewBox="0 0 320 320" role="slider" tabindex="0" aria-label="Position in song" aria-valuemin="0">
         <path class="track" pathLength="1" stroke-dasharray="1 2"/><path class="played" pathLength="1" stroke-dasharray="1 2"/><path class="hit"/><circle r="8"/><path class="piece"/></svg>
+      <svg id="bent" viewBox="0 0 320 320" aria-hidden="true"><path id="over" d="M89.500 37.900A141 141 0 0 1 230.500 37.900"/><path id="under" d="M102 242.700A101 101 0 0 0 218 242.700"/>
+        <text><textPath href="#over" startOffset="50%"/></text><text><textPath href="#under" startOffset="50%"/></text></svg>
       <div id="words" tabindex="0" aria-label="Lyrics" hidden></div>
     </div>
     <div class="controls">${button('dislike', 'Dislike', 'soft')}${button('previous', 'Previous')}${button('play', 'Play')}${button('next', 'Next')}${button('like', 'Like', 'soft')}</div>
@@ -660,6 +694,8 @@
   const BARS = [242, 290, 184] // how long the line of the compact player is, in each of its shapes
   // Through the middle of the squares: along the edge of the board, clockwise from right of the top's middle.
   const EDGE = 'M180 20H300V300H20V20H140'
+  const BOW = 'M82.200 243.400A114 114 0 0 0 237.800 243.400' // the line on a disc, along its edge
+  const TURNS = { cd: 4800, vinyl: 1800 } // milliseconds for one turn: 33 1/3 a minute for the record, and a CD much slower than a real one, to see its cover
   const STEPS = 756 // about one per pixel, and 28 for each move on EDGE, 108 on the line of the compact player
 
   function start() {
@@ -1166,7 +1202,7 @@
     }
     /** Also when paused: draws again after something about it changed. */
     function redrawVisual() {
-      const on = localStorage.trayVisual === '1'
+      const on = localStorage.trayVisual === '1' && !disc() // a disc shows its cover
       $('visual').hidden = !on
       press('visualizer', on)
       resting = 0
@@ -1184,12 +1220,14 @@
 
     // ---------- player view ----------
 
-    const isChess = () => option('trayStyle') === CHESS
+    const isChess = () => option('trayStyle') === CHESS && !disc() // a disc looks the same in every style
     const isMatch = () => isChess() && !compact && localStorage.trayMatch !== '0'
     const isSquare = () => isChess() || localStorage.traySquare === '1'
     /** Which shape the compact player has now: 0 wide, 1 square, 2 circle. */
     let toldGlass = ''
-  const shape = () => compact && !ad ? option('trayCompactShape') : 0
+  const shape = () => compact && !ad ? Math.min(2, option('trayCompactShape')) : 0
+    /** And which disc that circle is, if it is one. */
+    const disc = () => compact && !ad && ['cd', 'vinyl'][option('trayCompactShape') - 3] || ''
     let ringPoints
     function drawShape() {
       const square = isSquare(), bar = BARS[shape()], track = $('ring').querySelector('.track')
@@ -1197,9 +1235,9 @@
       $('square').title = $('square').ariaLabel = isChess() ? 'Chess match in place of the cover' : 'Square cover'
       if (!$('disc').classList.toggle('match', isMatch())) $('cover').title = ''
       $('disc').classList.toggle('square', square && !compact)
-      $('ring').setAttribute('viewBox', compact ? `0 0 ${bar} 20` : '0 0 320 320')
+      $('ring').setAttribute('viewBox', compact && !disc() ? `0 0 ${bar} 20` : '0 0 320 320')
       const inset = isChess() ? bar / 16 : 10 // to the middle of the first of its eight squares
-      const line = compact ? `M${inset} 10H${bar - inset}` : isMatch() ? FRAME : isChess() ? EDGE : square ? SQUARE : ROUND
+      const line = disc() ? BOW : compact ? `M${inset} 10H${bar - inset}` : isMatch() ? FRAME : isChess() ? EDGE : square ? SQUARE : ROUND
       for (const path of $('ring').querySelectorAll('path:not(.piece)')) path.setAttribute('d', line)
       const length = track.getTotalLength()
       ringPoints = Array.from({ length: STEPS + 1 }, (_, i) => track.getPointAtLength(length * i / STEPS))
@@ -1241,6 +1279,42 @@
       if ($('cover').title !== name) $('match').ariaLabel = $('cover').title = name
     }
 
+    let spin, spun = '', speed = 0, gaining // the turning of the disc, for which of them, how fast it is now, and what changes that
+    /** Turns the CD or the record while the song plays. Like real ones, they take a moment to start and to stop, and the arm of the record moves inwards with the song. */
+    function turn(f) {
+      const kind = disc()
+      if (spun !== kind) {
+        spun = kind
+        speed = 0
+        spin?.cancel()
+        spin = kind ? $('pictures').animate({ rotate: ['0deg', '360deg'] }, { duration: TURNS[kind], iterations: Infinity, easing: `steps(${Math.round(TURNS[kind] / 40)})` }) : undefined
+        spin?.pause()
+      }
+      if (kind) $('arm').style.setProperty('--arm', isPlaying() ? `${(f * 18).toFixed(1)}deg` : '-9deg')
+      if (kind && !gaining) gain()
+    }
+    function gain() {
+      const to = Number(spin !== undefined && isPlaying() && !calm.matches)
+      gaining = undefined
+      if (!spin || speed === to) return
+      speed = Math.min(1, Math.max(0, speed + (to ? .1 : -.1)))
+      if (speed < .05) { speed = 0; spin.pause() }
+      else {
+        if (speed > .95) speed = 1
+        spin.playbackRate = speed
+        spin.play()
+      }
+      gaining = setTimeout(gain, 70)
+    }
+    /** What the disc has written along its edge and above its line: those two can't be bent themselves. */
+    function bend() {
+      if (!disc()) return
+      const [over, under] = $('bent').querySelectorAll('textPath')
+      under.textContent = $('times').textContent
+      if (over.dataset.words === $('heading').textContent) return
+      let words = over.dataset.words = over.textContent = $('heading').textContent
+      while (words && over.getComputedTextLength() > 132) over.textContent = `${words = words.slice(0, -1).trimEnd()}\u2026`
+    }
     function drawProgress() {
       if (document.hidden) return
       if (isPlaying()) resting = 0
@@ -1257,6 +1331,7 @@
       dot.setAttribute('cy', y)
       dot.style.setProperty('--rise', `${rise(step)}px`)
       dot.style.animationDelay = `${step * -60}ms`
+      turn(exact)
       if (isMatch()) drawMatch(f)
       else if (isChess()) standOn({ x, y }, f === 1)
       $('ring').setAttribute('aria-valuemax', Math.round(duration))
@@ -1266,6 +1341,7 @@
       other.textContent = clock(countdown ? Math.max(0, duration - time) : duration)
       if (ad) $('times').textContent = 'Ad'
       else $('times').replaceChildren(clock(time), countdown ? '  |  ' : '  /  ', other)
+      bend()
       const label = isPlaying() ? 'Pause' : 'Play'
       if ($('play').title !== label || !$('play').dataset.drawn) {
         $('play').dataset.drawn = true
@@ -1307,7 +1383,7 @@
       if (running) old.querySelector('.belt').getAnimations()[0].currentTime = running.currentTime
       old.animate([{}, { opacity: 0, translate: `${way}px 0` }], SWIPE).onfinish = () => old.remove()
       names.animate([{ opacity: 0, translate: `${-way}px 0` }, {}], SWIPE)
-      if (oldArt) return
+      if (oldArt || disc()) return // the picture on a disc turns, so it can't move aside
       oldArt = $('art').cloneNode()
       oldArt.removeAttribute('id')
       Object.assign(oldArt.style, { position: 'absolute', inset: 0 })
@@ -1545,8 +1621,6 @@
       document.documentElement.classList.toggle('zoom', option('trayZoom') === 1)
       const style = option('trayStyle'), songName = option('traySongName')
       document.documentElement.classList.toggle('crystal', style === CRYSTAL)
-      document.documentElement.classList.toggle('chess', style === CHESS)
-      document.documentElement.classList.toggle('wavy', option('trayWave') === 1 && style !== CHESS)
       document.documentElement.style.setProperty('--fade', option('trayFade') / 100)
       drawAccent()
       applyShape()
@@ -1560,6 +1634,11 @@
       const looks = document.documentElement.classList, style = option('trayStyle'), glass = shape() !== 2 && (style ? style === CRYSTAL : option('trayGlass') === 1)
       looks.toggle('tile', shape() === 1)
       looks.toggle('circle', shape() === 2)
+      looks.toggle('disc', disc() !== '')
+      looks.toggle('cd', disc() === 'cd')
+      looks.toggle('vinyl', disc() === 'vinyl')
+      looks.toggle('chess', isChess())
+      looks.toggle('wavy', option('trayWave') === 1 && !isChess() && !disc())
       looks.toggle('glass', glass)
       const look = `${Number(glass)}${option('trayDark')}`
       if (look !== toldGlass) tellApp('glass', toldGlass = look) // only then: starting the blur again while the window changes its size can stop it
@@ -1748,6 +1827,19 @@
       screensGroup.hidden = all.length < 2
     }
     $('compact').onclick = () => setCompact(!compact)
+    $('shape').onclick = () => {
+      const names = OPTIONS.trayCompactShape[2]
+      openMenu($('shape'), names.map((name, i) => [name, () => setShape(i)]), ['wide', 'tile', 'circle', 'cd', 'vinyl'].map(name => ICONS[name]), option('trayCompactShape'))
+    }
+    function setShape(i) {
+      if (i === option('trayCompactShape')) return
+      localStorage.trayCompactShape = i
+      hideTip()
+      hideAt()
+      appear(document.body, '0 0')
+      applyShape()
+      applyPin(localStorage[placeName()])
+    }
     document.body.onpointerdown = event => {
       const handle = event.target.closest(compact ? 'body' : 'header')
       if (event.button === 0 && handle && !event.target.closest('button, input, #ring, #ask') &&
@@ -1817,14 +1909,20 @@
     // ---------- menus and questions ----------
 
     /** `entries` are pairs of a label and what it does. */
-    function openMenu(anchor, entries) {
+    /** With `icons`, one for each entry, they are side by side in the middle, and `now` is the pressed one. */
+    function openMenu(anchor, entries, icons, now) {
       const menu = $('menu'), box = anchor.getBoundingClientRect()
-      menu.replaceChildren(...entries.map(([label, action]) => textButton(label, () => { menu.hidePopover(); action() })))
+      menu.replaceChildren(...entries.map(([label, action], i) => {
+        const entry = textButton(label, () => { menu.hidePopover(); action() })
+        if (icons) Object.assign(entry, { innerHTML: icons[i], title: label, ariaLabel: label, ariaPressed: i === now })
+        return entry
+      }))
+      menu.classList.toggle('icons', Boolean(icons))
       menu.showPopover()
       menu.scrollTop = 0
-      menu.style.left = `${Math.max(12, Math.min(box.right, innerWidth - 12) - menu.offsetWidth)}px`
+      menu.style.left = `${icons ? (innerWidth - menu.offsetWidth) / 2 : Math.max(12, Math.min(box.right, innerWidth - 12) - menu.offsetWidth)}px`
       menu.style.top = `${Math.max(12, Math.min(box.bottom + 4, innerHeight - 12 - menu.offsetHeight))}px`
-      menu.firstChild.focus()
+      menu.children[now ?? 0].focus()
     }
     /** `remove` is the entry that takes the song out of the list it is in, if it can. */
     function songMenu(anchor, track, remove) {
@@ -2690,8 +2788,8 @@
       const playing = document.body.classList.contains('playing'), small = compact
       compact = false // so that show() leaves the window as it is
       draw()
+      compact = small // before the player shows, which looks different on a disc
       if (playing) show('player')
-      compact = small
     }
     async function open(id, name, back) {
       show('browse', name)
@@ -3304,17 +3402,24 @@
         if (viewing === mine) note("Couldn't load the list from GitHub.", 'Try again', again)
       }
     }
+    /** The newest of the versions that `read` finds in GitHub's list of releases, as { version, tag }. */
+    const newestOf = (releases, read) => releases.flatMap(release => read(release).map(name => ({ version: /^(?:YTM\.Tray_|v)?(\d+\.\d+\.\d+(?:-\d+)?)(?:_x64-setup\.exe)?$/.exec(name)?.[1], tag: release.tag_name })))
+      .filter(({ version }) => version).sort((a, b) => rank(b.version) - rank(a.version))[0]
     /** Asks once each time the app starts. The version is in the installer's name, like "YTM.Tray_0.4.5_x64-setup.exe" or "YTM.Tray_0.8.6-2_x64-setup.exe".
      *  `isAsked` is for the button in the settings: it always checks, and always says what came of it. */
     async function checkUpdate(isAsked) {
       if (isUpdating) return toast('Downloading the update\u2026')
       if (sessionStorage.trayChecked && !isAsked) return // the page also starts again after signing in or out
       try {
-        const release = await (await fetch('https://api.github.com/repos/MatPicolli/ytmusic-desktop-app/releases/latest')).json()
-        const version = release.assets.map(file => /^YTM\.Tray_(\d+\.\d+\.\d+(?:-\d+)?)_x64-setup\.exe$/.exec(file.name)?.[1]).filter(Boolean).sort((a, b) => rank(b) - rank(a))[0]
+        // Not only the release that is marked as the latest: a newer one may be beside it. And asking GitHub each time, not the browser's copy.
+        const answer = await fetch('https://api.github.com/repos/MatPicolli/ytmusic-desktop-app/releases?per_page=10', { cache: 'no-cache', signal: AbortSignal.timeout(10000) })
+        const releases = (await answer.json()).filter(release => !release.draft && !release.prerelease)
+        const newest = newestOf(releases, ({ tag_name }) => [tag_name]), found = newestOf(releases, ({ assets }) => assets.filter(file => file.name.endsWith('.exe')).map(file => file.name))
+        if (!found) throw new Error('No installer that this version can read.') // which is not the same as having the newest
         sessionStorage.trayChecked = 1
-        if (!version || rank(version) <= rank(VERSION)) return isAsked && toast(`You have the newest version, ${VERSION}.`)
-        const news = (await loadNews(release.tag_name).catch(() => [])).filter(({ version }) => rank(version) > rank(VERSION)).flatMap(({ changes }) => changes)
+        const { version, tag } = found
+        if (rank(version) <= rank(VERSION)) return isAsked && toast(newest && rank(newest.version) > rank(VERSION) ? `Version ${newest.version} is out, but its installer isn't there yet. Try again later.` : `You have the newest version, ${VERSION}.`)
+        const news = (await loadNews(tag).catch(() => [])).filter(({ version }) => rank(version) > rank(VERSION)).flatMap(({ changes }) => changes)
         if ($('ask').open) return
         // With the panel closed, it can only be seen when that opens.
         if (document.hidden) document.addEventListener('visibilitychange', () => chime(POPUP), { once: true })
@@ -3322,7 +3427,7 @@
         if (!await ask(`Version ${version} is out, and you have ${VERSION}. The update takes a few seconds and starts the app again.${news.length ? `\n\nWhat's new:\n${news.map(change => `\u2022 ${change}`).join('\n')}` : ''}`, 'Update', undefined, 'Not now')) return
         isUpdating = true
         toast('Downloading the update\u2026')
-        tellApp('update', version)
+        tellApp('update', [version, tag])
       } catch {
         if (isAsked) return toast("Couldn't check for a new version. Try again later.")
         setTimeout(checkUpdate, 30 * 60000) // no network yet, or too many questions to GitHub from here: 60 an hour

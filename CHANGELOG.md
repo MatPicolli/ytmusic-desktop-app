@@ -2,6 +2,12 @@
 
 The app shows this list under Settings, What's new, and in the question about a new version. Keep the form: `## version (date)`, then one `- ` for each change.
 
+## 0.8.7 (Dec 29, 2026)
+
+- The compact player has two more shapes: a CD and a vinyl record, with the cover on them. They turn while the song plays and come to a stop when you pause. The arm of the record moves inwards with the song.
+- A new button in the compact player changes its shape: wide, square, circle, CD or vinyl. No need to open Settings.
+- Check now no longer says you have the newest version when it could not tell. It looks at all recent releases, not only at the one marked as the latest.
+
 ## 0.8.6-2 (Dec 29, 2026)
 
 - Singles have a row of their own under Sessions, with more of them. A click plays the song, and then songs like it. Settings can hide the row.

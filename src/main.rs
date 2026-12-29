@@ -234,8 +234,8 @@ fn set_startup(app: &AppHandle, wanted: &str) {
     run(app, &format!("panel.startup({})", startup::is_on(name)));
 }
 
-// The installer of each version, attached to the project's latest release on GitHub.
-const RELEASE: &str = "https://github.com/MatPicolli/ytmusic-desktop-app/releases/latest/download";
+// Where GitHub has the installers, below the tag of each release.
+const RELEASES: &str = "https://github.com/MatPicolli/ytmusic-desktop-app/releases/download";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// Digits, dots and dashes only, as in 0.8.6-2, because it becomes part of an address and of a file name.
@@ -244,9 +244,17 @@ fn installer_name(version: &str) -> Option<String> {
     is_version.then(|| format!("YTM.Tray_{version}_x64-setup.exe"))
 }
 
+/// The address of an installer and its file name, from "version,tag". The tag is the one of the release that it is attached to.
+fn read_update(wanted: &str) -> Option<(String, String)> {
+    let (version, tag) = wanted.split_once(',')?;
+    let is_tag = tag.bytes().any(|byte| byte.is_ascii_digit()) && tag.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_'));
+    let name = installer_name(version).filter(|_| is_tag)?;
+    Some((format!("{RELEASES}/{tag}/{name}"), name))
+}
+
 /// Downloads the installer of a newer version and runs it. It closes this app, replaces it and opens the new one.
-fn update(app: &AppHandle, version: &str) {
-    let Some(name) = installer_name(version) else { return };
+fn update(app: &AppHandle, wanted: &str) {
+    let Some((address, name)) = read_update(wanted) else { return run(app, "panel.updateFailed()") };
     let app = app.clone();
     std::thread::spawn(move || {
         // Windows' own curl, so the app needs no network code. It checks GitHub's certificate.
@@ -255,7 +263,7 @@ fn update(app: &AppHandle, version: &str) {
         let loaded = Command::new(curl)
             .args(["--fail", "--silent", "--location", "--proto", "=https", "--max-time", "300", "--output"])
             .arg(&file)
-            .arg(format!("{RELEASE}/{name}"))
+            .arg(address)
             .creation_flags(CREATE_NO_WINDOW)
             .status()
             .is_ok_and(|status| status.success());
@@ -632,7 +640,7 @@ fn main() {
                             }
                             Some(("signout", _)) => with_main(&handle, sign_out),
                             Some(("hotkey", keys)) => with_main(&handle, |window| set_hotkey(window, keys)),
-                            Some(("update", version)) => update(&handle, version),
+                            Some(("update", wanted)) => update(&handle, wanted),
                             Some(("startup", wanted)) => set_startup(&handle, wanted),
                             Some(("together", on)) => strip::set_together(on == "1"),
                             Some(("around", _)) => {
@@ -796,6 +804,15 @@ mod tests {
         assert!(grown((0, 100), "0,1,0,0,125"));
         assert!(!grown((3, 100), "4,1,0,0,100"));
         assert!(!grown((0, 125), "0,1,0,0,100"));
+    }
+
+    #[test]
+    fn reads_which_update_to_load() {
+        let address = "https://github.com/MatPicolli/ytmusic-desktop-app/releases/download/v0.8.6-2/YTM.Tray_0.8.6-2_x64-setup.exe";
+        assert_eq!(read_update("0.8.6-2,v0.8.6-2"), Some((address.into(), "YTM.Tray_0.8.6-2_x64-setup.exe".into())));
+        for bad in ["", "0.8.7", "0.8.7,", ",v0.8.7", "0.8.7,..", "0.8.7,../v1", "0.8.7,v1/x", "0.8.7,v1%2f", "a,v1"] {
+            assert_eq!(read_update(bad), None, "{bad}");
+        }
     }
 
     #[test]

@@ -226,7 +226,7 @@
       return json(answer(path, JSON.parse(options.body)))
     }
     if (/\/CHANGELOG\.md$/.test(address)) return realFetch(new URL('CHANGELOG.md', root))
-    if (/\/releases\/latest$/.test(address)) return json({ assets: [{ name: `YTM.Tray_${version}_x64-setup.exe` }] })
+    if (/\/releases\?/.test(address)) return json([{ tag_name: `v${version}`, assets: [{ name: `YTM.Tray_${version}_x64-setup.exe` }] }])
     throw new TypeError('The demo stays on this page.')
   }
 

@@ -198,6 +198,8 @@
     <div class="try needs-demo">
       <button type="button" data-do="size square">Compact player as a square</button>
       <button type="button" data-do="size circle">As a circle</button>
+      <button type="button" data-do="size cd">As a CD</button>
+      <button type="button" data-do="size vinyl">As a vinyl record</button>
       <button type="button" data-do="strip 0">Mini-player with buttons</button>
       <button type="button" data-do="strip 1">In the color of the cover</button>
     </div>
@@ -643,11 +645,12 @@
 
   // ---------- the buttons of the page ----------
 
+  const SHAPES = ['compact', 'square', 'circle', 'cd', 'vinyl'] // as in the settings of the app
   const actions = {
     size(name) {
       if (name === 'tray') return setOpen(false)
       setOpen(true)
-      const shape = ['compact', 'square', 'circle'].indexOf(name)
+      const shape = SHAPES.indexOf(name)
       if (shape < 0) demo.compact(false)
       else demo.compact(true, String(shape))
     },
@@ -679,7 +682,7 @@
     },
   }
   const isNow = {
-    size: name => name === (!isOpen ? 'tray' : demo.isCompact() ? ['compact', 'square', 'circle'][demo.option('trayCompactShape') ?? 0] : 'window'),
+    size: name => name === (!isOpen ? 'tray' : demo.isCompact() ? SHAPES[demo.option('trayCompactShape') ?? 0] : 'window'),
     strip: style => style === (demo.option('trayStripStyle') ?? '0'),
     visual: style => demo.option('trayVisual') === '1' && style === (demo.option('trayVisualStyle') ?? '0'),
     colors: palette => demo.option('trayVisual') === '1' && palette === (demo.option('trayVisualColors') ?? '0'),
