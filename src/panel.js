@@ -628,8 +628,8 @@
   const SQUARE = 'M220 10H290A20 20 0 0 1 310 30V290A20 20 0 0 1 290 310H30A20 20 0 0 1 10 290V30A20 20 0 0 1 30 10H100'
   const FRAME = 'M220 8.400H311.600V311.600H8.400V8.400H100' // around the board that plays matches
   const FLAT = 'M10 10H232' // for the compact player
-  // Through the middle of the squares: along the edge of the board, and one row of it.
-  const EDGE = 'M20 300V20H300V300H60', RANK = 'M15 10H227'
+  // Through the middle of the squares: along the edge of the board, clockwise from right of the top's middle, and one row of it.
+  const EDGE = 'M180 20H300V300H20V20H140', RANK = 'M15 10H227'
   const STEPS = 756 // about one per pixel, and 28 for each move on EDGE, 108 on RANK
 
   function start() {
