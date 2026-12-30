@@ -71,7 +71,7 @@ function hear() {
   })
 }
 
-const STYLES = ['Bars', 'Round bars', 'Scope', 'Ridges', 'Plasma', 'Tunnel', 'Stars']
+const STYLES = ['Bars', 'Round bars', 'Scope', 'Ridges', 'Plasma', 'Tunnel', 'Stars', 'Globe']
 // From dark to bright. They are saved by their place, so new ones go to the end. The panel fills in the empty ones.
 const PALETTES = {
   'Theme color': [],
@@ -85,6 +85,7 @@ const PALETTES = {
   'My colors': [],
 }
 const CHANGES = ['Off', 'Rainbow', 'Blend']
+const SPECTRUM = ['#04020d', '#2b1fff', '#0a84ff', '#00e0ff', '#1fff8f', '#d4ff2a', '#ffb01f', '#ff3d4f', '#ff2bd6'] // of the globe, unless other colors were chosen
 
 /** One to three colors that stand out in a picture, the strongest first. `data` has 4 numbers for each pixel. Leaves out what is darker than `least`. */
 function strongColors(data, least = 40) {
@@ -139,14 +140,46 @@ function shadesOf(colors, change, turn) {
   })
 }
 
+const SPOTS = 16, NEAR = 7 // the places on the globe that react to a part of the sound each, and how many of them move one point
+const DEPTH = 64, LATENESS = 13, FOLDS = 9 // how many pictures a wave lasts, how many it takes for the length of the radius, and how close its rings are
+/** The points of a wire globe, and how the waves of the places near each one get there. */
+function newGlobe(rows) {
+  const columns = Math.round(rows * 1.8), count = (rows + 1) * columns, numbers = size => new Float32Array(size)
+  const globe = { rows, columns, points: numbers(count * 3), spot: new Uint8Array(count * NEAR), late: numbers(count * NEAR), weight: numbers(count * NEAR), cosine: numbers(count * NEAR), sine: numbers(count * NEAR), x: numbers(count), y: numbers(count), z: numbers(count), lift: numbers(count) }
+  // Evenly spread, with low and high tones next to each other.
+  const spots = Array.from({ length: SPOTS }, (_, i) => {
+    const y = 1 - (i + .5) * 2 / SPOTS, around = Math.sqrt(1 - y * y), turn = i * 2.39996
+    return { x: around * Math.cos(turn), y, z: around * Math.sin(turn), tone: i * 7 % SPOTS }
+  })
+  for (let i = 0; i < count; i++) {
+    const down = .03 + Math.floor(i / columns) / rows * (Math.PI - .06), turn = i % columns / columns * 2 * Math.PI
+    const point = [Math.sin(down) * Math.cos(turn), Math.cos(down), Math.sin(down) * Math.sin(turn)]
+    globe.points.set(point, i * 3)
+    const near = spots.map(({ x, y, z, tone }) => ({ tone, far: Math.acos(Math.max(-1, Math.min(1, x * point[0] + y * point[1] + z * point[2]))) })).sort((a, b) => a.far - b.far)
+    near.slice(0, NEAR).forEach(({ tone, far }, n) => {
+      const at = i * NEAR + n
+      globe.spot[at] = tone
+      globe.late[at] = Math.min(DEPTH - 2, far * LATENESS)
+      globe.weight[at] = Math.max(0, 1 - (far / 1.25) ** 2) ** 2 // none is cut off while it still moves the point
+      globe.cosine[at] = Math.cos(far * FOLDS)
+      globe.sine[at] = Math.sin(far * FOLDS)
+    })
+  }
+  return globe
+}
+
 /** Returns what draws one picture on the canvas. `round`: its corners can't be seen. */
 function newVisual(canvas) {
   const pen = canvas.getContext('2d', { alpha: false })
   let width, height, image, pixels
   let far, angle // for each pixel its distance from the middle and its angle, for the styles that need it
   let shades, css, numbers, settled, turn = 0 // settled: the palette that is fully on screen, if it doesn't change
+  let lowest = 70 // the first shade that isn't the background any more
   let time = 0, loud = 0, bass = 0, levels = [], wave = []
   const peaks = [], ridges = []
+  let globe, spin = 0, drift = 0, pulse = 0, usual = 0, phase = 0, now = 0 // now: the picture in `waves` that is on screen
+  const waves = new Float32Array(SPOTS * DEPTH), calm = new Float32Array(SPOTS) // what each place did lately, and how loud it usually is
+  const CLOUD = 40, cloud = new Float32Array((CLOUD + 1) ** 2 * 3), strip = new Float32Array((CLOUD + 1) * 3)
   const stars = Array.from({ length: 140 }, () => ({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random() }))
 
   function resize(size) {
@@ -179,6 +212,24 @@ function newVisual(canvas) {
     for (let i = 0; i < pixels.length; i++) pixels[i] = numbers[Math.max(0, Math.min(255, shade(i) * 255 | 0))]
     pen.putImageData(image, 0, 0)
   }
+  /** Adds a thin, smooth line to the image. The app draws without the graphics card, for which thousands of lines on the canvas would be slow. */
+  function glowLine(x, y, toX, toY, [red, green, blue], strength) {
+    const { data } = image, across = toX - x, down = toY - y, isFlat = Math.abs(across) > Math.abs(down), steps = Math.ceil(Math.max(Math.abs(across), Math.abs(down)))
+    for (let step = 0; step < steps; step++) {
+      const atX = x + across * step / steps, atY = y + down * step / steps
+      const column = Math.floor(isFlat ? atX + .5 : atX), row = Math.floor(isFlat ? atY : atY + .5), part = isFlat ? atY - row : atX - column
+      if (column < 0 || row < 0 || column >= width - 1 || row >= height - 1) continue
+      const at = (row * width + column) * 4, next = at + (isFlat ? width * 4 : 4), here = (1 - part) * strength, there = part * strength
+      data[at] += red * here
+      data[at + 1] += green * here
+      data[at + 2] += blue * here
+      data[next] += red * there
+      data[next + 1] += green * there
+      data[next + 2] += blue * there
+    }
+  }
+  /** There and back again through all colors but the darkest, so that no edge shows where they start over. */
+  const shadeAt = place => shades[Math.round(lowest + Math.abs((place - Math.floor(place)) * 2 - 1) * (255 - lowest))]
   /** What can be seen of the canvas, for the styles that fill a box. */
   const box = round => {
     const part = round ? .74 : .92, w = Math.floor(width * part), h = Math.floor(height * (round ? .62 : .84))
@@ -277,9 +328,80 @@ function newVisual(canvas) {
         pen.stroke()
       }
     },
+    /** A wire globe. Each place on it sends rings over the surface when its part of the sound gets louder. The cloud behind it follows the bass. */
+    Globe(round, glow, seconds) {
+      // The cloud, on a coarse grid with soft steps in between.
+      const low = levels.slice(0, 6).reduce((sum, level) => sum + level) / 6
+      usual += (low - usual) * .04
+      const push = Math.min(1, low * .3 + Math.max(0, low - usual) * 2.4)
+      pulse += (push - pulse) * (push > pulse ? .6 : .14)
+      drift += seconds * (.35 + pulse * 2)
+      const wide = CLOUD + 1, reach = .8 + pulse * .9, dark = Math.min(1, 48 / Math.max(...shades[0], 1)) // light can't be seen on a light background
+      for (let i = 0; i < wide * wide; i++) {
+        const x = i % wide / CLOUD * 2 - 1, y = Math.floor(i / wide) / CLOUD * 2 - 1
+        const bentX = x * 1.7 + .7 * Math.sin(y * 2.1 + drift * .7), bentY = y * 1.7 + .7 * Math.sin(x * 2.6 - drift * .5)
+        const puff = (Math.sin(bentX * 1.9 + drift * .4) + Math.sin(bentY * 2.3 - drift * .3) + Math.sin((bentX + bentY) * 1.4 + drift * .25)) / 3
+        const veil = 1 - Math.abs(Math.sin(bentX * .9 + bentY * 2.4 + drift * .6))
+        const color = shadeAt(puff * .22 + x * .16 + y * .1 + turn * .7 + .35), thick = Math.max(0, 1 - (x * x + y * y) / reach ** 2) * ((puff + 1) * .3 + veil ** 3 * .8) * (.22 + pulse * .8)
+        for (let n = 0; n < 3; n++) cloud[i * 3 + n] = shades[0][n] * dark + color[n] * thick
+      }
+      for (let row = 0, at = 0; row < height; row++) {
+        const down = row / height * CLOUD, y = Math.floor(down), under = down - y, step = CLOUD / width
+        for (let n = 0; n < wide * 3; n++) strip[n] = cloud[y * wide * 3 + n] * (1 - under) + cloud[(y + 1) * wide * 3 + n] * under
+        for (let column = 0; column < width; column++, at++) {
+          const right = column * step, x = right | 0, beside = right - x, from = x * 3
+          const red = strip[from] + (strip[from + 3] - strip[from]) * beside, green = strip[from + 1] + (strip[from + 4] - strip[from + 1]) * beside, blue = strip[from + 2] + (strip[from + 5] - strip[from + 2]) * beside
+          pixels[at] = 255 << 24 | Math.min(255, blue) << 16 | Math.min(255, green) << 8 | Math.min(255, red)
+        }
+      }
+      // The waves: new ones start at the places, the others have gone on by one picture.
+      now = (now + 1) % DEPTH
+      for (let i = 0; i < SPOTS; i++) {
+        const level = Math.max(levels[i * 2], levels[i * 2 + 1]) * (1 + i / SPOTS * .5)
+        calm[i] += (level - calm[i]) * .07
+        const before = waves[i * DEPTH + (now + DEPTH - 1) % DEPTH], next = Math.min(1, level * .45 + Math.max(0, level - calm[i]) * 1.9)
+        waves[i * DEPTH + now] = before + (next - before) * (next > before ? .55 : .3) // round, not like a step
+      }
+      const calmRadius = Math.min(width, height) * (round ? .27 : .31), radius = calmRadius * (1 + pulse * .07), rows = Math.max(14, Math.min(52, Math.round(calmRadius / 2.1)))
+      if (globe?.rows !== rows) globe = newGlobe(rows)
+      const { columns, points, spot, late, weight, cosine, sine, x, y, z, lift } = globe, count = lift.length
+      spin += seconds * (.22 + loud * .5)
+      const [turnCos, turnSin, tiltCos, tiltSin, leanCos, leanSin] = [spin, .62 + Math.sin(drift * .13) * .12, -.42].flatMap(angle => [Math.cos(angle), Math.sin(angle)])
+      phase += FOLDS / LATENESS // the rings run as fast as the sound does
+      const phaseCos = Math.cos(phase), phaseSin = Math.sin(phase)
+      for (let i = 0; i < count; i++) {
+        let sum = 0
+        for (let at = i * NEAR; at < i * NEAR + NEAR; at++) {
+          if (!weight[at]) break // they are sorted by distance
+          const whole = late[at] | 0, part = late[at] - whole, line = spot[at] * DEPTH
+          const level = waves[line + (now - whole + DEPTH) % DEPTH] * (1 - part) + waves[line + (now - whole - 1 + DEPTH) % DEPTH] * part
+          sum += weight[at] * level * (.35 + .65 * (cosine[at] * phaseCos + sine[at] * phaseSin))
+        }
+        lift[i] = sum
+        const size = 1 + sum * .3, pointX = points[i * 3] * size, pointY = points[i * 3 + 1] * size, pointZ = points[i * 3 + 2] * size
+        const aroundX = pointX * turnCos + pointZ * turnSin, aroundZ = pointZ * turnCos - pointX * turnSin
+        const upY = pointY * tiltCos - aroundZ * tiltSin
+        z[i] = pointY * tiltSin + aroundZ * tiltCos
+        const near = radius * 3.2 / (3.2 - z[i])
+        x[i] = width / 2 + (aroundX * leanCos - upY * leanSin) * near
+        y[i] = height / 2 - (aroundX * leanSin + upY * leanCos) * near
+      }
+      for (let i = 0; i < count; i++) {
+        const row = Math.floor(i / columns), column = i % columns, isBack = z[i] < .12
+        const color = shadeAt(column / columns + row / rows * .45 + lift[i] * .12 + turn), strength = isBack ? .16 : Math.min(1, .42 + Math.max(0, lift[i]) * .8)
+        // The far side shows through, with every second line.
+        const beside = column + 1 < columns ? i + 1 : i + 1 - columns, below = i + columns
+        if (!isBack || row % 2 === 0) glowLine(x[i], y[i], x[beside], y[beside], color, strength)
+        if (row < rows && (!isBack || column % 2 === 0)) glowLine(x[i], y[i], x[below], y[below], color, strength)
+      }
+      pen.putImageData(image, 0, 0)
+    },
   }
   function show(sound, { style, palette, change, speed, size, gain, round, glow, seconds }) {
-    resize(size)
+    // Thin lines need the screen's own pixels, up to a size that stays light to draw.
+    resize(style === 'Globe' ? Math.max(1, size / 3) * Math.max(1 / devicePixelRatio, Math.min(canvas.clientWidth, canvas.clientHeight) / 400) : size)
+    canvas.style.imageRendering = style === 'Globe' && size < 6 ? 'auto' : '' // its thin lines, where the canvas is a bit smaller than the screen's own pixels
+    lowest = Math.round(210 / (palette.length - 1))
     turn += seconds * speed / 15
     const still = change === 'Off' && String(palette), goal = still && still === settled ? undefined : shadesOf(palette, change, turn)
     if (goal && shades && goal.every((shade, i) => shade.every((value, n) => Math.abs(value - shades[i][n]) <= .5))) settled = still
@@ -296,7 +418,7 @@ function newVisual(canvas) {
     bass += (levels.slice(0, 7).reduce((sum, level) => sum + level) / 7 - bass) * .35
     loud += (levels.reduce((sum, level) => sum + level) / BANDS - loud) * .2
     time += seconds * (.25 + loud * 2.5)
-    draw[style](round, glow)
+    draw[style](round, glow, seconds)
   }
   return show
 }

@@ -206,7 +206,7 @@
   </section>
 
   <section id="visualizer">
-    <h2>Seven ways to watch a song</h2>
+    <h2>Eight ways to watch a song</h2>
     <p>The visualizer takes the place of the cover and follows the real sound.<span class="needs-demo"> So does the landscape at the top of this page.</span></p>
     <div class="styles needs-demo"></div>
     <div class="try" id="palettes"></div>
@@ -717,10 +717,10 @@
     })
     document.querySelector('.styles').replaceChildren(...buttons)
     buttons.forEach((button, i) => {
-      const draw = demo.newVisual(button.firstChild)
+      const name = demo.STYLES[i], draw = demo.newVisual(button.firstChild)
       for (let turn = 0; turn < 24; turn++) {
         const bands = Uint8Array.from({ length: 32 }, (_, n) => 235 * Math.exp(-n / 26) * (.55 + .45 * Math.sin(n * 1.7 + turn * .35)))
-        draw({ bands, wave }, { style: demo.STYLES[i], palette: demo.PALETTES.Sunset, change: 'Off', speed: 1, size: 3, gain: 1, glow: true, round: false, seconds: .033 })
+        draw({ bands, wave }, { style: name, palette: name === 'Globe' ? demo.SPECTRUM : demo.PALETTES.Sunset, change: 'Off', speed: 1, size: 3, gain: 1, glow: true, round: false, seconds: .033 })
       }
     })
     $('palettes').replaceChildren(...['Theme color', 'Green screen', 'Amber', 'Sunset', 'Neon', 'Ice', 'Rainbow', 'Cover of the song'].map(name => {

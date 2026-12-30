@@ -159,7 +159,7 @@
       return { playlistId: id }
     }
     if (path === 'playlist/delete') own.delete(`VL${body.playlistId}`)
-    if (path === 'playlist/get_add_to_playlist') return { contents: [...own].map(([id, { title }]) => ({ playlistAddToOptionRenderer: { title: runs(title), playlistId: id.slice(2) } })) }
+    if (path === 'playlist/get_add_to_playlist') return { contents: [['VLLM', { title: 'Liked Music' }], ...own].map(([id, { title }]) => ({ playlistAddToOptionRenderer: { title: runs(title), playlistId: id.slice(2) } })) }
     if (path === 'like/like') liked.add(body.target.videoId)
     if (path === 'like/dislike' || path === 'like/removelike') liked.delete(body.target.videoId)
     if (path === 'account/account_menu') return { accountName: runs('Demo') }
@@ -281,7 +281,7 @@
     script = script.replaceAll('location.href = SIGN_IN', "tellDemo('signin')")
     script = script.replaceAll("'Nothing found.'", "'Nothing found. This demo only has a few made-up songs, try \"harbor\". The app searches all of YouTube Music.'")
     script = swap(script, 'window.panel = {', `window.panel = {
-      inside: { onFriendMessage, profile: (...all) => profile(...all), show: (...all) => show(...all), library: () => library(), setCompact: on => setCompact(on), applyOptions: () => applyOptions(), redrawVisual: () => redrawVisual(), isPlaying: () => isPlaying(), isCompact: () => compact, meet: (...all) => { friends.push(...all.map(friend => ({ seen: Infinity, version: VERSION, ...friend }))); drawFriends() }, newVisual, STYLES, PALETTES },`)
+      inside: { onFriendMessage, profile: (...all) => profile(...all), show: (...all) => show(...all), library: () => library(), setCompact: on => setCompact(on), applyOptions: () => applyOptions(), redrawVisual: () => redrawVisual(), isPlaying: () => isPlaying(), isCompact: () => compact, meet: (...all) => { friends.push(...all.map(friend => ({ seen: Infinity, version: VERSION, ...friend }))); drawFriends() }, newVisual, STYLES, PALETTES, SPECTRUM },`)
     // The made-up friends get the playlists that are sent to them.
     window.heardByFriend = (friend, message) => {
       if (message.type === 'list') setTimeout(() => {
@@ -354,7 +354,7 @@
   }
   const demo = {
     panel, setClosed,
-    newVisual: inside.newVisual, STYLES: inside.STYLES, PALETTES: inside.PALETTES,
+    newVisual: inside.newVisual, STYLES: inside.STYLES, PALETTES: inside.PALETTES, SPECTRUM: inside.SPECTRUM,
     isPlaying: inside.isPlaying,
     isCompact: inside.isCompact,
     option: name => localStorage[name],

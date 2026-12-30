@@ -2,6 +2,13 @@
 
 The app shows this list under Settings, What's new, and in the question about a new version. Keep the form: `## version (date)`, then one `- ` for each change.
 
+## 0.9.2 (Dec 30, 2026)
+
+- A new visualizer, Globe: a wire globe where each area answers to its own part of the sound and sends rings over the surface. Behind it, a cloud moves with the bass. Its many colors keep changing. Click the visualizer until it comes up, or choose it in Settings.
+- Drag your playlists into any order in the library, or press Alt with an arrow key. The "+" there brings back the order of YouTube Music.
+- The search shows the songs before the artists, also when the name isn't typed to its end or has a typo. Some people only got artists, because YouTube sends them the results in another form. The app now reads that form too, and shows videos when YouTube has no songs for them.
+- "Add to playlist" works with Liked Music. It ended with error 400.
+
 ## 0.9.1 (Dec 29, 2026)
 
 - Make a playlist for a friend and send it to them: in Profile, Friends, or with a click on the friend. It takes a name, a few words and up to 100 songs, and arrives as soon as you both have the app open. Both need this version.

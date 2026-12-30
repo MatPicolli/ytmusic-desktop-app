@@ -149,10 +149,11 @@
     'Previous and next buttons': 'When the mouse rests on them. Also on the mini-player.',
     trayTipRest: '1000 is one second',
     Visualizer: 'Moves with the music, in place of the cover. The button with the bars, below the cover, switches it on.',
+    trayVisualColors: 'With Theme color, the globe has many colors of its own',
     trayVisualOwn: 'From the background to the brightest',
     trayVisualSpeed: '100: once around in 15 seconds',
     trayVisualGain: 'Higher moves more. The sound stays the same',
-    trayVisualPixel: '1 is sharp, 12 is blocky',
+    trayVisualPixel: '1 is sharp, 12 is blocky. The globe is finer',
     trayShare: 'If you made the code or said yes to a friend, the other person can see and change it',
     trayShow: 'If not, they only see that you are online',
     'Alert sounds': 'For invitations, new versions, and when the other person leaves Listen together.',
@@ -171,7 +172,7 @@
     traySpeed: () => option('trayStripStyle') || option('traySongName'),
     trayTipRest: () => option('trayTips'),
     trayVisualOwn: () => Object.keys(PALETTES)[option('trayVisualColors')] === 'My colors',
-    trayVisualSpeed: () => option('trayVisualChange'),
+    trayVisualSpeed: () => option('trayVisualChange') || STYLES[option('trayVisualStyle')] === 'Globe',
     trayVisualGlow: () => ['Scope', 'Stars'].includes(STYLES[option('trayVisualStyle')]),
     trayKeys: () => option('trayHotkey'),
   }
@@ -586,6 +587,8 @@
     const editable = find(page, 'musicEditablePlaylistDetailHeaderRenderer').length > 0 && { sortable: find(page, 'contentsReorderable').length > 0 }
     // Only the list itself: what follows it on the page is YouTube's suggestions.
     let box = ['musicPlaylistShelfRenderer', 'musicShelfRenderer', 'gridRenderer'].map(key => find(page, key)[0]).find(Boolean)
+    // A newer form of the search has each result in a section of its own. Some people already get it.
+    if (!box && source.query) box = find(page, 'sectionListRenderer')[0]
     if (!box) await onPage([], header, editable)
     while (box) {
       const items = [...find(box, 'musicResponsiveListItemRenderer'), ...find(box, 'musicTwoRowItemRenderer')]
@@ -594,7 +597,7 @@
       page = box = undefined // a search waits in onPage until the user scrolls, maybe for hours, and would keep the whole answer
       await onPage(items.splice(0), header, editable)
       if (!token && !older) break
-      page = token ? await api('browse', { continuation: token }) : await api(source.query ? 'search' : 'browse', {}, `&ctoken=${older}&continuation=${older}&type=next`)
+      page = token ? await api(source.query ? 'search' : 'browse', { continuation: token }) : await api(source.query ? 'search' : 'browse', {}, `&ctoken=${older}&continuation=${older}&type=next`)
       box = page.onResponseReceivedActions ?? page.continuationContents
     }
   }
@@ -610,14 +613,16 @@
     if (video) return { id: video, title: text(item.title), artist: text(item.subtitle).split(' \u2022 ')[0], length: '', thumb: thumb(item.thumbnailRenderer), like: 'INDIFFERENT', links: linksOf(item.subtitle) }
     const columns = (item.flexColumns ?? []).map(column => column.musicResponsiveListItemFlexColumnRenderer.text), column = n => text(columns[n])
     const details = column(1).split(' \u2022 ') // search results put "artist - album - length" in one column
-    const kind = mixed && details.shift(), isMusic = !mixed || ['Song', 'Video'].includes(kind)
+    const kind = /^(Song|Video)$/.test(details[0]) && details.length > 1 ? details.shift() : mixed && / views$/.test(details[1]) ? 'Video' : undefined // the ones below the largest result only have their views
+    const isMusic = !mixed || Boolean(kind)
+    const artist = mixed && /^[\d:]+:\d\d$/.test(details[0]) ? '' : details[0] // below the card of an artist only the length follows
     return {
       ...kind === 'Video' && { isVideo: true },
       id: isMusic ? item.playlistItemData?.videoId : undefined,
       setId: item.playlistItemData?.playlistSetVideoId, // its place in a playlist
       title: column(0),
-      artist: details[0] || text(header?.straplineTextOne),
-      links: linksOf(...columns.slice(1), ...(details[0] ? [] : [header?.straplineTextOne])),
+      artist: artist || text(header?.straplineTextOne),
+      links: linksOf(...columns.slice(1), ...(artist ? [] : [header?.straplineTextOne])),
       length: text(item.fixedColumns?.[0]?.musicResponsiveListItemFixedColumnRenderer.text) || details.find(detail => /^[\d:]+:\d\d$/.test(detail)) || '',
       thumb: thumb(item.thumbnail) ?? thumb(header?.thumbnail),
       like: find(item.menu, 'likeStatus')[0] ?? 'INDIFFERENT',
@@ -652,7 +657,9 @@
 
   /** The songs and videos in the answer to a search without a filter, first the one that YouTube Music shows large at the top. */
   function songsOfAll(page, tracks) {
-    const found = find(page, 'musicResponsiveListItemRenderer').map(item => toTrack(item, undefined, true)), card = find(page, 'musicCardShelfRenderer')[0]
+    const card = find(page, 'musicCardShelfRenderer')[0], inside = find(card?.contents, 'musicResponsiveListItemRenderer')
+    const theirs = /^UC/.test(find(card?.title, 'browseId')[0]) ? { straplineTextOne: card.title } : undefined // the songs below an artist
+    const found = find(page, 'musicResponsiveListItemRenderer').map(item => toTrack(item, inside.includes(item) ? theirs : undefined, true))
     if (card) {
       const [title, details] = [card.title, card.subtitle].map(text => ({ musicResponsiveListItemFlexColumnRenderer: { text } }))
       const top = toTrack({ ...card, playlistItemData: { videoId: find(card.title, 'videoId')[0] }, flexColumns: [title, details] }, undefined, true)
@@ -681,9 +688,14 @@
     more.push(...[find(artist, 'musicShelfRenderer')[0], theirs].flatMap(list => find(list, 'musicResponsiveListItemRenderer')).map(item => toTrack(item)).filter(track => track.id))
     return originalOf(query, [...tracks, ...more])
   }
-  /** The songs of a search in the order to show them, as `[best, rest]`. `best` is the one that was meant, if that is clear. `everything` is the answer without a filter, if there is one. */
+  /** The songs of a search in the order to show them, as `[songs, lead]`: the one that was meant first, if that is clear. `lead` is how many of them come before the artists. `everything` is the answer without a filter, if there is one. */
   async function rankSongs(query, tracks, artists, everything) {
-    const more = songsOfAll(everything, tracks), typed = letters(query), names = artists.map(({ title }) => letters(title)), [top] = tracks
+    const more = songsOfAll(everything, tracks)
+    if (tracks.length < 5) { // some people hardly get any songs in the list of songs
+      const videos = find(await api('search', { query, params: FILTERS.Videos }).catch(() => undefined), 'musicResponsiveListItemRenderer').map(item => toTrack(item))
+      tracks = [...tracks, ...more, ...videos].filter(({ id }, i, all) => id && all.findIndex(track => track.id === id) === i)
+    }
+    const typed = letters(query), names = artists.map(({ title }) => letters(title)), [top] = tracks
     const isTheirs = track => names.some(name => name !== typed && letters(track.artist).includes(name))
     const start = names.reduce((words, name) => name === typed ? words : words.replace(name, ''), typed).slice(0, 4) // of the song's name, if it was typed after the artist's
     const direct = more.filter(({ isVideo }) => !isVideo).slice(0, 2)
@@ -698,7 +710,9 @@
     const missing = [...original ? [original] : [], ...direct, ...more.filter(track => !track.isVideo && isMeant(query, track))]
       .filter(({ id }, i, all) => id !== best?.id && !tracks.some(track => track.id === id) && all.findIndex(track => track.id === id) === i).slice(0, 5)
     const first = missing.filter(track => best && (track === original || track.isTop)), others = tracks.filter(({ id }) => id !== best?.id)
-    return [best, [...first, ...others.slice(0, 3), ...missing.filter(track => !first.includes(track)), ...others.slice(3)]]
+    // The name of an artist, unless hardly anyone knows them and the song of that name is far bigger, as with "1999". Or its start, unless a bigger song starts like that too, as with "Bohemian".
+    const isArtist = !best && artists.some(({ sub }, i) => names[i] === typed && !(original?.plays > 20 * people(sub)) || names[i].startsWith(typed) && names[i] !== typed && !tracks.some(({ title, plays }) => letters(title).startsWith(typed) && plays > people(sub)))
+    return [[...best ? [best] : [], ...first, ...others.slice(0, 3), ...missing.filter(track => !first.includes(track)), ...others.slice(3)], isArtist ? 0 : 3]
   }
 
   const isLink = typed => /^https?:\/\/\S+$/i.test(typed) || Boolean(readLink(typed))
@@ -1142,19 +1156,23 @@
       }
     }
     const likeOf = track => likes[track.id] ?? track.like
-    async function rate(wanted) {
-      const track = current(), before = likeOf(track)
-      likes[track.id] = before === wanted ? 'INDIFFERENT' : wanted
+    /** A second click takes it back. `stays`: not that. Returns whether it worked. */
+    async function rate(wanted, track = current(), stays = false) {
+      const before = likeOf(track)
+      let isDone = true
+      likes[track.id] = before === wanted && !stays ? 'INDIFFERENT' : wanted
       drawTrack()
       const path = { LIKE: 'like/like', DISLIKE: 'like/dislike', INDIFFERENT: 'like/removelike' }[likeOf(track)]
       try {
         await api(path, { target: { videoId: track.id } })
       } catch (error) {
+        isDone = false
         likes[track.id] = before
         drawTrack()
         toast(error.message)
       }
       for (const [name, songs] of [['trayRecent', recentSongs()], ['trayPlays', plays()]]) localStorage[name] = JSON.stringify(songs.map(song => ({ ...song, like: likeOf(song) })))
+      return isDone
     }
 
     const recentSongs = () => JSON.parse(localStorage.trayRecent ?? '[]')
@@ -1308,7 +1326,7 @@
       const theme = [look.backgroundColor, look.color, getComputedStyle(document.body).color]
       drawSound(performance.now() - heard?.at < 300 ? heard : undefined, {
         style: STYLES[option('trayVisualStyle')],
-        palette: { 'Theme color': theme, 'Cover of the song': coverColors ?? theme, 'My colors': ownColors() }[name] ?? PALETTES[name],
+        palette: { 'Theme color': STYLES[option('trayVisualStyle')] === 'Globe' ? SPECTRUM : theme, 'Cover of the song': coverColors ?? theme, 'My colors': ownColors() }[name] ?? PALETTES[name],
         change: CHANGES[option('trayVisualChange')],
         speed: option('trayVisualSpeed') / 100,
         size: option('trayVisualPixel'),
@@ -1827,8 +1845,8 @@
       return element
     }
     async function signOut() {
-      if (!await ask('Sign out on this PC? The music stops, and the lists of songs you played and the numbers in your profile are cleared. Your settings stay.', 'Sign out')) return
-      for (const name of ['trayRecent', 'trayKnown', 'trayPlays', 'trayStats', 'trayArtists', 'traySessionCards']) delete localStorage[name]
+      if (!await ask('Sign out on this PC? The music stops, and the lists of songs you played, the numbers in your profile and the order of your playlists are cleared. Your settings stay.', 'Sign out')) return
+      for (const name of ['trayRecent', 'trayKnown', 'trayPlays', 'trayStats', 'trayArtists', 'traySessionCards', 'trayOrder']) delete localStorage[name]
       tellApp('signout')
     }
     let accountName, accountHandle, accountPhoto
@@ -2956,8 +2974,7 @@
       const [page, artists, everything] = await Promise.all([api('search', { query, params: FILTERS.Songs }), quietly({ params: ONLY_ARTISTS }), quietly()])
       const songs = answer => find(answer, 'musicResponsiveListItemRenderer')
       const known = songs(artists).slice(0, 3).map(toCard).filter(card => card.id)
-      const [best, rest] = await rankSongs(query, songs(page).map(item => toTrack(item)).filter(track => track.id), known, everything)
-      return [...best ? [best] : [], ...rest]
+      return (await rankSongs(query, songs(page).map(item => toTrack(item)).filter(track => track.id), known, everything))[0]
     }
 
     // On the way to friends, newest first: id, to, name, words, at, count, and the songs until they arrived. Only the last few that arrived are kept.
@@ -3419,7 +3436,7 @@
           if (!drawn && rows.length) $('list').replaceChildren()
           drawn += rows.length
           $('list').append(...rows)
-          if (id.query) return nearEnd(mine)
+          if (id.query && drawn) return nearEnd(mine) // without a result there is nothing to scroll
         })
         if (viewing === mine && !drawn) note(empty)
         return mine
@@ -3654,7 +3671,9 @@
         openMenu(anchor, [['New playlist\u2026', () => newPlaylist(track)], ...find(answer, 'playlistAddToOptionRenderer').map(list => {
           const name = text(list.title), change = { action: 'ACTION_ADD_VIDEO', addedVideoId: track.id }
           return [name, async () => {
-            if (await attempt(() => editPlaylist(list.playlistId, change))) toast(`Added "${track.title}" to "${name}"`)
+            // The liked songs are no playlist that can be changed: YouTube answers with error 400. A like is what adds to them.
+            const isLiked = /^(VL)?(LM|LL)$/.test(list.playlistId)
+            if (await (isLiked ? rate('LIKE', track, true) : attempt(() => editPlaylist(list.playlistId, change)))) toast(`Added "${track.title}" to "${name}"`)
           }]
         })])
       })
@@ -4119,7 +4138,11 @@
         return beat()
       }
       if (tab === 'Playlists') {
-        const plus = textButton('', () => openMenu(plus, [['New playlist\u2026', () => newPlaylist()], ['Import from a link\u2026', importList]]), 'plus')
+        const plus = textButton('', () => openMenu(plus, [['New playlist\u2026', () => newPlaylist()], ['Import from a link\u2026', importList],
+          ...listOf('trayOrder').length ? [['Order of YouTube Music', () => {
+            delete localStorage.trayOrder
+            library('Playlists')
+          }]] : []]), 'plus')
         plus.innerHTML = ICONS.plus // the letter + would sit too low
         plus.title = 'New playlist, or import one'
         plus.setAttribute('aria-label', plus.title)
@@ -4127,7 +4150,30 @@
       }
       const empty = `No saved ${tab.toLowerCase()} yet.`
       if (tab === 'Songs') return fill(TABS.Songs, empty, trackPages('Saved songs'))
-      return fill(TABS[tab], empty, items => items.map(toCard).filter(card => card.id).map(card => cardRow(card, () => library(tab))))
+      const cards = items => items.map(toCard).filter(card => card.id).map(card => cardRow(card, () => library(tab)))
+      return tab === 'Playlists' ? ownOrder(cards, empty) : fill(TABS[tab], empty, cards)
+    }
+    /** The playlists in the order the user dragged them to. YouTube Music has no such order, so it stays on this PC. */
+    async function ownOrder(cards, empty) {
+      const rows = [], order = listOf('trayOrder') // their ids. New playlists come first, like on the site
+      const mine = await fill(TABS.Playlists, empty, items => {
+        const fresh = items.flatMap(item => {
+          const [row] = cards([item]), element = document.createElement('div')
+          if (!row) return []
+          element.className = 'item'
+          element.track = toCard(item)
+          element.append(row)
+          return element
+        })
+        rows.push(...fresh)
+        return !order.length ? fresh : rows.sort((a, b) => order.indexOf(a.track.id) - order.indexOf(b.track.id)) // the ones that are already there move
+      })
+      if (!mine || mine.failed) return // the missing ones would lose their place
+      mine.sorter = (card, before) => {
+        moveAfter(rows, rows.find(({ track }) => track === card), rows.find(({ track }) => track === before))
+        localStorage.trayOrder = JSON.stringify(rows.map(({ track }) => track.id))
+      }
+      if (viewing === mine) sorting = mine.sorter
     }
 
     /** Plays the song of a link at once, with others like it after it. Playlists, albums and artists open. */
@@ -4214,11 +4260,10 @@
         const found = await artists ?? await findArtists() ?? [], known = found.map(toCard).filter(card => card.id), everything = await all
         artists = undefined
         const isOpen = viewing === mine && $('query').value.trim() === query // or more was typed, or something else clicked
-        const [best, rest] = await rankSongs(query, tracks, known, isOpen && everything)
-        for (const { id } of [best ?? {}, ...rest]) shown.add(id)
-        if (!best) return [...cards(found), ...addPage(rest)]
-        const [first, ...others] = addPage([best, ...rest])
-        return [first, ...cards(found), ...others]
+        const [songs, lead] = await rankSongs(query, tracks, known, isOpen && everything)
+        for (const { id } of songs) shown.add(id)
+        const rows = addPage(songs)
+        return [...rows.slice(0, lead), ...cards(found), ...rows.slice(lead)]
       }, keepOld)
       const mine = viewing
     }
