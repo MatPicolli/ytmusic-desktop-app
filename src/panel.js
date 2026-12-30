@@ -290,6 +290,7 @@
 
   #browse { padding: 0 12px }
   #find { display: flex; gap: 6px; margin: 4px 8px 6px }
+  #ideas { margin: 0 8px 6px } #ideas div { padding: 0 16px; line-height: 30px; border-radius: 9px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer } #ideas span { font-weight: 400; opacity: .7 } #ideas > :is(:hover, [aria-selected=true]) { background: var(--tint) }
   #query { flex: 1; min-width: 0; height: 38px; padding: 0 16px; border: 0; border-radius: 19px; background: var(--tint); font: inherit; color: inherit }
   nav { display: flex; align-items: center; gap: 6px; padding: 4px 8px 10px }
   nav button { padding: 0 11px; height: 30px; font-size: 13px; background: var(--tint); grid-auto-flow: column; gap: 5px }
@@ -349,7 +350,7 @@
   .cell b { font-size: 12.500px; line-height: 15px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2 } .cell small { font-size: 11.500px } .cell > span { position: absolute; left: 28px; bottom: 9px; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; color: #fff; background: #000b } .cell > span svg { width: 11px; height: 11px } .cell:hover > span { background: var(--accent); color: var(--bg) }
   .place { width: 100%; height: 44px !important; padding: 0 8px; display: grid; grid-template-columns: 16px 34px minmax(0, 1fr) auto; place-items: center stretch; gap: 10px; border-radius: 10px } .place > :is(img, i) { width: 34px; height: 34px; border-radius: 7px; object-fit: cover; background: var(--tint) } .place > span { font-weight: 600; opacity: .6; text-align: center }
   .hub .row { height: 56px; padding: 0 4px } .hub :is(.add, .more) { height: 28px; text-align: center } .hub .add { padding: 0 9px } .hub .more { min-width: 28px }
-  .hub .all { height: 36px; padding: 0 8px; font-weight: 600; color: var(--accent) }
+  .hub .all { height: 36px; padding: 0 8px; font-weight: 600; color: var(--accent) } .two > .all { justify-self: start }
   .kind { display: flex; align-items: center; justify-content: start; gap: 9px; height: 38px !important; padding: 0 9px; border-radius: 10px } .kind i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--genre) }
   .hint { padding: 12px 4px; line-height: 1.5; text-align: center } .hub .hint button { display: block; margin: 10px auto 4px; padding: 0 16px; line-height: 34px; background: var(--tint) }
   /* The friends to listen with. */
@@ -369,6 +370,18 @@
   .bars { flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin: 4px 0 3px } .bars span { display: flex; flex-direction: column; justify-content: end; align-items: center; min-height: 0 } .bars i { flex: none; width: 10px; height: calc((100% - 14px) * var(--part)); border-radius: 4px 4px 0 0; background: var(--accent) } .bars span:not(:last-child) i { opacity: .6 } .bars span:hover i { opacity: 1 } .bars small { flex: none; font-size: 10.500px !important; line-height: 14px; overflow: visible !important } .bars span:has(i) { height: 100% }
   .stars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px } .star { display: block !important; place-items: normal; width: 100%; padding: 6px 2px; border-radius: 12px; text-align: center !important } .star > :is(img, i) { width: 62px; height: 62px; margin: 0 auto 5px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; font-size: 22px; font-style: normal; background: var(--tint) } .star b { font-size: 12.500px } .star small { font-size: 11.500px }
   .about .place { position: relative; height: 48px !important } .place u { position: absolute; left: 78px; bottom: 2px; height: 3px; width: calc((100% - 86px) * var(--part)); border-radius: 2px; background: var(--accent); opacity: .6 }
+  /* Playlists from and for friends. */
+  .parts { display: grid; grid-template-columns: auto auto; justify-content: space-between; margin: 0 8px 14px; border-bottom: 1px solid var(--line) } .parts button { grid-auto-flow: column; gap: 6px; padding: 0 6px; border-radius: 8px 8px 0 0; font-size: 13px; opacity: .7 } .parts [aria-pressed=true] { font-weight: 600; opacity: 1; box-shadow: inset 0 -2px var(--accent) }
+  .count { min-width: 18px; padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; color: var(--bg); background: var(--accent) }
+  .news { position: relative } .news::after { content: ""; position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent) } nav .news::after { top: -1px; right: 0 } #profile.news { opacity: 1 }
+  .gift { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; place-items: center stretch; gap: 12px; width: calc(100% - 16px); height: auto; margin: 0 8px 8px; padding: 8px 12px 8px 8px; border-radius: 14px; background: var(--tint) } button.gift:hover { background: var(--line) } .gift > svg { width: 16px; height: 16px; opacity: .6 }
+  .gift :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .gift b { font-weight: 600 } .gift small { font-size: 12px; opacity: .75 } .gift .by { display: flex; align-items: center; gap: 6px; margin: 3px 0 } .by span { overflow: hidden; text-overflow: ellipsis }
+  .covers { display: grid; grid-template-columns: repeat(auto-fit, minmax(32px, 1fr)); place-items: center; width: 64px; height: 64px; border-radius: 9px; overflow: hidden; background: var(--tint) } .covers img { width: 100%; height: 100%; object-fit: cover } .covers img:only-child { grid-column: 1 / -1 }
+  .gift .by > :is(img, i), .from > :is(img, i) { flex: none; width: 18px; height: 18px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; font-size: 10px; font-weight: 600; font-style: normal; background: color-mix(in srgb, var(--mid, #60a5fa) 32%, var(--bg)) }
+  .from { grid-template-columns: 40px minmax(0, 1fr); user-select: text } .from > :is(img, i) { width: 40px; height: 40px; font-size: 17px } .from small { white-space: normal; line-height: 1.4 }
+  .end { padding: 10px 24px; text-align: center; line-height: 1.5 } .end p { padding: 24px 0 } .end button { margin: 0 auto; padding: 0 16px } .finds > .strong { margin: 2px 8px 10px; padding: 0 16px } .make .field { display: block; width: calc(100% - 16px); margin: 0 8px 8px } .make h3 { padding: 10px 10px 6px; font-size: 14px; font-weight: 600 }
+  /* Five of them only just fit. */
+  nav:has(.give) { gap: 4px } nav:has(.give) button { flex: none; min-width: 32px; padding: 0 8px; font-size: 12px }
   .about .alone { grid-template-columns: 30px minmax(0, 1fr) 16px; margin: 0 } .about .alone > :is(img, i) { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; font-weight: 600; font-style: normal; background: color-mix(in srgb, var(--mid, #60a5fa) 32%, var(--bg)) } .about .hint { font-size: 12px; opacity: .7 }
   /* The Crystal theme: glass with light on its edges. All of it is still, so it costs nothing once it is drawn. */
   :root.crystal { --bg: light-dark(#eef2f9, #2a313c); --tint: light-dark(#ffffff80, #ffffff1a); --line: light-dark(#8fa0bd55, #ffffff40);
@@ -378,7 +391,7 @@
       radial-gradient(circle at 52% 83%, light-dark(#c9b0ff59, #5a3fa050), transparent 20%), light-dark(#e6ecf6b8, #222a34c4);
     --edge: inset 0 1px 1px light-dark(#fff, #ffffff8c), inset 0 0 0 1px light-dark(#ffffffb0, #ffffff38), inset 0 -7px 9px -7px light-dark(#fff, #ffffff59), 0 1px 3px light-dark(#5a6b8a40, #0004) }
   /* :where, so that the glows below are stronger. The ids have shadows of their own. */
-  .crystal :where(nav button, .add, .field, .group, .group button, .option select, .option input:is([type=number], [type=text]), .note button, .start, .sums > div, .card) { box-shadow: var(--edge) } .crystal :is(#query, #menu, #ask, #ask button) { box-shadow: var(--edge) } .crystal #play { box-shadow: var(--edge), 0 0 14px light-dark(#5a6b8a40, #ffffff40) }
+  .crystal :where(nav button, .add, .field, .group, .group button, .option select, .option input:is([type=number], [type=text]), .note button, .start, .sums > div, .card, .gift) { box-shadow: var(--edge) } .crystal :is(#query, #menu, #ask, #ask button) { box-shadow: var(--edge) } .crystal #play { box-shadow: var(--edge), 0 0 14px light-dark(#5a6b8a40, #ffffff40) }
   .crystal nav { margin-bottom: 4px; border-bottom: 1px solid var(--line) } .crystal nav button[aria-pressed=true] { box-shadow: var(--edge), 0 0 10px light-dark(#5a6b8a40, #ffffff40) }
   /* Without the color, which the mouse and dragging change. */
   .crystal #list > :is(.row, .item) { background-image: linear-gradient(var(--line), var(--line)); background-position: 66px 100%; background-size: calc(100% - 76px) 1px; background-repeat: no-repeat }
@@ -386,7 +399,7 @@
   :root.chess { --round: 10px; --bg: light-dark(#fbf2e0, #2a1a11); --ink: light-dark(#321d10, #f6e8d1); --accent: light-dark(#8a3a06, #f59e42); --tint: light-dark(#7a4a2018, #f6dcb014); --line: light-dark(#7a4a2045, #f6dcb038);
     --light: #e6c594; --dark: #8f5a34; --frame: light-dark(#6b3f22, #180d07); --walked: #f2b13c;
     --window: repeating-linear-gradient(91deg, light-dark(#a8713a0f, #0000001f) 0, transparent 7px 13px, light-dark(#a8713a0a, #ffffff05) 19px, transparent 31px), linear-gradient(170deg, light-dark(#fbf2e0, #38241a), light-dark(#f3e2c4, #21130b)) }
-  .chess button, .chess :is(#query, .field, .group, summary, .hub :is(img, i):not(.faces *, .start *, .kind *, .peek i, .star *, .me *, .alone *, .taste i, .bars i), .live, .card, .sums > div, .hub .start, .badge, #menu, #ask, .option select, .option input:is([type=number], [type=text])), .chess .row > :is(img, i):not(.face, .friend > i) { border-radius: 5px }
+  .chess button, .chess :is(#query, .field, .group, summary, .hub :is(img, i):not(.faces *, .start *, .kind *, .peek i, .star *, .me *, .alone *, .taste i, .bars i), .live, .card, .sums > div, .gift, .covers, .hub .start, .badge, #menu, #ask, .option select, .option input:is([type=number], [type=text])), .chess .row > :is(img, i):not(.face, .friend > i) { border-radius: 5px }
   .chess #play { border-radius: 8px } .chess :is(h1, h2) { font-family: "Sitka Heading", Georgia, serif } .chess h2 { font-size: 23px } .chess.compact h2 { font-size: 18px }
   /* A knight carved into the wood. */
   .chess body { position: relative; isolation: isolate; overflow: clip } .chess:not(.compact) body::before { content: ""; position: absolute; z-index: -1; right: -50px; bottom: -96px; width: 330px; height: 330px; pointer-events: none; background: light-dark(#7a4a2012, #0000002e); mask: ${mask('knight')} center / contain no-repeat }
@@ -513,7 +526,7 @@
     <input id="level" type="range" min="0" max="100" aria-label="Volume" hidden>
     <div class="controls">${button('shuffle', 'Shuffle', 'soft')}${button('queue', 'Queue', 'soft')}${button('lyrics', 'Lyrics', 'soft')}${button('more', 'More', 'soft')}${button('square', 'Square cover', 'soft')}${button('visualizer', 'Visualizer', 'soft')}${button('volume', 'Volume', 'soft')}${button('repeat', 'Repeat', 'soft')}</div>
   </main>
-  <main id="browse"><form id="find"><input id="query" type="search" placeholder="Search music" aria-label="Search music" autocomplete="off">${button('profile', 'Profile and friends', 'soft')}${button('recent', 'Recently played', 'soft')}${button('options', 'Settings', 'soft')}</form><nav id="tabs"></nav><div id="list"></div></main>
+  <main id="browse"><form id="find"><input id="query" type="search" placeholder="Search or paste a link" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="ideas" aria-expanded="false">${button('profile', 'Profile and friends', 'soft')}${button('recent', 'Recently played', 'soft')}${button('options', 'Settings', 'soft')}</form><div id="ideas" role="listbox" aria-label="Suggestions" hidden></div><nav id="tabs"></nav><div id="list"></div></main>
   <div id="at" hidden></div>
   <div id="menu" popover></div>
   <dialog id="ask" aria-labelledby="question"><form method="dialog"><p id="question" tabindex="-1"></p><input id="answer" class="field" maxlength="150" pattern="[^<>]*" title="Without < or >" autocomplete="off" aria-labelledby="question">
@@ -688,9 +701,40 @@
     return [best, [...first, ...others.slice(0, 3), ...missing.filter(track => !first.includes(track)), ...others.slice(3)]]
   }
 
+  const isLink = typed => /^https?:\/\/\S+$/i.test(typed) || Boolean(readLink(typed))
+  /** What a link to YouTube or YouTube Music leads to: `video`, `list` or `page`, by their ids. `handle` is the name of a channel. Nothing for other words. */
+  function readLink(typed) {
+    if (!/^(https?:\/\/)?([\w-]+\.)*(youtube\.com|youtu\.be)\/\S+$/i.test(typed)) return
+    const { hostname, pathname, searchParams } = new URL(/^https?:/i.test(typed) ? typed : `https://${typed}`), [kind, name] = pathname.split('/').filter(Boolean)
+    const video = searchParams.get('v') ?? (/youtu\.be$/i.test(hostname) ? kind : ['shorts', 'live', 'embed', 'v'].includes(kind) ? name : undefined)
+    const list = searchParams.get('list') ?? (kind === 'browse' && name?.startsWith('VL') ? name.slice(2) : undefined)
+    const link = {
+      video: /^(?!videoseries$|live_stream$)[\w-]{11}$/.test(video) ? video : undefined,
+      list: /^(LM|LL|WL|[\w-]{12,60})$/.test(list) ? list : undefined,
+      page: ['browse', 'channel'].includes(kind) && /^(UC|MPREb)[\w-]+$/.test(name) ? name : undefined,
+      handle: /^\/(@|(c|user)\/)[^/]+/.exec(pathname)?.[0],
+    }
+    return Object.values(link).some(Boolean) ? link : undefined
+  }
+  /** The song or video with this id, or nothing if it can't be played here. */
+  async function songAt(id) {
+    const { tracks } = await radioPage({ id, radio: '' })
+    return tracks.find(track => track.id === id) ?? tracks[0]
+  }
+  /** The playlist or album of a link: its name, what open() needs for it, the id to copy it by, and up to 100 of its songs. Nothing if the link is of something else. */
+  async function listAt({ list, page: album }) {
+    if (!list && !album?.startsWith('MPREb')) return
+    list ??= find(await api('browse', { browseId: album }), 'playlistId').map(id => id.replace(/^RDAMPL/, '')).find(id => id.startsWith('OLAK')) ?? ''
+    if (/^RD(?!CLAK)/.test(list)) throw new Error('This is a mix, which YouTube makes anew for each person. Try the link of a playlist.')
+    const page = await api('browse', { browseId: `VL${list}` }), tracks = find(find(page, 'musicPlaylistShelfRenderer')[0], 'musicResponsiveListItemRenderer').map(item => toTrack(item)).filter(track => track.id)
+    if (!tracks.length) throw new Error('This playlist is private or empty, or the link is wrong.')
+    const [name, id] = list.startsWith('OLAK') && tracks[0].links.find(isAlbum) || [text(find(page, 'musicResponsiveHeaderRenderer')[0]?.title) || 'Playlist', `VL${list}`]
+    return { name, id, list, tracks }
+  }
+
   /** Songs like the one with this `id`, or of the radio with this `radio` id. For a `token` from the page before, the ones after them. */
   async function radioPage({ id, radio = `RDAMVM${id}` }, token) {
-    const page = await api('next', token ? { continuation: token } : { videoId: id, playlistId: radio, isAudioOnly: true })
+    const page = await api('next', token ? { continuation: token } : { videoId: id, playlistId: radio || undefined, isAudioOnly: true })
     const panel = find(page, 'playlistPanelRenderer')[0] ?? find(page, 'playlistPanelContinuation')[0]
     // Some entries hold a song and its video: the first is the one to play.
     const songs = (panel?.contents ?? []).map(entry => find(entry, 'playlistPanelVideoRenderer')[0]).filter(song => song?.videoId && !song.unplayableText)
@@ -957,7 +1001,7 @@
     /** `start` is a song, or the `{ radio, title }` of a playlist. `quiet` leaves the view as it is, because the other person asked for it. `anyway` plays the song also without songs like it. */
     async function startRadio(start, quiet, anyway) {
       const mine = ++started
-      if (start.id && tellHost('radio', start)) return
+      if (start.id && tellHost('radio', anyway ? { ...start, anyway } : start)) return
       try {
         const known = new Set([start.id])
         const unknown = songs => songs.filter(song => !known.has(song.id) && known.add(song.id))
@@ -2008,6 +2052,10 @@
     function songMenu(anchor, track, remove) {
       const entries = [['Start radio', () => startRadio(track)]]
       if (loginKey()) entries.push(['Add to playlist\u2026', () => choosePlaylist(anchor, track)])
+      if (friends.length) entries.push([friends.length === 1 ? `Add to a playlist for ${friends[0].name}` : 'Add to a playlist for a friend\u2026', () => pickFriend(anchor, friend => {
+        const isNew = addFor(friend, [track]), { songs } = draftFor(friend)
+        if (isNew || songs.length < MOST_SONGS) toast(isNew ? `Added for ${friend.name}. Send it from Profile, Friends` : `"${track.title}" is already in the playlist for ${friend.name}`)
+      })])
       if (remove) entries.push(remove)
       entries.push(['Go to artist', () => goTo(track, false, anchor)])
       if (!track.links?.length || track.links.some(isAlbum)) entries.push(['Go to album', () => goTo(track, true, anchor)])
@@ -2212,7 +2260,7 @@
         play(at + 1)
       },
       add: value => { if (safeTrack(value)) add(safeTrack(value)) },
-      radio: value => { if (safeTrack(value)) startRadio(safeTrack(value), true) },
+      radio: value => { if (safeTrack(value)) startRadio(safeTrack(value), true, value.anyway === true) },
       all: value => {
         const tracks = Array.isArray(value) ? value.slice(0, 100).map(safeTrack).filter(Boolean) : []
         if (tracks.length) playAll(tracks, 'Queue')
@@ -2330,6 +2378,7 @@
       tellApp('together', Number(Boolean(room?.partner))) // for a sign on the mini-player
       drawMe()
       if (!isAtFriends()) return
+      if (friendsPart === FOR_YOU) return
       const words = (value, cls = '') => Object.assign(document.createElement('p'), { textContent: value, className: cls })
       const leave = label => textButton(label, leaveRoom)
       if (!room) {
@@ -2342,9 +2391,11 @@
         }
         field.onkeydown = event => { if (event.key === 'Enter') join() }
         const about = words('')
-        myName().then(name => { about.textContent = `The other person sees you as "${name}". Songs, names and pictures are sent encrypted, through public relay servers that can see your IP address, and for friends also when your app is open.` })
+        myName().then(name => { about.textContent = `The other person sees you as "${name}". Songs, playlists, names and pictures are sent encrypted, through public relay servers that can see your IP address, and for friends also when your app is open.` })
         $('list').replaceChildren(
+          friendParts(),
           friendsGroup,
+          sentGroup,
           group('Listen together with a code', words(`Make a code and send it to the other person. Both need version ${VERSION} of the app.`), textButton('Create a code', () => enterRoom(true, newCode()), 'strong'), optionRow('trayShare')),
           group('Join with a code', words('Type the code you got.'), field, textButton('Join', join, 'strong')),
           group('Privacy', about),
@@ -2352,25 +2403,28 @@
       } else if (room.partner) {
         const how = room.host ? 'The queue is yours. They can play, pause, skip and add songs too.'
           : room.songs ? 'You share one queue: both of you can change it.' : 'The queue is theirs. You can play, pause, skip and add songs too.'
-        $('list').replaceChildren(group(`Listening with ${room.partner.name}`, words(how), leave('Leave'), room.host ? optionRow('trayShare') : ''), friendsGroup)
+        $('list').replaceChildren(friendParts(), group(`Listening with ${room.partner.name}`, words(how), leave('Leave'), room.host ? optionRow('trayShare') : ''), friendsGroup, sentGroup)
       } else {
         const status = !room.isOnline() ? 'Connecting\u2026' : room.host ? 'Waiting for the other person\u2026' : 'Looking for the other person\u2026 If this takes long, check the code, and that the clock is right on both PCs.'
         const copy = textButton('Copy', () => copyCode(room.code))
-        $('list').replaceChildren(group('Your code', words(inGroups(room.code), 'code'), ...(room.host ? [copy] : []), words(status), leave('Cancel')), friendsGroup)
+        $('list').replaceChildren(friendParts(), group('Your code', words(inGroups(room.code), 'code'), ...(room.host ? [copy] : []), words(status), leave('Cancel')), friendsGroup, sentGroup)
       }
       drawFriends()
     }
-    let profileTab
+    let profileTab, friendsPart
     const isAtFriends = () => heading === 'Profile' && profileTab === 'Friends'
-    /** The page about the user, with a tab for the friends. */
-    function profile(tab = room ? 'Friends' : 'You') {
+    /** The page about the user, with a tab for the friends. That one has two parts, and shows new playlists first. */
+    function profile(tab = room || news ? 'Friends' : 'You', part = news && !room ? FOR_YOU : 'My friends') {
       viewing = {}
       profileTab = tab
+      friendsPart = part
       show('browse', 'Profile')
       backTo(() => library())
-      $('tabs').append(...chips(['You', 'Friends'], tab, profile))
-      if (tab === 'Friends') drawRoom()
-      else drawProfile()
+      $('tabs').append(...chips(['You', 'Friends'], tab, tab => profile(tab)))
+      $('tabs').lastChild.classList.toggle('news', news > 0)
+      if (tab !== 'Friends') drawProfile()
+      else if (part === FOR_YOU) drawGifts()
+      else drawRoom()
     }
     $('profile').onclick = () => profile()
 
@@ -2471,6 +2525,7 @@
       if (message.type === 'now' && !(message.sent < friend.sent)) {
         Object.assign(friend, { sent: message.sent, version: String(message.version).slice(0, 20), track: safeTrack(message.track), playing: message.playing === true })
         if (message.hello === true) tellNow([friend])
+        deliver(friend, message.hello === true)
         if (friend.face && !message.face) {
           delete friend.face
           saveFriends()
@@ -2481,7 +2536,9 @@
         if (typeof id !== 'string' || typeof picture !== 'string' || !/^[0-9a-f]{8}$/.test(id) || picture.length > 50000 || !/^data:image\/webp;base64,[\w+/=]+$/.test(picture)) return
         friend.face = { id, picture }
         saveFriends()
-      } else if (message.type === 'ask') askedBy(friend)
+      } else if (message.type === 'list') onList(friend, message)
+      else if (message.type === 'got') arrived(friend, message.id)
+      else if (message.type === 'ask') askedBy(friend)
       else if (message.type === 'gone') {
         if (friend === asked) stopAsking()
         friends.splice(friends.indexOf(friend), 1)
@@ -2647,6 +2704,9 @@
       await tell(friend, { type: 'gone' })
       friends.splice(friends.indexOf(friend), 1)
       saveFriends()
+      delete drafts[friend.id]
+      saveDrafts()
+      saveSent(listOf('traySent').filter(({ to }) => to !== friend.id))
       setTimeout(callFriends, 1000) // a relay may drop what was sent right before closing
       drawFriends()
     }
@@ -2657,6 +2717,7 @@
         show('player')
       }])
       if (isOnline(friend) && !room?.partner) entries.push(['Ask to listen together', () => askFriend(friend)])
+      entries.push([drafts[friend.id]?.songs.length ? 'Go on with the playlist\u2026' : 'Make a playlist\u2026', () => makeFor(friend)])
       openMenu(anchor, [...entries, ['Rename\u2026', () => renameFriend(friend)], ['Remove\u2026', () => removeFriend(friend)]])
     }
     const make = (kind, textContent = '', className = '') => Object.assign(document.createElement(kind), { textContent, className })
@@ -2678,7 +2739,7 @@
         if (list.scrollTop) list.scrollTop += lounge.offsetHeight - height // what is below stays under the mouse
         beat()
       }
-      const visit = () => profile('Friends')
+      const visit = () => profile('Friends', 'My friends')
       lounge.className = 'lounge'
       if (room && !partner || !people.length) {
         const row = textButton('', visit, 'alone'), names = make('div')
@@ -2713,6 +2774,7 @@
     let drawnFriends
     function drawFriends() {
       drawLounge()
+      drawSent()
       if (!isAtFriends()) return
       const state = JSON.stringify([friends.map(friend => [friend.id, friend.name, isOnline(friend), friend.track, friend.playing, friend.face?.id]), pairing?.code, pairing?.other, option('trayShow'), myFace().id])
       if (state === drawnFriends) return
@@ -2746,6 +2808,322 @@
         faceRow(), ...(friends.length ? [optionRow('trayShow')] : []))
     }
     callFriends()
+
+    // ---------- playlists for friends ----------
+    // They go to the friend's PC like everything else between friends. The relays keep nothing, so each one waits on this PC until the friend's app says that it has it.
+
+    const FOR_YOU = 'Created for you by your friends', MOST_SONGS = 100, MOST_LISTS = 30 /* from each friend */, SINCE = '0.9.1' // the first version that knows them
+    const listOf = name => JSON.parse(localStorage[name] ?? '[]')
+    const songCount = ({ length }) => `${length} ${length === 1 ? 'song' : 'songs'}`
+    const drafts = JSON.parse(localStorage.trayDrafts ?? '{}') // what the user is making, by the id of the friend: name, words, songs
+    const saveDrafts = () => { localStorage.trayDrafts = JSON.stringify(drafts) }
+    const draftFor = friend => drafts[friend.id] ??= { name: '', words: '', songs: [] }
+    let draftView // the page where one is made: `mine` is what `viewing` is for it
+    let news = 0 // how many playlists from friends weren't opened yet
+
+    function pickFriend(anchor, action) {
+      if (!friends.length) toast('Add a friend first')
+      else if (friends.length === 1) action(friends[0])
+      else openMenu(anchor, friends.map(friend => [friend.name, () => action(friend)]))
+    }
+    /** Adds songs to what the user is making for this friend. Says how many of them were new. */
+    function addFor(friend, tracks) {
+      const { songs } = draftFor(friend), before = songs.length
+      for (const { id, title, artist, length, thumb, links, like } of tracks) {
+        if (songs.length < MOST_SONGS && !songs.some(song => song.id === id)) songs.push({ id, title, artist, length, thumb, links, like })
+      }
+      saveDrafts()
+      draftView?.draw()
+      if (songs.length === MOST_SONGS && before + tracks.length > MOST_SONGS) toast(`A playlist for a friend has room for ${MOST_SONGS} songs`)
+      return songs.length - before
+    }
+    /** The page where the user makes a playlist for this friend. The field at the top searches for songs to add. */
+    function makeFor(friend, back = () => profile('Friends', 'My friends')) {
+      const draft = draftFor(friend), { songs } = draft, mine = viewing = {}, typed = $('query').value
+      profileTab = undefined
+      show('browse', `For ${friend.name}`)
+      $('query').value = ''
+      $('query').placeholder = 'Songs to add, or a link'
+      backTo(() => {
+        if (!$('query').value) {
+          $('query').value = typed // it may lead back to a search
+          return back()
+        }
+        $('query').value = ''
+        lookUp()
+      })
+      const send = textButton('Send', () => {
+        if (!friends.includes(friend)) return toast(`${friend.name} is no longer your friend`)
+        if (!songs.length) return toast('Add a song first')
+        $('query').value = ''
+        sendTo(friend)
+      }, 'strong')
+      send.title = `Send to ${friend.name}`
+      $('tabs').append(send)
+
+      const page = make('section', '', 'make'), count = make('h3'), chosen = make('div'), ideas = make('div', '', 'finds')
+      const field = (key, placeholder, maxLength) => {
+        const input = Object.assign(make('input', '', 'field'), { placeholder, maxLength, value: draft[key], ariaLabel: placeholder, autocomplete: 'off' })
+        input.oninput = () => {
+          draft[key] = input.value
+          saveDrafts()
+        }
+        return input
+      }
+      const hear = track => playFrom([track], 0, `For ${friend.name}`)
+      const takeOut = track => {
+        songs.splice(songs.findIndex(({ id }) => id === track.id), 1)
+        saveDrafts()
+        draw()
+      }
+      const plus = track => {
+        const has = () => songs.some(({ id }) => id === track.id)
+        const button = textButton('', () => {
+          if (has()) takeOut(track)
+          else addFor(friend, [track])
+        }, 'add')
+        const name = button.refresh = () => {
+          button.textContent = has() ? '\u2713 Added' : '+ Add'
+          button.ariaLabel = has() ? `Take ${track.title} out again` : `Add ${track.title} for ${friend.name}`
+        }
+        name()
+        return button
+      }
+      function draw() {
+        const focused = [chosen, ideas].find(box => box.contains(document.activeElement)), at = focused && [...focused.children].findIndex(item => item.contains(document.activeElement))
+        count.textContent = songs.length ? songCount(songs) : 'No songs yet'
+        chosen.replaceChildren(...songs.map(track => {
+          const cross = textButton('\u00d7', () => takeOut(track), 'add')
+          cross.title = 'Take out'
+          cross.ariaLabel = `Take out ${track.title}`
+          return songItem(track, () => hear(track), cross)
+        }))
+        const seen = new Set(songs.map(({ id }) => id)), own = [...recentSongs().slice(0, 30), ...mostPlayed()].filter(({ id }) => !seen.has(id) && seen.add(id)).slice(0, 12)
+        ideas.replaceChildren(...own.length ? [make('h3', 'From your songs')] : [], ...own.map(track => songItem(track, () => hear(track), plus(track))))
+        $('list').querySelectorAll('.finds .add').forEach(button => button.refresh?.())
+        if (focused) (focused.children[Math.min(at, focused.children.length - 1)]?.querySelector('.add') ?? $('query')).focus({ preventScroll: true })
+      }
+      /** Shows what the field at the top finds, or the playlist when it is empty. */
+      async function lookUp() {
+        const query = $('query').value.trim()
+        if (!query) {
+          hideIdeas()
+          draw()
+          if (!page.isConnected) $('list').replaceChildren(page)
+          return
+        }
+        if (page.isConnected || !$('list').querySelector('.finds')) note('Loading\u2026')
+        const isOld = () => viewing !== mine || $('query').value.trim() !== query
+        try {
+          const link = readLink(query) ?? {}, { video } = link, whole = video ? undefined : await listAt(link)
+          if (!video && !whole && isLink(query)) throw new Error('Only links of songs, playlists and albums from YouTube and YouTube Music work here.')
+          const found = whole ? whole.tracks : video ? [await songAt(video)].filter(Boolean) : await findSongs(query), box = make('div', '', 'finds')
+          if (isOld()) return
+          if (!found.length) return note('Nothing found.')
+          box.append(...found.map(track => songItem(track, () => hear(track), plus(track))))
+          $('list').replaceChildren(box)
+          $('list').scrollTop = 0
+          if (whole) box.prepend(textButton(found.length === 1 ? 'Add the song' : `Add all ${found.length}`, () => {
+            draft.name ||= whole.name
+            fields.name.value = draft.name
+            addFor(friend, found)
+            $('query').value = ''
+            lookUp()
+          }, 'strong'))
+        } catch (error) {
+          if (!isOld()) note(error.message, 'Try again', lookUp)
+        }
+      }
+      mine.goOn = () => { // back from the page of an artist, see wayBack()
+        draftView = view
+        for (const key in fields) fields[key].value = draft[key]
+        $('query').placeholder = 'Songs to add, or a link'
+        $('query').value = ''
+        lookUp()
+      }
+      mine.sorter = sorting = (track, before) => {
+        moveAfter(songs, track, before)
+        saveDrafts()
+      }
+      const fields = { name: field('name', 'Name of the playlist', 100), words: field('words', `A few words for ${friend.name}, if you like`, 300) }
+      const view = draftView = { mine, draw, lookUp }
+      page.append(fields.name, fields.words, count, chosen, ideas)
+      lookUp()
+    }
+    /** The songs for a word, the one that was meant first. */
+    async function findSongs(query) {
+      const quietly = body => api('search', { query, ...body }).catch(() => undefined) // the songs are still there
+      const [page, artists, everything] = await Promise.all([api('search', { query, params: FILTERS.Songs }), quietly({ params: ONLY_ARTISTS }), quietly()])
+      const songs = answer => find(answer, 'musicResponsiveListItemRenderer')
+      const known = songs(artists).slice(0, 3).map(toCard).filter(card => card.id)
+      const [best, rest] = await rankSongs(query, songs(page).map(item => toTrack(item)).filter(track => track.id), known, everything)
+      return [...best ? [best] : [], ...rest]
+    }
+
+    // On the way to friends, newest first: id, to, name, words, at, count, and the songs until they arrived. Only the last few that arrived are kept.
+    function saveSent(lists) {
+      let arrived = 0
+      localStorage.traySent = JSON.stringify(lists.filter(({ songs }) => songs || ++arrived <= 5))
+      drawSent()
+    }
+    function sendTo(friend) {
+      const { name, words, songs } = draftFor(friend)
+      const short = value => String(value ?? '').slice(0, 100)
+      const list = songs.map(({ id, title, artist, length, thumb }) => ({ id, title: short(title), artist: short(artist), length, thumb }))
+      const size = () => utf8(JSON.stringify(list)).length
+      // It has to fit in one message of a relay: first without some covers. Without songs only if their names are very long.
+      for (let i = list.length; i-- && size() > 40000;) delete list[i].thumb
+      while (size() > 40000) list.pop()
+      if (list.length < songs.length) toast(`Only the first ${list.length} songs fit`)
+      // Not named after the friend: that name may be one that only this user sees.
+      saveSent([{ id: hex(random(8)), to: friend.id, name: name.trim() || 'A playlist for you', words: words.trim(), at: Date.now(), count: list.length, thumb: songs[0].thumb, songs: list }, ...listOf('traySent')])
+      delete drafts[friend.id]
+      saveDrafts()
+      profile('Friends', 'My friends')
+      if (!deliver(friend) && list.length === songs.length) toast(knowsLists(friend) ? `${friend.name} gets it as soon as you both have the app open` : `${friend.name} gets it with version ${SINCE} of the app or newer`)
+    }
+    const knowsLists = friend => !friend.version || rank(friend.version) >= rank(SINCE)
+    const tries = new Map() // how often each list was sent since the app started, and when it may be sent again
+    /** Sends what waits for this friend, if they can get it now. `again`: also what was sent a short time ago, because their app just started. */
+    function deliver(friend, again = false) {
+      if (!isOnline(friend) || !knowsLists(friend)) return false
+      for (const { id, to, name, words, songs } of listOf('traySent').reverse()) { // the oldest first
+        const { count = 0, next = 0 } = tries.get(id) ?? {}
+        if (to !== friend.id || !songs || steady() < next && !again) continue
+        tries.set(id, { count: count + 1, next: steady() + 45000 * 2 ** Math.min(count, 6) })
+        tell(friend, { type: 'list', id, name, words, songs })
+      }
+      return true
+    }
+    function arrived(friend, id) {
+      const lists = listOf('traySent'), list = lists.find(list => list.id === id && list.to === friend.id && list.songs)
+      if (!list) return
+      delete list.songs
+      saveSent(lists)
+      toast(`${friend.name} got "${list.name}"`)
+    }
+    /** A friend made a playlist for this user. */
+    function onList(friend, { id, name, words, songs }) {
+      if (typeof id !== 'string' || !/^[0-9a-f]{16}$/.test(id) || !Array.isArray(songs)) return
+      const known = listOf('trayGot'), all = listOf('trayGifts') // it comes again if the answer got lost, maybe after it was removed here
+      if (!known.includes(id) && !all.some(list => list.id === id)) {
+        const short = (value, most) => typeof value === 'string' ? value.trim().slice(0, most) : ''
+        const tracks = songs.slice(0, MOST_SONGS).map(safeTrack).filter(Boolean).map(({ id, title, artist, length, thumb, like }) => ({ id: String(id), title: short(title, 100), artist: short(artist, 100), length: short(length, 20), thumb, like }))
+        if (!tracks.length) return
+        // No friend can fill the storage, or push out what others made. What has no place waits on the friend's PC.
+        const own = all.filter(({ from }) => from === friend.id), old = own.length >= MOST_LISTS ? own.findLast(({ isNew }) => !isNew) : undefined
+        if (own.length >= MOST_LISTS && !old) return
+        const list = { id, from: friend.id, by: friend.name, name: short(name, 100) || 'A playlist for you', words: short(words, 300), at: Date.now(), songs: tracks, isNew: true }
+        const text = JSON.stringify([list, ...all.filter(other => other !== old)])
+        if (text.length > 2.5e6) return // half of what a page may keep
+        localStorage.trayGifts = text
+        localStorage.trayGot = JSON.stringify([id, ...known].slice(0, 300))
+        toast(`${friend.name} made a playlist for you: "${list.name}"`)
+        giftsChanged()
+      }
+      tell(friend, { type: 'got', id })
+    }
+    function giftsChanged() {
+      news = listOf('trayGifts').filter(({ isNew }) => isNew).length
+      const button = $('profile')
+      button.classList.toggle('news', news > 0)
+      button.title = button.ariaLabel = `Profile and friends${news ? `, ${news} new ${news === 1 ? 'playlist' : 'playlists'} for you` : ''}`
+      document.querySelector('nav [data-name=Friends]')?.classList.toggle('news', news > 0)
+      if (!isAtFriends()) return
+      if (friendsPart === FOR_YOU) return drawGifts()
+      // Only the names of the parts, because the user may be typing a code.
+      const parts = $('list').querySelector('.parts'), at = [...parts.children].indexOf(document.activeElement), fresh = friendParts()
+      parts.replaceWith(fresh)
+      fresh.children[at]?.focus({ preventScroll: true })
+    }
+
+    /** The two parts of the Friends tab. */
+    function friendParts() {
+      const element = make('div', '', 'parts'), parts = chips(['My friends', FOR_YOU], friendsPart, part => profile('Friends', part))
+      if (news) parts[1].append(make('span', news, 'count'))
+      element.append(...parts)
+      return element
+    }
+    const makerOf = ({ from, by }) => {
+      const friend = friends.find(({ id }) => id === from)
+      return { name: friend?.name ?? by, picture: friend?.face?.picture }
+    }
+    function drawGifts() {
+      const lists = listOf('trayGifts'), focused = document.activeElement?.dataset.gift
+      const cards = lists.map(list => {
+        const { name, words, songs, at, isNew } = list, card = textButton('', () => openGift(list), 'gift'), covers = make('span', '', 'covers'), names = make('div'), by = make('small', '', 'by'), maker = makerOf(list)
+        const thumbs = [...new Set(songs.map(({ thumb }) => thumb).filter(Boolean))]
+        covers.append(...thumbs.slice(0, thumbs.length < 4 ? 1 : 4).map(thumb => Object.assign(new Image(), { loading: 'lazy', alt: '', src: sized(thumb, 120) })))
+        if (!thumbs.length) covers.append(drawing('playlist'))
+        by.append(faceOf(maker), make('span', `by ${maker.name}`))
+        names.append(make('b', name), by, make('small', words || `${songCount(songs)} \u2022 ${new Date(at).toLocaleDateString('en', { month: 'short', day: 'numeric' })}`))
+        card.dataset.gift = list.id
+        card.append(covers, names, isNew ? make('span', 'New', 'count') : drawing('ahead'))
+        return card
+      })
+      const start = textButton('Make one for a friend', () => pickFriend(start, friend => makeFor(friend, () => profile('Friends', FOR_YOU))), 'strong'), end = make('div', '', 'end')
+      if (!lists.length) end.append(make('p', 'When a friend makes a playlist for you, it shows up here.'))
+      if (friends.length) end.append(start)
+      $('list').replaceChildren(friendParts(), ...cards, end)
+      cards.find(card => card.dataset.gift === focused)?.focus({ preventScroll: true })
+    }
+    function openGift(list) {
+      const { id, name, words, songs } = list, maker = makerOf(list), head = make('div', '', 'gift from'), names = make('div')
+      viewing = {}
+      profileTab = undefined
+      show('browse', name)
+      backTo(() => profile('Friends', FOR_YOU))
+      const keep = textButton('Save', async () => {
+        keep.disabled = true
+        if (await attempt(() => createPlaylist(name, songs.map(({ id }) => id)))) toast(`"${name}" is now one of your playlists`)
+        keep.disabled = false
+      })
+      keep.title = 'Save it as a playlist in your account'
+      $('tabs').append(textButton('Play all', () => {
+        playAll(songs, name)
+        show('player')
+      }), ...loginKey() ? [keep] : [], textButton('Remove', async () => {
+        const mine = viewing
+        if (!await ask(`Remove "${name}" from this list?`, 'Remove')) return
+        localStorage.trayGifts = JSON.stringify(listOf('trayGifts').filter(other => other.id !== id))
+        redraw(mine, () => profile('Friends', FOR_YOU))
+      }))
+      names.append(make('b', `${maker.name} made this for you`), make('small', words || songCount(songs)))
+      head.append(faceOf(maker), names)
+      $('list').replaceChildren(head, ...songRows(songs, 0, name))
+      if (!list.isNew) return
+      localStorage.trayGifts = JSON.stringify(listOf('trayGifts').map(other => other.id === id ? { ...other, isNew: false } : other))
+      giftsChanged()
+    }
+
+    const sentGroup = group('Playlists you made for friends') // one element that stays, like the one with the friends
+    let drawnSent
+    function drawSent() {
+      if (!isAtFriends()) return
+      const lists = listOf('traySent'), state = JSON.stringify([friends.map(friend => [friend.id, friend.name, isOnline(friend), friend.version]), Object.entries(drafts).map(([id, { name, songs }]) => [id, name, songs.length, songs[0]?.id]), lists.map(({ id, songs }) => [id, Boolean(songs)])])
+      if (state === drawnSent) return
+      drawnSent = state
+      const rows = friends.filter(({ id }) => drafts[id]?.songs.length || drafts[id]?.name).map(friend => {
+        const { name, songs } = drafts[friend.id]
+        const element = row({ title: name || 'New playlist', thumb: songs[0]?.thumb }, `For ${friend.name} \u2022 ${songCount(songs)} \u2022 not sent yet`, '', () => openMenu(element, [['Go on with it', () => makeFor(friend)], ['Throw it away', () => {
+          delete drafts[friend.id]
+          saveDrafts()
+          drawSent()
+        }]]))
+        return element
+      })
+      for (const { id, to, name, count, thumb, songs } of lists) {
+        const friend = friends.find(friend => friend.id === to)
+        if (!friend) continue
+        const how = !songs ? 'arrived' : !knowsLists(friend) ? `needs version ${SINCE} there` : isOnline(friend) ? 'sending\u2026' : 'waits until you are both online'
+        const element = row({ title: name, thumb }, `For ${friend.name} \u2022 ${how}`, '', () => openMenu(element, [[songs ? 'Don\'t send it' : 'Remove from this list', () => saveSent(listOf('traySent').filter(other => other.id !== id))]]))
+        element.title = songCount({ length: count })
+        rows.push(element)
+      }
+      const start = textButton('Make a playlist for a friend', () => pickFriend(start, friend => makeFor(friend)), 'strong')
+      sentGroup.hidden = !friends.length
+      sentGroup.replaceChildren(sentGroup.firstChild, ...rows, start)
+    }
 
     // ---------- profile ----------
     // All numbers come from this PC and stay on it.
@@ -2890,7 +3268,7 @@
       const [id, best] = Object.entries(together).sort(([, a], [, b]) => b.seconds - a.seconds)[0] ?? [], friend = friends.find(friend => friend.id === id)
       const mate = best?.seconds >= 60 && { name: friend?.name ?? best.name, picture: friend?.face?.picture }
       const others = Object.keys(together).length - 1
-      const row = textButton('', () => profile('Friends'), 'alone'), names = make('div')
+      const row = textButton('', () => profile('Friends', 'My friends'), 'alone'), names = make('div')
       names.append(make('b', mate ? mate.name : 'Listen together'), make('small', mate ? `${span(best.seconds)} together, ${best.songs} ${best.songs === 1 ? 'song' : 'songs'}` : 'Hear the same songs as a friend'))
       row.append(mate ? faceOf(mate) : drawing('together'), names, drawing('ahead'))
       page.append(self, sums, cards, ...shown.length ? [make('h3', 'Top artists'), stars] : [], ...top.length ? [make('h3', 'Top songs'), ...songs] : [],
@@ -2926,7 +3304,11 @@
       clearTimeout(searchSoon) // the user went somewhere else
       const playing = view === 'player'
       if (!playing) setCompact(false) // there is no room for lists
-      if (!playing && name !== heading) turning = true // not while typing a search
+      if (!playing && name !== 'Search') hideIdeas()
+      if (!playing && name !== heading) {
+        turning = true // not while typing a search
+        $('query').placeholder = 'Search or paste a link'
+      }
       if (!playing) heading = name
       document.body.classList.toggle('playing', playing)
       $('heading').textContent = playing ? from : heading
@@ -3120,7 +3502,9 @@
         playAll(tracks, name)
         show('player')
       })
+      let isTheirs = /^VL(?!LM|LL|WL|SE)/.test(id)
       const view = await fill(id, 'Nothing playable in here.', (items, header, editable) => {
+        if (editable) isTheirs = false
         if (editable && !tracks.playlist) {
           tracks.playlist = id
           tracks.sortable = editable.sortable
@@ -3137,6 +3521,37 @@
         }
         return rows
       })
+      const place = button => {
+        if (tabs.isConnected) return $('tabs').append(button)
+        const { goOn } = view // the user is elsewhere, and may come back, see wayBack()
+        view.goOn = () => { goOn?.(); $('tabs').append(button) }
+      }
+      if (view && tracks.length && isTheirs && loginKey()) {
+        const take = textButton('Import', async () => {
+          take.disabled = true
+          await attempt(() => copyList(id, name))
+          take.disabled = false
+        }, 'give')
+        take.title = 'Copy it into your own playlists'
+        place(take)
+      }
+      if (view && tracks.length && friends.length) {
+        const give = textButton('Send', () => pickFriend(give, friend => {
+          const draft = draftFor(friend), use = () => {
+            draft.name ||= name
+            addFor(friend, tracks)
+            makeFor(friend, wayBack())
+          }
+          if (draft.songs.every(song => tracks.some(({ id }) => id === song.id))) return use()
+          openMenu(give, [[`Add to "${draft.name || 'New playlist'}"`, use], ['Replace that one', () => {
+            Object.assign(draft, { name: '', words: '' })
+            draft.songs.length = 0
+            use()
+          }]])
+        }), 'give')
+        give.title = 'Send it to a friend, after a look at it'
+        place(give)
+      }
       // Only once all songs are there: "after the last one" would mean another place before.
       if (!view || !tracks.sortable || !tracks.every(track => track.setId)) return
       view.sorter = (track, before) => {
@@ -3219,14 +3634,15 @@
       }
     }
 
+    /** With these songs, or with those of another playlist. */
+    async function createPlaylist(name, videoIds, sourcePlaylistId) {
+      const title = name.replace(/[<>]/g, '').trim().slice(0, 150) || 'Playlist' // YouTube refuses these signs
+      if (!(await api('playlist/create', { title, privacyStatus: 'PRIVATE', videoIds, sourcePlaylistId })).playlistId) throw new Error("YouTube Music didn't create the playlist.")
+    }
     async function newPlaylist(track) {
       const mine = viewing, title = await ask('Name of the new playlist', 'Create', '')
       if (!title) return
-      const body = { title, privacyStatus: 'PRIVATE', videoIds: track && [track.id] }
-      const create = async () => {
-        if (!(await api('playlist/create', body)).playlistId) throw new Error("YouTube Music didn't create the playlist.")
-      }
-      if (!await attempt(create)) return
+      if (!await attempt(() => createPlaylist(title, track && [track.id]))) return
       toast(track ? `Added "${track.title}" to "${title}"` : `Created "${title}"`)
       if (!track) redraw(mine, () => library('Playlists'))
     }
@@ -3253,14 +3669,14 @@
     const ROW = 56
     $('list').ondragstart = event => event.preventDefault() // the browser's own dragging of pictures
     $('list').onpointerdown = event => {
-      const box = $('list'), item = event.target.closest('.item')
+      const box = $('list'), item = event.target.closest('.item:not(.finds *)')
       // A finger scrolls the list instead.
       if (!sorting || !item || event.pointerType !== 'mouse' || event.button || event.target.closest('.add, .more')) return
       const dropped = sorting, start = item.previousElementSibling
       let y = event.clientY, scroll
       const place = () => {
-        const { top } = box.getBoundingClientRect(), rows = [...box.children]
-        const to = Math.min(rows.length - 1, Math.max(0, Math.floor((y - top + box.scrollTop) / ROW))), from = rows.indexOf(item)
+        const { parentNode } = item, rows = [...parentNode.children], top = parentNode.getBoundingClientRect().top - (parentNode === box ? box.scrollTop : 0)
+        const to = Math.min(rows.length - 1, Math.max(0, Math.floor((y - top) / ROW))), from = rows.indexOf(item)
         if (from >= 0 && to !== from) rows[to][to > from ? 'after' : 'before'](item)
       }
       box.onpointermove = move => {
@@ -3290,7 +3706,7 @@
     }
     // The same with the keyboard: Alt and an arrow.
     $('list').onkeydown = event => {
-      const item = event.target.closest('.item'), up = event.key === 'ArrowUp'
+      const item = event.target.closest('.item:not(.finds *)'), up = event.key === 'ArrowUp'
       if (!sorting || !item || !event.altKey || !(up || event.key === 'ArrowDown')) return
       event.preventDefault()
       const other = up ? item.previousElementSibling : item.nextElementSibling
@@ -3327,13 +3743,13 @@
       'R&B & soul': '#a04fd9', Jazz: '#4f7fd9', Blues: '#3b63c4', 'Folk & acoustic': '#4c9a4a', Classical: '#8c94a3', 'Reggae & caribbean': '#c9a227',
     }
     const once = cards => cards.filter(({ id }, i) => cards.findIndex(card => card.id === id) === i)
-    /** The genres at YouTube, first those that these playlists are named after, which have the user's artists. */
+    /** The genres at YouTube, first those that these playlists are named after, which have the user's artists, then the usual ones. */
     function sortGenres(all, titles) {
       const plain = words => ` ${words.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `
       const usual = Object.keys(GENRES), place = name => usual.includes(name) ? usual.indexOf(name) : 99
       return all.map(genre => {
         return { ...genre, count: titles.filter(title => genre.name.split(' & ').some(part => plain(title).includes(plain(part)))).length }
-      }).filter(({ name, count }) => count || usual.includes(name)).sort((a, b) => b.count - a.count || place(a.name) - place(b.name)).slice(0, 14)
+      }).sort((a, b) => b.count - a.count || place(a.name) - place(b.name))
     }
     /** YouTube's playlists for the styles of these artists, for the whole world and for everybody, the artists' newest singles, single songs, its genres, and what went wrong if not all of it could be loaded. */
     async function findSessions(artists) {
@@ -3624,12 +4040,21 @@
           element.style.setProperty('--genre', GENRES[name] ?? color)
           return element
         }
-        put('trayGenres', genres, some(genres.map(({ name }) => name.split(' & ')[0]), 22), genres.slice(0, 4).map(dot), 'two', () => genres.map(genre => {
-          const element = textButton('', () => openGenre(genre), 'kind')
-          element.title = genre.name
-          element.append(dot(genre), Object.assign(document.createElement('b'), { textContent: genre.name }))
-          return element
-        }))
+        put('trayGenres', genres, some(genres.map(({ name }) => name.split(' & ')[0]), 22), genres.slice(0, 4).map(dot), 'two', () => {
+          const kinds = genres.map(genre => {
+            const element = textButton('', () => openGenre(genre), 'kind')
+            element.title = genre.name
+            element.append(dot(genre), Object.assign(document.createElement('b'), { textContent: genre.name }))
+            return element
+          })
+          const rest = kinds.splice(12)
+          if (rest.length < 3) return [...kinds, ...rest]
+          const all = textButton(`See all ${genres.length}`, () => {
+            all.replaceWith(...rest)
+            rest[0].focus({ preventScroll: true })
+          }, 'all')
+          return [...kinds, all]
+        })
         put('traySuggestions', [1], some(['New albums', ...world.map(({ title }) => title)], 40), [], 'two', () => [
           tile('cell', { title: 'New releases', sub: 'Albums & singles', art: 'album' }, () => openMix('New releases', async () => albumsOf(await api('browse', { browseId: 'FEmusic_new_releases_albums' })), false)),
           ...artists.length ? [tile('cell', { title: 'From your artists', sub: 'Their latest', art: 'mic' }, () => openMix('New from your artists', latest, false))] : [],
@@ -3649,7 +4074,7 @@
       element.append(lines, hint)
       draw(isOurs ? saved : { cards: [], singles: [], genres: [] })
       // Six hours, or at once when there are artists to go by for the first time. The most played ones are only on this PC.
-      const isOld = !isOurs || Date.now() - saved.at > 6 * 3600e3 || !saved.byArtists && artists.length || option('trayPicks') && !saved.songs || saved.singles.some(({ sub }) => sub.startsWith('Single \u2022')) // as 0.8.6 had them, fewer
+      const isOld = !isOurs || Date.now() - saved.at > 6 * 3600e3 || !saved.byArtists && artists.length || option('trayPicks') && !saved.songs || saved.singles.some(({ sub }) => sub.startsWith('Single \u2022')) || [12, 13, 14].includes(saved.genres.length) // as 0.8.6 and 0.9.0 had them, fewer
       const isEmpty = () => shown.every(name => all[name].hidden)
       const refresh = () => {
         const first = !isOurs || isEmpty()
@@ -3659,7 +4084,7 @@
           say('')
           if (problem === SIGNED_OUT) say(problem.message, 'Sign in with Google', () => { location.href = SIGN_IN })
           else if (problem && first) say(`Couldn't load everything. ${problem.message}`, 'Try again', refresh)
-          if (problem && isOurs) found = { cards: saved.cards, singles: saved.singles, genres: saved.genres, songs: saved.songs?.length ? saved.songs : found.songs } // better than a part of the new ones
+          if (problem && isOurs) found = { cards: saved.cards, singles: saved.singles, genres: found.genres.length ? found.genres : saved.genres, songs: saved.songs?.length ? saved.songs : found.songs } // better than a part of the new ones
           if (!found.cards.length) return
           const at = Date.now() - (problem ? 6 * 3600e3 - 600e3 : 0) // or again in ten minutes
           if (option('trayPicks')) found.songs ??= [] // it was tried, and will be again with the rest
@@ -3694,10 +4119,10 @@
         return beat()
       }
       if (tab === 'Playlists') {
-        const plus = textButton('', () => newPlaylist(), 'plus')
+        const plus = textButton('', () => openMenu(plus, [['New playlist\u2026', () => newPlaylist()], ['Import from a link\u2026', importList]]), 'plus')
         plus.innerHTML = ICONS.plus // the letter + would sit too low
-        plus.title = 'New playlist'
-        plus.setAttribute('aria-label', 'New playlist')
+        plus.title = 'New playlist, or import one'
+        plus.setAttribute('aria-label', plus.title)
         $('tabs').append(plus)
       }
       const empty = `No saved ${tab.toLowerCase()} yet.`
@@ -3705,10 +4130,66 @@
       return fill(TABS[tab], empty, items => items.map(toCard).filter(card => card.id).map(card => cardRow(card, () => library(tab))))
     }
 
+    /** Plays the song of a link at once, with others like it after it. Playlists, albums and artists open. */
+    async function openLink({ video, list, page, handle }) {
+      show('browse', 'Search')
+      backTo(() => library())
+      const mine = viewing = {}, back = () => library(), typed = $('query').value
+      const isOld = () => viewing !== mine || $('query').value !== typed // more was typed, or something else clicked
+      note('Loading\u2026')
+      try {
+        if (video) {
+          const song = await songAt(video)
+          if (isOld()) return
+          if (!song) return note('YouTube Music can\'t play this one, or the link is wrong.')
+          $('query').value = ''
+          back() // what is behind the player
+          startRadio(song, true, true)
+          return show('player')
+        }
+        if (!list && !page) page = find(await api('navigation/resolve_url', { url: `https://music.youtube.com${handle}` }), 'browseEndpoint')[0]?.browseId
+        const inside = !list && /^(UC|MPREb)/.test(page) ? await api('browse', { browseId: page }) : undefined
+        if (!list && !['musicResponsiveListItemRenderer', 'musicTwoRowItemRenderer'].some(key => find(inside, key).length)) throw new Error('There is no music behind this link. Try the name in the search.')
+        const { id, name } = list ? await listAt({ list }) : { id: page, name: titleOf(inside) }
+        if (isOld()) return
+        $('query').value = '';
+        (id.startsWith('UC') ? openArtist : open)(id, name, back)
+      } catch (error) {
+        if (isOld()) return
+        if (error === SIGNED_OUT) askSignIn(error.message)
+        else note(error.message, 'Try again', search)
+      }
+    }
+    const titleOf = page => text(['musicResponsiveHeaderRenderer', 'musicImmersiveHeaderRenderer', 'musicVisualHeaderRenderer'].map(key => find(page, key)[0]).find(Boolean)?.title) || 'From a link'
+    /** Copies someone's playlist into the account. */
+    async function copyList(id, name) {
+      await createPlaylist(name, undefined, id.replace(/^VL/, ''))
+      toast(`"${name}" is now one of your playlists`)
+    }
+    async function importList() {
+      const mine = viewing, typed = await ask('Paste the link of a playlist or an album from YouTube or YouTube Music.', 'Import', '')
+      if (!typed) return
+      toast('Importing\u2026', 60000)
+      if (await attempt(async () => {
+        const found = await listAt(readLink(typed) ?? {})
+        if (!found) throw new Error('That isn\'t the link of a playlist or an album from YouTube.')
+        await copyList(found.list, found.name)
+      })) redraw(mine, () => library('Playlists'))
+    }
+
     let searchFor = 'Songs' // or another one of the filters
     function search() {
+      if (viewing && viewing === draftView?.mine) return draftView.lookUp()
       const query = $('query').value.trim()
       if (!query) return library()
+      const link = readLink(query)
+      if (link) return openLink(link)
+      if (isLink(query)) {
+        show('browse', 'Search')
+        backTo(() => library())
+        viewing = {}
+        return note('Only links of songs, playlists, albums and artists from YouTube and YouTube Music work here.')
+      }
       const keepOld = heading === 'Search' // until the new results arrive, so typing doesn't make the list flicker
       show('browse', 'Search')
       backTo(() => library())
@@ -3741,13 +4222,70 @@
       }, keepOld)
       const mine = viewing
     }
-    $('find').onsubmit = event => {
-      event.preventDefault()
+    // YouTube Music's suggestions for what is being typed. They have a place of their own, so that they don't cover the results.
+    let ideasSoon
+    let ideasFor = '' // the words that they are, or will be, for
+    function hideIdeas() {
+      clearTimeout(ideasSoon)
+      ideasFor = ''
+      $('ideas').hidden = true
+      $('ideas').replaceChildren() // or Enter would still take the chosen one
+      $('query').ariaExpanded = false
+      $('query').removeAttribute('aria-activedescendant')
+    }
+    async function suggest(words) {
+      const page = await api('music/get_search_suggestions', { input: words }).catch(() => undefined) // the search says what is wrong
+      if (words !== ideasFor) return
+      const plain = typed => typed.trim().toLowerCase()
+      const ideas = [...find(page, 'historySuggestionRenderer'), ...find(page, 'searchSuggestionRenderer')].map(({ suggestion }) => suggestion)
+        .filter((idea, i, all) => text(idea) && plain(text(idea)) !== plain(words) && all.findIndex(other => text(other) === text(idea)) === i).slice(0, 4)
+      if (!ideas.length) return hideIdeas()
+      $('ideas').replaceChildren(...ideas.map((idea, i) => {
+        const element = document.createElement('div')
+        Object.assign(element, { id: `idea${i}`, role: 'option', ariaSelected: false, title: text(idea) })
+        // Bold is what the user typed there. Here it is what comes after it.
+        element.append(...idea.runs.map(({ text, bold }) => bold ? Object.assign(document.createElement('span'), { textContent: text }) : text))
+        element.onmousedown = event => event.preventDefault() // the field stays active
+        element.onclick = () => take(text(idea))
+        return element
+      }))
+      $('ideas').hidden = false
+      $('query').ariaExpanded = true
+      $('query').removeAttribute('aria-activedescendant')
+    }
+    /** Searches for this now. */
+    function take(words) {
+      $('query').value = words
+      clearTimeout(searchSoon)
+      hideIdeas()
       search()
     }
+    $('find').onsubmit = event => {
+      event.preventDefault()
+      if ($('query').value.trim()) take($('ideas').querySelector('[aria-selected=true]')?.title ?? $('query').value)
+    }
     $('query').oninput = () => {
+      for (const idea of $('ideas').children) idea.ariaSelected = false
+      $('query').removeAttribute('aria-activedescendant')
       clearTimeout(searchSoon)
       searchSoon = setTimeout(search, 350)
+      const words = $('query').value.trim()
+      if (!words || isLink(words)) return hideIdeas()
+      clearTimeout(ideasSoon)
+      ideasFor = words
+      ideasSoon = setTimeout(() => suggest(words), 150)
+    }
+    $('query').onkeydown = event => {
+      if ($('ideas').hidden || event.isComposing) return
+      if (event.key === 'Escape') hideIdeas()
+      else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        const ideas = [...$('ideas').children], count = ideas.length + 1 // one more for the field itself
+        const at = (ideas.findIndex(idea => idea.ariaSelected === 'true') + (event.key === 'ArrowDown' ? 2 : count)) % count - 1
+        ideas.forEach((idea, i) => { idea.ariaSelected = i === at })
+        if (at < 0) $('query').removeAttribute('aria-activedescendant')
+        else $('query').setAttribute('aria-activedescendant', ideas[at].id)
+      } else return
+      event.preventDefault()
     }
     $('recent').onclick = () => {
       viewing = {}
@@ -3874,6 +4412,7 @@
 
     window.panel.open = open
     library()
+    giftsChanged()
     drawRoom()
     tellApp('sleep') // if the app started in the tray
     checkUpdate()

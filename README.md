@@ -24,7 +24,9 @@ The songs and covers in these pictures are made up. They show version 0.5.
 - Shows at the top of the Hub which of your friends are online and what they play, with **Quick join** to ask one of them to listen together.
 - Has a **profile** (the button with the person): how long you listened, your genres, the last seven days, your top artists and songs, and the friend you listen with most. Only this app counts, from 0.9.0 on day by day, and the numbers stay on your PC. The genres are an estimate: they come from what YouTube Music writes about your artists and the playlists it has them on.
 - Creates, renames and deletes playlists, and adds songs to them or takes them out. New playlists are private.
-- Searches as you type, also without signing in: songs and artists (marked with a microphone), videos, albums, and playlists that other people made.
+- Searches as you type, with suggestions, also without signing in: songs and artists (marked with a microphone), videos, albums, and playlists that other people made.
+- Opens links from YouTube and YouTube Music: paste one in the search field, and a song plays at once, while a playlist, an album or an artist opens.
+- Imports playlists into your account: the **+** in **Playlists** takes the link of a public or unlisted playlist, and a playlist that isn't yours has an **Import** button.
 - Shows an artist's songs, albums and videos: click them in the search, or click their name under a song.
 - Shows the album of each song in lists. Click it to open the album; the arrow at the top brings you back to the same place.
 - Plays a whole playlist or album with **Play all**.
@@ -79,9 +81,17 @@ You then see there what your friends are playing. Click a friend to play the sam
 
 **Friends see what I listen to** hides your song; your friends then only see that your app is open. Removing a friend also removes you from their list, if their app is open at that moment.
 
+#### Playlists for friends
+
+Choose **Make a playlist for a friend** under **Friends**, or click a friend and choose **Make a playlist**. Search for songs in the field at the top, paste the link of a song or a playlist there, or take some of the ones you played. Give it a name and a few words if you like, hold and drag the songs into the order you want, and press **Send**. **Send** on the page of a playlist or an album starts with its songs, and the menu of each song (the three dots) adds it too. A playlist has room for 100 songs.
+
+It goes straight to your friend's PC, so it arrives once both of you have the app open; until then it waits on yours. Both need version 0.9.1 or newer.
+
+What your friends made for you is under **Friends**, in the tab **Created for you by your friends**, with the name of who made it. A dot on the profile button tells you about a new one. You can play it, take songs from it, and with an account **Save** it as a playlist of your own. The app keeps the last 30 from each friend.
+
 #### How it connects
 
-The two apps talk through public [Nostr](https://github.com/nostr-protocol/nips) relays: nos.lol, relay.primal.net and relay.nostr.net. Songs, names and pictures are encrypted with a key made from the code or, for friends, with a random key that only your two PCs have. The relays can see both IP addresses and when messages are sent. With friends that is once a minute for as long as the app is open, and when your song changes or pauses, if friends can see it.
+The two apps talk through public [Nostr](https://github.com/nostr-protocol/nips) relays: nos.lol, relay.primal.net and relay.nostr.net. Songs, playlists, names and pictures are encrypted with a key made from the code or, for friends, with a random key that only your two PCs have. The relays can see both IP addresses and when messages are sent. With friends that is once a minute for as long as the app is open, and when your song changes or pauses, if friends can see it.
 
 ## Memory use
 

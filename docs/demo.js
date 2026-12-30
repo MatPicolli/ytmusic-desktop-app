@@ -118,7 +118,7 @@
     videoId: song.id, title: runs(song.title), shortBylineText: runs(song.artist), longBylineText: runs(artistLink(song.artist), ' \u2022 ', albumLink(song.album)),
     lengthText: runs(song.length), thumbnail: picture(covers[song.album]), menu: { likeEndpoint: { status: liked.has(song.id) ? 'INDIFFERENT' : 'LIKE' } },
   } })
-  const GENRES = ['Rock', 'Indie & alternative', 'Dance & electronic', 'Hip-hop', 'Pop', 'R&B & soul', 'Jazz', 'Folk & acoustic', 'Classical']
+  const GENRES = ['Rock', 'Indie & alternative', 'Dance & electronic', 'Hip-hop', 'Pop', 'R&B & soul', 'Jazz', 'Folk & acoustic', 'Classical', 'Metal', 'Blues', 'Reggae & caribbean', 'Latin', 'Country & Americana', 'K-Pop', 'J-Pop', 'African', 'Brazilian pop', 'Samba & pagode', 'Decades', 'Soundtracks & musicals']
 
   const LYRICS = {
     nightbus: 'Last stop, two lights on\nThe driver hums along\nI know the words by now\nI never knew the song\n\nNight bus home\nCount the corner stores\nNight bus home\nNobody on the floors\n\nRain writes on the glass\nA name I almost read\nWe pull away too fast\nIt\u2019s dry inside my head',
@@ -139,6 +139,13 @@
 
   function answer(path, body) {
     if (path === 'search') return search(body)
+    if (path === 'music/get_search_suggestions') {
+      const typed = body.input.toLowerCase(), names = [...new Set([...Object.keys(artists), ...list.map(({ title }) => title), ...Object.values(albums).map(({ title }) => title)].map(name => name.toLowerCase()))]
+      return names.filter(name => ` ${name}`.includes(` ${typed}`)).map(name => {
+        const at = ` ${name}`.indexOf(` ${typed}`), runs = [{ text: name.slice(0, at) }, { text: name.slice(at, at + typed.length), bold: true }, { text: name.slice(at + typed.length) }]
+        return { searchSuggestionRenderer: { suggestion: { runs: runs.filter(({ text }) => text) } } }
+      })
+    }
     if (path === 'browse') return browse(body.browseId ?? '', body)
     if (path === 'next') {
       const { videoId: id = '', playlistId = '' } = body, song = byId(id)
@@ -148,7 +155,7 @@
     if (path === 'browse/edit_playlist') return edit(own.get(`VL${body.playlistId}`), body.actions)
     if (path === 'playlist/create') {
       const id = `new${places++}`
-      own.set(`VL${id}`, playlist(body.title, ...body.videoIds ?? []))
+      own.set(`VL${id}`, playlist(body.title, ...body.videoIds ?? (body.sourcePlaylistId ? songsOf(`VL${body.sourcePlaylistId}`).map(song => song.id) : [])))
       return { playlistId: id }
     }
     if (path === 'playlist/delete') own.delete(`VL${body.playlistId}`)
@@ -181,7 +188,7 @@
     if (id === 'FEmusic_home') return grid(['VLRDTMAKone', 'VLRDrain'].map(otherCard))
     if (id === 'FEmusic_charts') return grid(['VLtop', 'VLtrending'].map(otherCard))
     if (id === 'FEmusic_new_releases_albums') return grid(Object.keys(albums).sort((a, b) => albums[b].year - albums[a].year).map(albumCard))
-    if (id === 'FEmusic_moods_and_genres') return { gridRenderer: { header: { gridHeaderRenderer: { title: runs('Genres') } }, items: GENRES.map(name => ({ musicNavigationButtonRenderer: { buttonText: runs(name), clickCommand: { browseEndpoint: { params: name } } } })) } }
+    if (id === 'FEmusic_moods_and_genres') return { gridRenderer: { header: { gridHeaderRenderer: { title: runs('Genres') } }, items: GENRES.map((name, i) => ({ musicNavigationButtonRenderer: { buttonText: runs(name), solid: { leftStripeColor: [0xd98a2b, 0x3f9fd0, 0xc9508a, 0x57a35a, 0x8f6be0][i % 5] }, clickCommand: { browseEndpoint: { params: name } } } })) } }
     if (id === 'FEmusic_moods_and_genres_category') return grid(Object.keys(others).filter(other => /^VLRD(?!TMAK)/.test(other)).sort((a, b) => weigh(a + params) - weigh(b + params)).map(otherCard))
     if (id.startsWith('MPLY')) return { musicDescriptionShelfRenderer: { description: runs(LYRICS[id.slice(4)]), footer: runs('Made up for this demo') } }
     if (id.startsWith('MPREbOne-')) {
@@ -244,6 +251,10 @@
       seconds: 151200, together: { Mia: { name: 'Mia', seconds: 11400, songs: 52 }, Theo: { name: 'Theo', seconds: 2700, songs: 12 } },
       days: Object.fromEntries([95, 40, 130, 75, 20, 165, 50].map((minutes, i) => [new Date(now - (6 - i) * 864e5).toLocaleDateString('sv'), minutes * 60])),
     }),
+    trayGifts: JSON.stringify([
+      ['Mia', 'For the last train home', 'Best with the window seat', true, 'nightbus', 'platform', 'hours', 'orbit', 'north'],
+      ['Theo', 'Songs to paint a wall to', '', false, 'garden', 'bloom', 'parade', 'copper', 'switchboard', 'lowtide'],
+    ].map(([from, name, words, isNew, ...ids], i) => ({ id: `gift${i}`, from, by: from, name, words, isNew, at: now - i * 5 * 864e5, songs: ids.map(id => played(id, 1)) }))),
     trayRest: 3, // seconds until the mini-player shows the song: 5 in the app
     ...(matchMedia('(hover: none)').matches || parent.innerWidth < 1000) && { trayFade: 0 }, // without a mouse, the compact player would always stay faint
   })
@@ -265,10 +276,19 @@
     script = swap(script, "const HOME = 'https://music.youtube.com/robots.txt'", 'const HOME = location.href')
     script = swap(script, 'if (window !== top) return hear()', '')
     script = swap(script, '{ location.href = `ytmtray:${what},${value}` }', '{ tellDemo(what, value) }')
+    script = swap(script, 'if (link) return openLink(link)', "if (link) return note('Links work in the app. This demo only has a few made-up songs.')")
+    script = swap(script, 'const tell = (friend, message) => ', 'const tell = (friend, message) => heardByFriend(friend, message) ?? ')
     script = script.replaceAll('location.href = SIGN_IN', "tellDemo('signin')")
     script = script.replaceAll("'Nothing found.'", "'Nothing found. This demo only has a few made-up songs, try \"harbor\". The app searches all of YouTube Music.'")
     script = swap(script, 'window.panel = {', `window.panel = {
-      inside: { show: (...all) => show(...all), library: () => library(), setCompact: on => setCompact(on), applyOptions: () => applyOptions(), redrawVisual: () => redrawVisual(), isPlaying: () => isPlaying(), isCompact: () => compact, meet: (...all) => { friends.push(...all.map(friend => ({ seen: Infinity, version: VERSION, ...friend }))); drawFriends() }, newVisual, STYLES, PALETTES },`)
+      inside: { onFriendMessage, profile: (...all) => profile(...all), show: (...all) => show(...all), library: () => library(), setCompact: on => setCompact(on), applyOptions: () => applyOptions(), redrawVisual: () => redrawVisual(), isPlaying: () => isPlaying(), isCompact: () => compact, meet: (...all) => { friends.push(...all.map(friend => ({ seen: Infinity, version: VERSION, ...friend }))); drawFriends() }, newVisual, STYLES, PALETTES },`)
+    // The made-up friends get the playlists that are sent to them.
+    window.heardByFriend = (friend, message) => {
+      if (message.type === 'list') setTimeout(() => {
+        window.panel.inside.onFriendMessage({ from: friend.id, sent: Date.now(), type: 'got', id: message.id }, friend.channel)
+        friend.seen = Infinity // still online
+      }, 900)
+    }
     window.tellDemo = (what, value = '') => {
       if (what === 'startup') {
         if (value !== '') kept.demoStartup = String(value)
@@ -376,11 +396,9 @@
         inside.show('player')
         if ($('words').hidden) $('lyrics').click()
       }
-      if (name === 'profile' || name === 'together') {
-        inside.show('browse')
-        $('profile').click()
-        document.querySelector(`[data-name=${name === 'profile' ? 'You' : 'Friends'}]`).click()
-      }
+      if (name === 'profile') inside.profile('You')
+      if (name === 'together') inside.profile('Friends', 'My friends')
+      if (name === 'gifts') inside.profile('Friends', 'Created for you by your friends')
     },
   }
   window.demo = demo

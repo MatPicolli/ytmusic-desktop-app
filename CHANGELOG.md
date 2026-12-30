@@ -2,6 +2,16 @@
 
 The app shows this list under Settings, What's new, and in the question about a new version. Keep the form: `## version (date)`, then one `- ` for each change.
 
+## 0.9.1 (Dec 29, 2026)
+
+- Make a playlist for a friend and send it to them: in Profile, Friends, or with a click on the friend. It takes a name, a few words and up to 100 songs, and arrives as soon as you both have the app open. Both need this version.
+- Friends has a new tab, "Created for you by your friends", with the playlists you got and who made each one. A dot on the profile button tells you about a new one.
+- The search field suggests how to go on while you type. Click a suggestion, or choose it with the arrow keys and Enter.
+- Paste a link from YouTube or YouTube Music in the search field: a song plays at once, and a playlist, an album or an artist opens.
+- Import playlists: the "+" in Playlists copies one from a link into your account. A playlist that isn't yours has an "Import" button too.
+- The hub shows all of YouTube's genres, more than 30 instead of 14 at most. The ones of your artists still come first.
+- Playlists and albums have a "Send" button, and the menu of each song adds it to a playlist for a friend.
+
 ## 0.9.0 (Dec 29, 2026)
 
 - The search finds the original of a song far more often. For some people, YouTube's list of songs lacks it, and the app then showed a bigger hit of the same artist instead.
