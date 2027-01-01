@@ -56,10 +56,15 @@
     mic: icon('M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4', LINE),
     visualizer: icon('M4 20v-6M8 20V9M12 20V4M16 20v-9M20 20v-4', LINE),
     more: icon('M5 12h.01M12 12h.01M19 12h.01', 'class="line dots"'),
+    radio: icon('M4 10h16v10H4zM7 10l11-6M8 15h.01M13 13.500h4M13 16.500h4', LINE),
+    record: icon('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 2a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'),
+    grid: icon('M4.500 4.500h6v6h-6zM13.500 4.500h6v6h-6zM4.500 13.500h6v6h-6zM13.500 13.500h6v6h-6z', LINE),
+    rows: icon('M4 6h16M4 12h16M4 18h16', LINE),
     repeat: icon('M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5', LINE),
   }
   /** A piece of the Chess style, which has them in place of some icons, as a CSS picture. */
   const mask = piece => `url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="${PIECES[piece]}"/></svg>')`
+  const FPS = [15, 30, 60]
   const SCALES = ['75 %', '90 %', '100 %', '110 %', '125 %', '150 %', '175 %', '200 %']
   // Saved under these names. The ones with a range are numbers, those with a list the number of the choice, the others are on or off.
   // Those with only a name have a field of their own, in ownFields.
@@ -71,6 +76,25 @@
       trayAccent: ['Highlight color'],
       trayScale: ['Size of the window', 2, SCALES],
       trayZoom: ['Enlarge covers under the mouse', 1],
+      trayGrid: ['Show lists as a grid of covers', 0],
+      trayBadges: ['Mark songs that someone added', 1],
+    },
+    Background: {
+      trayScene: ['Effect', 0, SCENES],
+      trayWeather: ['Weather', 0, WEATHERS],
+      traySceneStrength: ['Strength (%)', 50, 10, 100],
+      traySceneSpeed: ['Speed (%)', 100, 25, 300],
+      traySceneMove: ['React to moving the window', 1],
+      trayFlashes: ['Lightning', 1],
+      trayBassFlashes: ['Lightning on strong bass', 0],
+    },
+    Motion: {
+      trayCalm: ['Reduce motion', 0],
+      trayFps: ['Pictures per second', 1, FPS.map(String)],
+      trayUnfocused: ['Pause while I use another window', 0],
+    },
+    Sound: {
+      trayBoost: ['Volume boost up to 300 %', 0],
     },
     Hub: {
       trayLounge: ['Listen together', 1],
@@ -84,7 +108,7 @@
     },
     'Compact player': {
       trayCompactShape: ['Shape', 0, ['Wide', 'Square', 'Circle', 'CD', 'Vinyl']],
-      trayCompactScale: ['Size', 2, SCALES],
+      trayCompactZoom: ['Size (%)', 100, 60, 250],
       trayFade: ['Fade text and buttons (%)', 60, 0, 100],
       trayWave: ['Wavy progress line', 0],
     },
@@ -104,15 +128,22 @@
       trayVisualStyle: ['Style', 0, STYLES],
       trayVisualColors: ['Colors', 0, Object.keys(PALETTES)],
       trayVisualOwn: ['My colors'],
-      trayVisualChange: ['Moving colors', 0, CHANGES],
+      trayVisualChange: ['Color mode', 0, CHANGES],
       trayVisualSpeed: ['Speed of the colors (%)', 100, 10, 1000],
       trayVisualGain: ['Reaction to the music (%)', 100, 20, 300],
+      trayVisualBass: ['Reaction to bass (%)', 100, 20, 300],
+      trayVisualTreble: ['Reaction to treble (%)', 100, 20, 300],
+      trayVisualMorph: ['From one style to the next', 2, MORPHS],
+      trayVisualMorphTime: ['Length of the change (milliseconds)', 900, 200, 4000],
       trayVisualPixel: ['Pixel size', 3, 1, 12],
       trayVisualGlow: ['Leave trails', 1],
     },
     'Listen together': {
       trayShare: ['Share my queue', 1],
       trayShow: ['Friends see what I listen to', 1],
+    },
+    Radio: {
+      trayRecordings: ['Recordings'],
     },
     'Alert sounds': {
       traySounds: ['Volume', 40, 0, 100],
@@ -128,6 +159,19 @@
     trayStyle: 'Crystal looks like glass, Chess like a board. Each is light or dark',
     trayGlass: 'Blurs what is behind the window',
     trayScale: 'As far as your screen has room',
+    trayBadges: 'In the queue, with the name of who added it',
+    Background: 'Moves softly behind everything, in every style.',
+    traySceneMove: 'Clouds lag behind, drops tilt, and waves come from the edge',
+    trayFlashes: 'Soft and far away. Never with Reduce motion',
+    trayBassFlashes: 'Every few seconds at most',
+    Motion: 'For calmer windows, and to save power. Nothing is drawn while the window is closed.',
+    trayCalm: 'Stops the background and most movements. The visualizer stays',
+    trayFps: 'For the visualizer and the background. Fewer need less power',
+    trayUnfocused: 'Everything that moves waits until the mouse or you come back',
+    trayVisualMorphTime: '1000 is one second',
+    trayBoost: 'Adds a button to the volume. Starts at 100 % or less each time',
+    trayCompactZoom: 'Or drag an edge of it with the mouse',
+    trayRecordings: 'The red button below the cover records a station',
     Hub: 'What to show on the first tab of the library.',
     trayLounge: 'Which friends are online, and a button to join them',
     trayStarts: 'Play them at once, or see the songs first',
@@ -151,9 +195,10 @@
     Visualizer: 'Moves with the music, in place of the cover. The button with the bars, below the cover, switches it on.',
     trayVisualColors: 'With Theme color, the globe has many colors of its own',
     trayVisualOwn: 'From the background to the brightest',
+    trayVisualChange: 'How the colors above are used. Contrast answers strong bass with the opposite color',
     trayVisualSpeed: '100: once around in 15 seconds',
     trayVisualGain: 'Higher moves more. The sound stays the same',
-    trayVisualPixel: '1 is sharp, 12 is blocky. The globe is finer',
+    trayVisualPixel: '1 is sharp, 12 is blocky. The globe and the styles after it are finer',
     trayShare: 'If you made the code or said yes to a friend, the other person can see and change it',
     trayShow: 'If not, they only see that you are online',
     'Alert sounds': 'For invitations, new versions, and when the other person leaves Listen together.',
@@ -172,15 +217,22 @@
     traySpeed: () => option('trayStripStyle') || option('traySongName'),
     trayTipRest: () => option('trayTips'),
     trayVisualOwn: () => Object.keys(PALETTES)[option('trayVisualColors')] === 'My colors',
-    trayVisualSpeed: () => option('trayVisualChange') || STYLES[option('trayVisualStyle')] === 'Globe',
-    trayVisualGlow: () => ['Scope', 'Stars'].includes(STYLES[option('trayVisualStyle')]),
+    trayWeather: () => SCENES[option('trayScene')] === 'Rain on glass',
+    traySceneStrength: () => option('trayScene'),
+    traySceneSpeed: () => option('trayScene') && !option('trayCalm'),
+    traySceneMove: () => option('trayScene') && !option('trayCalm'),
+    trayFlashes: () => NEEDS.trayWeather() && option('trayWeather') && !option('trayCalm'),
+    trayBassFlashes: () => NEEDS.trayFlashes() && option('trayFlashes'),
+    trayVisualMorphTime: () => option('trayVisualMorph'),
+    trayVisualSpeed: () => ['Cycle', 'Blend', 'Random'].includes(CHANGES[option('trayVisualChange')]) || STYLES[option('trayVisualStyle')] === 'Globe',
+    trayVisualGlow: () => ['Scope', 'Stars', 'Ribbons'].includes(STYLES[option('trayVisualStyle')]),
     trayKeys: () => option('trayHotkey'),
   }
   const OPTIONS = Object.assign({}, ...Object.values(SETTINGS))
   const option = name => Number(localStorage[name] ?? OPTIONS[name][1])
   const CRYSTAL = 1, CHESS = 2 // of trayStyle
   localStorage.trayStyle ??= localStorage.trayCrystal === '1' ? CRYSTAL : 0 // until 0.8.4 only that one could be chosen
-  localStorage.trayCompactScale ??= option('trayScale') // until 0.8.1 it was the same for both
+  localStorage.trayCompactZoom ??= parseInt(SCALES[localStorage.trayCompactScale ?? option('trayScale')]) // until 0.9.2 it was one of the list, and until 0.8.1 the same for both
   for (const name of ['trayMostPlayed', 'trayGenres', 'traySuggestions']) localStorage[name] ??= option('traySessions') // until 0.8.2 it was for all of them
   localStorage.traySingles ??= option('traySessions') // in 0.8.6 they were in there
   localStorage.trayStarts ??= Math.max(option('traySessions'), option('traySuggestions')) // until 0.8.7 each had one of the two
@@ -208,6 +260,8 @@
   html { background: linear-gradient(transparent, transparent) }
   body { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--round, 34px); color: var(--ink); user-select: none;
     font: 14px "Segoe UI Variable Text", "Segoe UI", sans-serif; background: var(--window, var(--bg)) }
+  /* What moves behind everything, see scene.js. */
+  body { position: relative; isolation: isolate } #scene { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; border-radius: calc(var(--round, 34px) - 1px); pointer-events: none }
   button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; place-items: center; min-width: 36px; height: 36px; border-radius: 18px }
   button:hover { background: var(--tint) }
   button { transition: background-color .15s, color .15s, opacity .15s } button svg { transition: scale .1s }
@@ -223,16 +277,16 @@
   main { flex: 1; min-height: 0; display: none; flex-direction: column }
   body.playing #player, body:not(.playing) #browse { display: flex }
 
-  main, #level { animation: appear .2s ease-out } .note { animation: appear .2s .15s ease-out backwards /* not when it is gone at once */ }
+  main { animation: appear .2s ease-out } .note { animation: appear .2s .15s ease-out backwards /* not when it is gone at once */ }
   @keyframes appear { from { opacity: 0; translate: 0 8px } }
   #play svg, .on svg { animation: pop .2s ease-out }
   @keyframes pop { from { opacity: .3; scale: .6 } }
   /* What opens and closes on top of the rest. */
-  #toast, #tip, #at, #menu, #ask, #ask::backdrop, #words, #visual { transition: opacity .18s, translate .18s, display .18s allow-discrete, overlay .18s allow-discrete }
-  :is(#toast, #tip, #at, #words, #visual)[hidden], #menu:not(:popover-open), #ask:not([open]), #ask:not([open])::backdrop { opacity: 0; pointer-events: none }
-  :is(#toast, #tip)[hidden], #menu:not(:popover-open), #ask:not([open]) { translate: 0 8px }
+  #toast, #tip, #at, #menu, #sound, #ask, #ask::backdrop, #words, #visual { transition: opacity .18s, translate .18s, display .18s allow-discrete, overlay .18s allow-discrete }
+  :is(#toast, #tip, #at, #words, #visual)[hidden], :is(#menu, #sound):not(:popover-open), #ask:not([open]), #ask:not([open])::backdrop { opacity: 0; pointer-events: none }
+  :is(#toast, #tip)[hidden], :is(#menu, #sound):not(:popover-open), #ask:not([open]) { translate: 0 8px }
   @starting-style {
-    #toast, #tip, #menu:popover-open, #ask[open] { opacity: 0; translate: 0 8px }
+    #toast, #tip, :is(#menu, #sound):popover-open, #ask[open] { opacity: 0; translate: 0 8px }
     #at, #words, #visual, #ask[open]::backdrop { opacity: 0 }
   }
 
@@ -245,7 +299,8 @@
   :has(> .belt) { text-overflow: clip !important }
   .belt { display: inline-block; animation: belt 2s infinite } .belt span { padding-right: 48px }
   @keyframes belt { to { transform: translateX(-50%) } }
-  @media (prefers-reduced-motion) { *, ::backdrop { animation: none !important; transition: none !important } }
+  @media (prefers-reduced-motion) { *, ::backdrop { animation: none !important; transition: none !important } } .calm *, .calm ::backdrop { animation: none !important; transition: none !important }
+  .away :is(.belt, #wave svg, #ring circle, #record svg) { animation-play-state: paused !important } /* only what never ends */
   #times { font-size: 13px; opacity: .9; font-variant-numeric: tabular-nums }
   #times { display: block; padding: 0 12px; line-height: 36px; white-space: nowrap }
   #times span { color: var(--accent); pointer-events: none /* it is replaced all the time, which would lose clicks */ }
@@ -290,9 +345,9 @@
   input[type=range] { width: 100%; accent-color: var(--accent) }
 
   #browse { padding: 0 12px }
-  #find { display: flex; gap: 6px; margin: 4px 8px 6px }
+  #find { display: flex; gap: 0; margin: 4px 4px 6px 8px } #find button { width: 38px }
   #ideas { margin: 0 8px 6px } #ideas div { padding: 0 16px; line-height: 30px; border-radius: 9px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer } #ideas span { font-weight: 400; opacity: .7 } #ideas > :is(:hover, [aria-selected=true]) { background: var(--tint) }
-  #query { flex: 1; min-width: 0; height: 38px; padding: 0 16px; border: 0; border-radius: 19px; background: var(--tint); font: inherit; color: inherit }
+  #query { flex: 1; min-width: 0; height: 38px; margin-right: 4px; padding: 0 14px; border: 0; border-radius: 19px; background: var(--tint); font: inherit; color: inherit }
   nav { display: flex; align-items: center; gap: 6px; padding: 4px 8px 10px }
   nav button { padding: 0 11px; height: 30px; font-size: 13px; background: var(--tint); grid-auto-flow: column; gap: 5px }
   /* The four of the search only just fit. */
@@ -392,7 +447,7 @@
       radial-gradient(circle at 52% 83%, light-dark(#c9b0ff59, #5a3fa050), transparent 20%), light-dark(#e6ecf6b8, #222a34c4);
     --edge: inset 0 1px 1px light-dark(#fff, #ffffff8c), inset 0 0 0 1px light-dark(#ffffffb0, #ffffff38), inset 0 -7px 9px -7px light-dark(#fff, #ffffff59), 0 1px 3px light-dark(#5a6b8a40, #0004) }
   /* :where, so that the glows below are stronger. The ids have shadows of their own. */
-  .crystal :where(nav button, .add, .field, .group, .group button, .option select, .option input:is([type=number], [type=text]), .note button, .start, .sums > div, .card, .gift) { box-shadow: var(--edge) } .crystal :is(#query, #menu, #ask, #ask button) { box-shadow: var(--edge) } .crystal #play { box-shadow: var(--edge), 0 0 14px light-dark(#5a6b8a40, #ffffff40) }
+  .crystal :where(nav button, .add, .field, .group, .group button, .option select, .option input:is([type=number], [type=text]), .note button, .start, .sums > div, .card, .gift) { box-shadow: var(--edge) } .crystal :is(#query, #menu, #sound, #ask, #ask button) { box-shadow: var(--edge) } .crystal #play { box-shadow: var(--edge), 0 0 14px light-dark(#5a6b8a40, #ffffff40) }
   .crystal nav { margin-bottom: 4px; border-bottom: 1px solid var(--line) } .crystal nav button[aria-pressed=true] { box-shadow: var(--edge), 0 0 10px light-dark(#5a6b8a40, #ffffff40) }
   /* Without the color, which the mouse and dragging change. */
   .crystal #list > :is(.row, .item) { background-image: linear-gradient(var(--line), var(--line)); background-position: 66px 100%; background-size: calc(100% - 76px) 1px; background-repeat: no-repeat }
@@ -400,7 +455,7 @@
   :root.chess { --round: 10px; --bg: light-dark(#fbf2e0, #2a1a11); --ink: light-dark(#321d10, #f6e8d1); --accent: light-dark(#8a3a06, #f59e42); --tint: light-dark(#7a4a2018, #f6dcb014); --line: light-dark(#7a4a2045, #f6dcb038);
     --light: #e6c594; --dark: #8f5a34; --frame: light-dark(#6b3f22, #180d07); --walked: #f2b13c;
     --window: repeating-linear-gradient(91deg, light-dark(#a8713a0f, #0000001f) 0, transparent 7px 13px, light-dark(#a8713a0a, #ffffff05) 19px, transparent 31px), linear-gradient(170deg, light-dark(#fbf2e0, #38241a), light-dark(#f3e2c4, #21130b)) }
-  .chess button, .chess :is(#query, .field, .group, summary, .hub :is(img, i):not(.faces *, .start *, .kind *, .peek i, .star *, .me *, .alone *, .taste i, .bars i), .live, .card, .sums > div, .gift, .covers, .hub .start, .badge, #menu, #ask, .option select, .option input:is([type=number], [type=text])), .chess .row > :is(img, i):not(.face, .friend > i) { border-radius: 5px }
+  .chess button, .chess :is(#query, .field, .group, summary, .hub :is(img, i):not(.faces *, .start *, .kind *, .peek i, .star *, .me *, .alone *, .taste i, .bars i), .live, .card, .sums > div, .gift, .covers, .hub .start, .badge, #menu, #sound, #boost, .presets :is(select, button), .sift select, #ask, .option select, .option input:is([type=number], [type=text])), .chess .row > :is(img, i):not(.face, .friend > i) { border-radius: 5px }
   .chess #play { border-radius: 8px } .chess :is(h1, h2) { font-family: "Sitka Heading", Georgia, serif } .chess h2 { font-size: 23px } .chess.compact h2 { font-size: 18px }
   /* A knight carved into the wood. */
   .chess body { position: relative; isolation: isolate; overflow: clip } .chess:not(.compact) body::before { content: ""; position: absolute; z-index: -1; right: -50px; bottom: -96px; width: 330px; height: 330px; pointer-events: none; background: light-dark(#7a4a2012, #0000002e); mask: ${mask('knight')} center / contain no-repeat }
@@ -438,9 +493,18 @@
   #question { outline: none; white-space: pre-line; max-height: 55vh; overflow-y: auto; scrollbar-width: thin } #ask p { line-height: 1.5; overflow-wrap: anywhere } #ask div { display: flex; justify-content: end; gap: 8px; margin-top: 18px }
   #ask button { background: var(--tint) } #ask #yes, .strong { background: var(--ink) !important; color: var(--bg) }
   .field { width: 100%; height: 38px; margin-top: 14px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--tint); font: inherit; color: inherit; user-select: text }
-  #toast { position: absolute; z-index: 2; pointer-events: none; left: 20px; right: 20px; bottom: 20px; padding: 12px 16px; border-radius: 12px; background: var(--ink); color: var(--bg); text-align: center }
+  #toast { position: absolute; z-index: 2; pointer-events: none; left: 20px; right: 20px; bottom: 20px; padding: 12px 16px; border-radius: 12px; background: var(--ink); color: var(--bg); text-align: center; overflow-wrap: anywhere }
   #tip { position: absolute; z-index: 2; pointer-events: none; max-width: 260px; padding: 8px 14px; border-radius: 12px; background: var(--ink); color: var(--bg); text-align: center }
   #at { position: absolute; z-index: 2; pointer-events: none; padding: 3px 8px; border-radius: 8px; background: var(--ink); color: var(--bg); font-size: 12px; font-variant-numeric: tabular-nums }
+  /* The popover of the volume button. Louder than usual, it says so with its color. */
+  #sound { inset: auto; margin: 0; width: 304px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto; scrollbar-width: thin; padding: 10px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--bg); color: inherit; box-shadow: 0 6px 24px #0004 } .circle #sound { width: 236px; max-height: 236px }
+  .level { display: flex; align-items: center; gap: 10px } .level input { min-width: 0 } #loudness { flex: none; width: 42px; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums } #boost { flex: none; height: 28px; padding: 0 11px; font-size: 12px; font-weight: 600; background: var(--tint) } #boost.on { background: var(--accent); color: var(--bg) }
+  :is(#sound, #volume).over { --accent: light-dark(#b86a00, #ffb02e) } :is(#sound, #volume).far { --accent: light-dark(#c62a2f, #ff6b61) } #volume.over { color: var(--accent); opacity: 1 }
+  #tones { margin-top: 4px } #tones summary { gap: 8px; height: 30px; padding: 0 !important; border-radius: 9px; font-size: 13px; font-weight: 600 } #tones summary small { flex: 1; text-align: right; font-weight: 400; opacity: .7 }
+  .presets { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; font-size: 13px } .presets select { flex: 1; min-width: 0 } .presets button { height: 32px; padding: 0 12px; border-radius: 10px; background: var(--tint) } .presets label { display: flex; align-items: center; gap: 5px } .presets input { width: 18px; height: 18px; accent-color: var(--accent) }
+  #bands { display: flex; justify-content: space-between } #bands label { width: 10%; display: grid; justify-items: center; gap: 4px; font-size: 10.500px; font-variant-numeric: tabular-nums } #bands input { writing-mode: vertical-lr; direction: rtl; width: 18px; height: 92px; margin: 0 } .circle #bands input { height: 76px }
+  .compact:not(.tile, .circle) :is(#sound, #bands label) { padding-block: 6px 5px; gap: 2px } .compact:not(.tile, .circle) #bands label { padding: 0 } .compact:not(.tile, .circle) #tones { margin: 0 } .compact:not(.tile, .circle) #tones summary { height: 25px } .compact:not(.tile, .circle) .presets { margin: 2px 0 4px } .compact:not(.tile, .circle) .presets :is(select, button) { height: 28px } .compact:not(.tile, .circle) #bands input { height: 46px }
+  :is(.presets, .sift) select { height: 32px; padding: 0 8px; border: 0; border-radius: 10px; background: var(--tint); font: inherit; font-size: 13px; color: inherit } :is(.presets, .sift) option { background: var(--bg); color: var(--ink) }
   #tip * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } #tip b { font-weight: 500 } #tip small { opacity: .7 }
   /* The compact player: the same buttons in three rows, in front of the cover. main.rs has the size of its window. */
   :is(body:not(.playing), :root:not(.compact), .ad) #shape, body:not(.playing) #compact { display: none }
@@ -451,14 +515,14 @@
   .compact .controls { display: contents }
   .compact .names { order: 1; width: calc(100% - 64px); text-align: left } .compact h2 { font-size: 17px } .compact #artist { margin-left: -6px; max-width: calc(100% + 6px); padding: 0 6px; border-radius: 6px; font-size: 13px; opacity: .85 }
   .compact #play { position: relative; z-index: 1 /* the names swipe by behind it */; order: 2; width: 48px; height: 48px } .compact #play svg { width: 26px; height: 26px }
-  .compact #previous { order: 3 } .compact #disc { order: 4; position: static; width: calc(var(--bar, 242) * 1px); height: 20px } .compact #ring { position: relative; display: block } .compact #next { order: 5 }
-  .compact :is(#shuffle, #dislike, #like, #repeat, #queue, #volume) { height: 32px; opacity: .85 } .compact .on { opacity: 1 !important }
-  .compact #shuffle { order: 6 } .compact #dislike { order: 7 } .compact :is(#times, #level) { order: 8; width: 96px; padding: 0; line-height: 26px; height: 26px; text-align: center }
-  .compact #times span { color: inherit } .compact #player:has(#level:not([hidden])) #times { display: none }
+  .compact #record { order: 7 } .compact #previous { order: 3 } .compact #disc { order: 4; position: static; width: calc(var(--bar, 242) * 1px); height: 20px } .compact #ring { position: relative; display: block } .compact #next { order: 5 }
+  .compact :is(#shuffle, #dislike, #record, #like, #repeat, #queue, #volume) { height: 32px; opacity: .85 } .compact .on { opacity: 1 !important }
+  .compact #shuffle { order: 6 } .compact #dislike { order: 7 } .compact #times { order: 8; width: 96px; padding: 0; line-height: 26px; height: 26px; text-align: center }
+  .compact #times span { color: inherit }
   .compact #like { order: 9 } .compact #repeat { order: 10 } .compact #queue { order: 11 } .compact #volume { order: 12 }
   /* Without the mouse, what is in front of the cover steps back. Not opacity, which some of it has already. */
-  .compact :is(header, .circle header > *, .names, .controls > *, #times, #level, #ring, #wave, #bent) { transition: filter .15s, background-color .15s, color .15s, opacity .15s }
-  .compact:not(.ad) body:not(:hover, :has(:focus-visible)) :is(header, .circle header > *, .names, .controls > *, #times, #level, #ring, #wave, #bent) { filter: opacity(calc(1 - var(--fade))); transition: filter .4s .3s }
+  .compact :is(header, .circle header > *, .names, .controls > *, #times, #ring, #wave, #bent) { transition: filter .15s, background-color .15s, color .15s, opacity .15s }
+  .compact:not(.ad) body:not(:hover, :has(:focus-visible)) :is(header, .circle header > *, .names, .controls > *, #times, #ring, #wave, #bent) { filter: opacity(calc(1 - var(--fade))); transition: filter .4s .3s }
   .compact:not(.ad) body:not(:hover, :has(:focus-visible)) #cover { --seen: var(--fade); transition: opacity .4s .3s }
   .compact #words { transition: none } /* it would cover the buttons while it fades */
   .compact #cover:has(#visual:not([hidden])) { opacity: calc(.16 + .84 * var(--seen, 0)) !important } /* it moves behind the words */
@@ -469,16 +533,16 @@
   :is(.tile, .circle) :is(h1, .soft, #artist, .controls > *) { opacity: 1 } :is(.tile, .circle) .names { text-align: center } :is(.tile, .circle) #artist { margin: 0; max-width: 100% } :is(.tile, .circle) #times { opacity: 1; font-size: 12px; font-weight: 600 }
   .tile header { padding: 8px 12px 0 }
   .tile body.playing #player { display: grid; grid-template: auto 52px 20px 32px / repeat(2, 34px) 1fr repeat(4, 34px); row-gap: 8px; align-content: end; padding: 0 14px 10px }
-  .tile .names { grid-area: 1 / 1 / 2 / -1; width: auto } .tile #disc { grid-area: 3 / 1 / 4 / -1 } .tile :is(#times, #level) { width: 100% } .tile .controls > * { min-width: 0 }
+  .tile .names { grid-area: 1 / 1 / 2 / -1; width: auto } .tile #disc { grid-area: 3 / 1 / 4 / -1 } .tile #times { width: 100% } .tile .controls > * { min-width: 0 }
   .tile :is(#previous, #play, #next) { grid-area: 2 / 1 / 3 / -1; place-self: center } .tile :is(#previous, #next) { width: 40px; height: 40px } .tile #previous { margin-right: 124px } .tile #next { margin-left: 124px }
   /* The small buttons are along the edge, --at this angle from the top. */
-  .circle header { display: contents } .circle body.playing #player { display: block; padding: 0 } .circle :is(header > *, .names, .controls > *, #times, #level) { position: absolute }
-  .circle :is(header button, .controls > *) { width: 34px; min-width: 0; height: 34px; left: calc(50% - 17px + sin(var(--at)) * 141px); top: calc(50% - 17px - cos(var(--at)) * 141px) }
-  .circle #close { --at: -57deg } .circle #shape { --at: -36deg } .circle #compact { --at: 36deg } .circle #pin { --at: 57deg } .circle #shuffle { --at: 221.5deg } .circle #dislike { --at: 205deg } .circle #like { --at: 188.3deg } .circle #repeat { --at: 171.7deg } .circle #queue { --at: 155deg } .circle #volume { --at: 138.5deg }
-  .circle h1 { left: 95px; right: 95px; top: 20px } .circle .names { left: 82px; right: 82px; top: 62px; width: auto } .circle header > * { z-index: 1 } .circle #disc { margin: 248px auto 0 } .circle :is(#times, #level) { width: 82px; left: calc(50% - 41px); top: 269px; height: 14px; line-height: 14px }
+  .circle header { display: contents } .circle body.playing #player { display: block; padding: 0 } .circle :is(header > *, .names, .controls > *, #times) { position: absolute }
+  .circle :is(header button, .controls > *) { width: 34px; min-width: 0; height: 34px !important; left: calc(50% - 17px + sin(var(--at)) * var(--far, 141px)); top: calc(50% - 17px - cos(var(--at)) * var(--far, 141px)) }
+  .circle #record { --at: 205deg } .circle #close { --at: -57deg } .circle #shape { --at: -36deg } .circle #compact { --at: 36deg } .circle #pin { --at: 57deg } .circle #shuffle { --at: 221.5deg } .circle #dislike { --at: 205deg } .circle #like { --at: 188.3deg } .circle #repeat { --at: 171.7deg } .circle #queue { --at: 155deg } .circle #volume { --at: 138.5deg }
+  .circle h1 { left: 95px; right: 95px; top: 20px } .circle .names { left: 82px; right: 82px; top: 62px; width: auto } .circle header > * { z-index: 1 } .circle #disc { margin: 248px auto 0 } .circle #times { width: 82px; left: calc(50% - 41px); top: 269px; height: 14px; line-height: 14px }
   /* The same places on every round one, below the middle, which the hole of the CD and the label of the record need. */
-  .circle #play { width: 44px; height: 44px; left: calc(50% - 22px); top: 202px; box-shadow: 0 1px 6px #0009 } .circle #play svg { width: 24px; height: 24px }
-  .circle :is(#previous, #next) { width: 36px; height: 36px; top: 206px; left: calc(50% - 70px) } .circle #next { left: calc(50% + 34px) }
+  .circle #play { width: 44px; height: 44px !important; left: calc(50% - 22px); top: 202px; box-shadow: 0 1px 6px #0009 } .circle #play svg { width: 24px; height: 24px }
+  .circle :is(#previous, #next) { width: 36px; height: 36px !important; top: 206px; left: calc(50% - 70px) } .circle #next { left: calc(50% + 34px) }
   .circle body { background-color: var(--bg) } /* Windows can only blur behind a rectangle */
   /* A CD and a vinyl record: circles that turn, see turn(). Dark in every theme, like the real ones, and the hole of the CD goes through the window. */
   #arm, #bent { display: none } :root.disc { --bg: #0c0d10; --ink: #fff; --accent: #f59e42; --tint: #ffffff24; --line: #ffffff4d }
@@ -486,9 +550,9 @@
   .disc #cover { opacity: 1 !important; overflow: visible } .disc #cover::after { content: ""; position: absolute; inset: 0; border-radius: 50% }
   .disc #pictures { border-radius: 50%; will-change: rotate } .disc #pictures img { border-radius: 50% }
   .disc #bent { display: block; position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--ink); font-size: 12px; text-anchor: middle; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: #0009; stroke-width: 2.5px; stroke-linejoin: round } #bent path { fill: none; stroke: none }
-  .disc #player:has(#level:not([hidden])) #under ~ text + text { display: none } .disc :is(h1, #times) { color: transparent; text-shadow: none } .disc #times span { visibility: hidden } .disc :is(#times, #level) { top: 246px; height: 20px } .disc #level { width: 72px; left: calc(50% - 36px) }
+  .disc :is(h1, #times) { color: transparent; text-shadow: none } .disc #times span { visibility: hidden } .disc #times { top: 246px; height: 20px }
   .cd #cover { background: radial-gradient(circle, #0000 128px, #0006 130px, #0000 134px 154px, #ffffff59 157px, #0003 159px), conic-gradient(from 20deg, #69727e, #57606b 40deg, #5d7a78 70deg, #565f6a 100deg, #6a6484 150deg, #59616c 190deg, #6f7884 220deg, #56616b 260deg, #6d6480 300deg, #5a7577 330deg, #69727e); mask: radial-gradient(circle, #0000 19.500px, #000 20.500px) }
-  .cd #pictures { inset: 30px }
+  :root.cd { --far: 144.500px } .cd #over { translate: 0 -3.500px } .cd #pictures { inset: 30px } /* the buttons go along the middle of the rim */
   /* The light on it stays where it is while the disc turns. */
   .cd #cover::after { background: radial-gradient(circle, #fff9 20px 21.500px, #ffffff2e 22.500px 30px, #fff8 31px, #ffffff26 32px 39px, #0006 40px, #fff9 41px 42px, #0000 43px 126px, #fff6 129px, #0000 131px),
     conic-gradient(from 28deg, #0000, #ff9ad52b 9deg, #fff29a30 16deg, #8dffd62e 23deg, #8cb8ff2b 30deg, #0000 42deg 176deg, #8cb8ff26 187deg, #8dffd629 194deg, #fff29a2b 201deg, #ff9ad526 208deg, #0000 220deg) }
@@ -506,10 +570,27 @@
   .ad :is(#ring, #wave, #visual, #words) { display: none !important }
   .ad #disc #cover { inset: 38px 0; border-radius: 0; opacity: 1 !important; scale: none; transition: none } .ad #cover iframe { visibility: visible; z-index: 1; width: 100%; height: 100% }
   .compact.ad #player { padding-top: 200px } .compact.ad #disc #cover { opacity: 1 !important; inset: 44px 0 auto; height: 200px; z-index: 0; pointer-events: auto }
+  /* Live radio has no end, so its line is empty, and a button to record in place of the one against a song. */
+  :root:not(.radio) #record, .radio :is(#dislike, #wave, #ring :is(circle, .piece, .played)) { display: none !important } .radio #ring * { pointer-events: none } #record svg { color: #e5484d } #record.on { opacity: 1 } #record.on svg { animation: on-air 1.4s ease-in-out infinite } @keyframes on-air { 50% { opacity: .35; scale: .8 } }
+  .found { padding: 6px 10px; font-size: 13px; font-weight: 600; opacity: .7 } .found:empty { display: none } #list > .hint button { display: block; margin: 10px auto 0; padding: 0 16px; background: var(--tint) } .heart:not(.on) { opacity: .45 } .heart svg, .item .heart { height: 28px } .heart svg { width: 17px }
+  .sift { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0 8px 4px } .sift .chosen { background: var(--ink); color: var(--bg) } #globe { display: block; width: 320px; height: 320px; margin: 0 auto; border-radius: 50%; touch-action: none; outline-offset: -4px; cursor: grab }
+  .by-whom { display: inline-block; max-width: 90px; margin-right: 6px; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; vertical-align: top; border-radius: 6px; font-size: 11px; font-weight: 600; line-height: 16px; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent) }
+  .spans { display: flex; gap: 6px; margin: 0 2px 6px } .hub .spans button { padding: 0 11px; line-height: 28px; font-size: 12px; background: var(--tint) } .hub .spans [aria-pressed=true] { background: var(--ink); color: var(--bg) } nav:has([data-name='All time']) button { padding: 0 9px; font-size: 12px; white-space: nowrap } .chess nav:has([data-name='All time']) button::before { display: none } nav [title='Play all'] svg { width: 14px; height: 14px }
+  .row .tally, .hub .tally { text-align: right; white-space: pre-line; font-size: 12px; line-height: 1.4; font-variant-numeric: tabular-nums }
+  /* The grid: the same rows, as covers side by side. Headings and notes keep the whole width. */
+  #grid { display: none } body:not(.playing):has(#list > :is(.item, .row)) #grid { display: grid }
+  .grid:has(> :is(.item, .row)) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start } .grid > :not(.item, .row) { grid-column: 1 / -1 }
+  .grid > :is(.item, .row) { position: relative; height: 156px; contain-intrinsic-height: 156px; background-image: none !important } .grid > .item > .row, .grid > .row { display: flex; flex-direction: column; gap: 4px; width: 100%; height: 156px; padding: 5px }
+  :is(.grid > .item > .row, .grid > .row) > :is(img, i) { flex: none; width: 100%; height: auto; aspect-ratio: 1; scale: none !important } :is(.grid > .item > .row, .grid > .row) > div { padding: 0 2px } :is(.grid > .item > .row, .grid > .row) > small { display: none } .grid b { font-size: 13px } .grid > .item small, .grid > .row small { font-size: 11.500px }
+  .grid > .item > :is(.add, .more) { position: absolute; z-index: 2; top: 9px; background: var(--bg); opacity: 0 } .grid > .item:is(:hover, :focus-within) > :is(.add, .more), .grid > .item > .heart.on { opacity: 1 } .grid > .item > .more { right: 9px } .grid > .item > :is(.add, .heart) { left: 9px; right: auto }
+  .grid:has(.tally) > .item, .grid:has(.tally) > .item > .row { height: 190px } .grid > .item > .row > .tally { display: block; width: 100%; padding: 0 2px; text-align: left }
+  /* On an edge of the compact player, which changes its size. */
+  :is([data-edges='1'], [data-edges='2']), :is([data-edges='1'], [data-edges='2']) * { cursor: ew-resize !important } :is([data-edges='4'], [data-edges='8']), :is([data-edges='4'], [data-edges='8']) * { cursor: ns-resize !important } :is([data-edges='5'], [data-edges='10']), :is([data-edges='5'], [data-edges='10']) * { cursor: nwse-resize !important } :is([data-edges='6'], [data-edges='9']), :is([data-edges='6'], [data-edges='9']) * { cursor: nesw-resize !important }
   [hidden] { display: none !important }
 </style></head>
 <body>
-  <header>${button('close', 'Close to tray')}<h1 id="heading">Library</h1>${button('shape', 'Shape', 'soft')}${button('compact', 'Compact player', 'soft')}${button('pin', 'Detach, to move the window freely', 'soft')}${button('swap', 'Library')}</header>
+  <canvas id="scene" aria-hidden="true" hidden></canvas>
+  <header>${button('close', 'Close to tray')}<h1 id="heading">Library</h1>${button('grid', 'Grid view', 'soft')}${button('shape', 'Shape', 'soft')}${button('compact', 'Compact player', 'soft')}${button('pin', 'Detach, to move the window freely', 'soft')}${button('swap', 'Library')}</header>
   <main id="player">
     <div class="names"><h2 id="title"></h2><button type="button" class="artist" id="artist" title="Songs and albums by this artist"></button></div>
     <button type="button" id="times" title="Switch between total and remaining time"></button>
@@ -523,13 +604,18 @@
         <text><textPath href="#over" startOffset="50%"/></text><text><textPath href="#under" startOffset="50%"/></text></svg>
       <div id="words" tabindex="0" aria-label="Lyrics" hidden></div>
     </div>
-    <div class="controls">${button('dislike', 'Dislike', 'soft')}${button('previous', 'Previous')}${button('play', 'Play')}${button('next', 'Next')}${button('like', 'Like', 'soft')}</div>
-    <input id="level" type="range" min="0" max="100" aria-label="Volume" hidden>
+    <div class="controls">${button('dislike', 'Dislike', 'soft')}${button('record', 'Record this station', 'soft')}${button('previous', 'Previous')}${button('play', 'Play')}${button('next', 'Next')}${button('like', 'Like', 'soft')}</div>
     <div class="controls">${button('shuffle', 'Shuffle', 'soft')}${button('queue', 'Queue', 'soft')}${button('lyrics', 'Lyrics', 'soft')}${button('more', 'More', 'soft')}${button('square', 'Square cover', 'soft')}${button('visualizer', 'Visualizer', 'soft')}${button('volume', 'Volume', 'soft')}${button('repeat', 'Repeat', 'soft')}</div>
   </main>
-  <main id="browse"><form id="find"><input id="query" type="search" placeholder="Search or paste a link" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="ideas" aria-expanded="false">${button('profile', 'Profile and friends', 'soft')}${button('recent', 'Recently played', 'soft')}${button('options', 'Settings', 'soft')}</form><div id="ideas" role="listbox" aria-label="Suggestions" hidden></div><nav id="tabs"></nav><div id="list"></div></main>
+  <main id="browse"><form id="find"><input id="query" type="search" placeholder="Search or paste link" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="ideas" aria-expanded="false">${button('profile', 'Profile and friends', 'soft')}${button('radio', 'Live radio', 'soft')}${button('recent', 'Recently played', 'soft')}${button('options', 'Settings', 'soft')}</form><div id="ideas" role="listbox" aria-label="Suggestions" hidden></div><nav id="tabs"></nav><div id="list"></div></main>
   <div id="at" hidden></div>
   <div id="menu" popover></div>
+  <div id="sound" popover role="group" aria-label="Sound">
+    <div class="level"><input id="level" type="range" min="0" max="100" aria-label="Volume"><output id="loudness" for="level"></output><button type="button" id="boost" title="Up to three times as loud">Boost</button></div>
+    <details id="tones"><summary><span>Equalizer</span><small id="toned"></small>${ICONS.ahead}</summary>
+      <div class="presets"><select id="preset" aria-label="Preset"></select><button type="button" id="flat">Reset</button><label>On <input type="checkbox" id="toning"></label></div>
+      <div id="bands"></div></details>
+  </div>
   <dialog id="ask" aria-labelledby="question"><form method="dialog"><p id="question" tabindex="-1"></p><input id="answer" class="field" maxlength="150" pattern="[^<>]*" title="Without < or >" autocomplete="off" aria-labelledby="question">
     <div><button type="button" id="no">Cancel</button><button id="yes" value="yes"></button></div></form></dialog>
   <p id="toast" role="status" hidden></p>
@@ -832,7 +918,7 @@
     let frame, ready = false, state = -1, time = 0, duration = 0
     let holdUntil = 0 // the player's own position is ignored until then, so it can't move the dot being dragged
     let timeAt = 0 // when `time` was right
-    let volume = Number(localStorage.trayVolume ?? 60)
+    let volume = Math.min(100, localStorage.trayVolume ?? 60)
     const current = () => queue[at]
 
     const post = (message, text = JSON.stringify({ id: 1, channel: 'widget', ...message })) => frame?.contentWindow?.postMessage(text, 'https://www.youtube.com')
@@ -840,6 +926,11 @@
 
     function load(id, start = 0) {
       if (ad) return void (afterAd = [id, start]) // an ad plays to its end
+      if (isStation(current())) {
+        player('stopVideo')
+        return tune(current())
+      }
+      untune()
       if (document.hidden && !frame?.played) tellApp('wake') // a new player doesn't start on a page that is hidden
       if (ready) return player('loadVideoById', id, start)
       // A new frame each time until one answers: a reused one can answer for the page it is leaving.
@@ -879,15 +970,18 @@
 
     addEventListener('message', event => {
       if (!frame || event.source !== frame.contentWindow || event.origin !== 'https://www.youtube.com') return
-      if (event.data?.bands) return void (heard = { ...event.data, at: performance.now() }) // from hear() in visual.js
-      if (typeof event.data?.ad === 'boolean') return showAd(event.data.ad) // from tellAds() in visual.js
+      if (event.data?.bands) return void (heard = { ...event.data, at: performance.now() }) // from hear() in sound.js
+      if (typeof event.data?.ad === 'boolean') return showAd(event.data.ad) // from tellAds() in sound.js
       let data
       try { data = JSON.parse(event.data) } catch { return }
       if (!ready) {
         ready = true
         player('addEventListener', 'onError')
-        player('setVolume', volume)
+        player('setVolume', Math.min(100, volume))
+        tuneSound()
+        if (isStation(current())) player('stopVideo') // it was chosen before this frame could hear about it
       }
+      if (isStation(current()) && !ad) return // it only says that it stopped
       if (data.event === 'onError') {
         if (ad) showAd(false)
         return failed()
@@ -908,24 +1002,27 @@
         }
       }
       duration = info.duration ?? duration
-      if (info.playerState !== undefined && info.playerState !== state) {
-        pressedElsewhere(info.playerState)
-        state = info.playerState
-        if (state === 1) {
-          failures = 0
-          ranOut = false
-          remember(current())
-          frame.played = true
-          tellApp('sleep')
-        }
-        listen()
-        if (state === 0 && holdUntil !== Infinity) ended() // not while the dot is held: letting go seeks back
-        if (state >= 0) report(isPlaying() ? 'playing' : 'paused') // -1 is the short gap between songs
-        share()
-      }
+      if (info.playerState !== undefined) changed(info.playerState)
       keepUp()
       drawProgress()
     })
+    /** The player does something else now. The numbers are YouTube's: -1 not started, 0 ended, 1 playing, 2 paused, 3 loading, 5 ready. */
+    function changed(now) {
+      if (now === state) return
+      pressedElsewhere(now)
+      state = now
+      if (state === 1) {
+        failures = 0
+        ranOut = false
+        remember(current())
+        if (!isStation(current())) frame.played = true
+        tellApp('sleep')
+      }
+      listen()
+      if (state === 0 && holdUntil !== Infinity) ended() // not while the dot is held: letting go seeks back
+      if (state >= 0) report(isPlaying() ? 'playing' : 'paused') // -1 is the short gap between songs
+      share()
+    }
 
     /** The app reads the page title, for the taskbar strip and the tray icon. */
     let status = 'paused'
@@ -940,7 +1037,7 @@
         image.crossOrigin = 'anonymous'
         // Not decode(): that can wait for as long as the panel is closed.
         await new Promise((loaded, failed) => {
-          Object.assign(image, { onload: loaded, onerror: failed, src: sized(track.thumb, 120) })
+          Object.assign(image, { onload: loaded, onerror: failed, src: isStation(track) ? stationCover(track) : sized(track.thumb, 120) })
         })
         const side = Math.min(image.naturalWidth, image.naturalHeight)
         pen.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, 64, 64)
@@ -961,8 +1058,9 @@
     }
     function report(now = status) {
       status = now
-      document.title = `${status} ${volume} ${[current()?.title, current()?.artist].filter(Boolean).join(' \u2013 ')}`
+      document.title = `${status} ${volume} ${[current()?.title, under(current())].filter(Boolean).join(' \u2013 ')}`
     }
+    const under = track => track?.now || track?.artist // below the title: of a station, what it plays now
     let back = false // whether the current song came before the last one, for swipe()
     function play(index, start = 0, isBack = index < at) {
       listen(false)
@@ -977,6 +1075,7 @@
       hideAt() // that was a time of the last song
       state = -1
       load(current().id, start)
+      scene.kick()
       report()
       share()
       sendCover(current())
@@ -1051,10 +1150,10 @@
     }
     /** Songs from "+ Add" that have not played yet. */
     const addedSongs = () => queue.slice(at + 1).filter(track => track.added)
-    /** Added songs play right after the current one, in the order they were added. */
-    function add(track) {
+    /** Added songs play right after the current one, in the order they were added. `by` is the id of who did it. */
+    function add(track, by = me) {
       if (tellHost('add', track)) return toast(`Added "${track.title}" to the queue`)
-      const copy = { ...track, added: true } // the same song can be in the queue twice
+      const copy = { ...track, added: true, by } // the same song can be in the queue twice
       if (!current() || ranOut) started++ // it plays at once
       if (!current()) {
         list = handMade = [copy]
@@ -1121,10 +1220,11 @@
     const isPlaying = () => state === 1 || state === 3
     function toggle() {
       if (!current()) return
+      if (isStation(current()) && !ad) return isPlaying() ? pauseLive() : resumeLive()
       if (!duration && !isPlaying() && !ad) load(current().id) // it never loaded, for example because the network was down
       else player(isPlaying() ? 'pauseVideo' : 'playVideo')
     }
-    addEventListener('online', () => { if (current() && !duration && !ad && state !== 2) load(current().id) })
+    addEventListener('online', () => { if (current() && !duration && !ad && state !== 2 && state !== 1 && !(isStation(current()) && liveAt)) load(current().id) }) // the app finds its way back to a station by itself
     /** Returns whether there was a next song. */
     function next() {
       if (at + 1 < queue.length) play(at + 1)
@@ -1133,6 +1233,7 @@
       return true
     }
     function previous() {
+      if (isStation(current())) return at > 0 ? play(at - 1) : undefined // there is no way back in live radio
       if (time > 4 || at < 1) {
         startOver()
         time = 0
@@ -1155,9 +1256,10 @@
         share()
       }
     }
-    const likeOf = track => likes[track.id] ?? track.like
+    const likeOf = track => isStation(track) ? isKept(track) ? 'LIKE' : 'INDIFFERENT' : likes[track.id] ?? track.like
     /** A second click takes it back. `stays`: not that. Returns whether it worked. */
     async function rate(wanted, track = current(), stays = false) {
+      if (isStation(track)) return keepStation(track)
       const before = likeOf(track)
       let isDone = true
       likes[track.id] = before === wanted && !stays ? 'INDIFFERENT' : wanted
@@ -1178,12 +1280,14 @@
     const recentSongs = () => JSON.parse(localStorage.trayRecent ?? '[]')
     /** Keeps the last 100 songs played in this app, newest first and each one once, with how many seconds of it were heard. */
     function remember(track) {
+      if (isStation(track)) return rememberStation(track)
       const { id, title, artist, length, thumb, links } = track
       const songs = recentSongs(), before = songs.find(other => other.id === id), seconds = before ? secondsOf(before) : 0
       const all = links?.length ? links : before?.links // songs from the other person of a room come without
       localStorage.trayRecent = JSON.stringify([{ id, title, artist, length, thumb, links: all, seconds, like: likeOf(track) }, ...songs.filter(other => other !== before)].slice(0, 100))
     }
     const HEARD = 30 // seconds, from which on a song counts as heard
+    const dayName = date => date.toLocaleDateString('sv') // like 2026-12-29, by the clock of this PC
     const secondsOf = song => song.seconds ?? HEARD // older versions didn't count them
     /** The same for a song, its video and its remaster. */
     const nameOf = ({ title, artist }) => `${letters(title.replace(NOTES, ''))} ${letters(artist ?? '')}`
@@ -1194,12 +1298,24 @@
     const secondsIn = length => (length || '0').split(':').reduce((sum, part) => sum * 60 + Number(part), 0)
     // Older versions only counted the seconds.
     localStorage.trayPlays ??= JSON.stringify(recentSongs().filter(song => secondsOf(song) >= HEARD).map(({ seconds, ...song }) => ({ ...song, plays: Math.max(1, Math.round((seconds ?? 0) / (secondsIn(song.length) || Infinity))) })))
-    function countPlay({ seconds, ...song }) {
-      const all = plays(), before = all.find(({ id }) => id === song.id)
-      const others = all.filter(other => other !== before)
+    // Until 0.9.2 there was no time for each song. For those that the list above still has, it is known, and for the others it goes by their length.
+    if (plays().some(song => song.seconds === undefined)) localStorage.trayPlays = JSON.stringify(plays().map(song => {
+      const known = recentSongs().find(({ id }) => id === song.id)?.seconds, length = song.plays * (secondsIn(song.length) || 200), rough = !(known >= song.plays * HEARD)
+      return song.seconds === undefined ? { ...song, seconds: rough ? length : known, rough } : song
+    }))
+    localStorage.trayCounted ??= dayName(new Date()) // since when it is known on which day a song was played
+    /** Adds the seconds that were just heard of a song, and with `isPlay` another play. A song comes into the list with its first play. */
+    function countSong({ seconds, ...song }, more, isPlay) {
+      const all = plays(), before = all.find(({ id }) => id === song.id), day = dayName(new Date())
+      if (!before && !isPlay) return
+      const others = all.filter(other => other !== before), fresh = before ? more : heardNow
+      const [times, heard] = before?.days?.[day] ?? [0, 0]
+      const days = Object.fromEntries(Object.entries({ ...before?.days, [day]: [times + Number(isPlay), heard + fresh] }).sort().slice(-30))
+      const now = { ...song, plays: (before?.plays ?? 0) + Number(isPlay), seconds: (before?.seconds ?? 0) + fresh, rough: before?.rough, days }
+      if (!isPlay) return void (localStorage.trayPlays = JSON.stringify(all.map(other => other === before ? now : other)))
       // When it is full, the least played goes, of those the one played the longest ago.
       if (others.length >= 300) others.splice(others.findLastIndex(({ plays }) => plays === Math.min(...others.map(({ plays }) => plays))), 1)
-      localStorage.trayPlays = JSON.stringify([{ ...song, plays: (before?.plays ?? 0) + 1 }, ...others])
+      localStorage.trayPlays = JSON.stringify([now, ...others])
     }
     /** The same song from its start: that is another play. */
     function startOver() {
@@ -1213,7 +1329,6 @@
       const seconds = recent.reduce((sum, song) => sum + secondsOf(song), 0) + older.reduce((sum, { plays, length }) => sum + plays * secondsIn(length), 0)
       localStorage.trayStats = JSON.stringify({ seconds, days: {}, together: {} })
     }
-    const dayName = date => date.toLocaleDateString('sv') // like 2026-12-29, by the clock of this PC
     /** Adds what was just heard, alone or with `partner`. `isSong`: it now counts as another song. */
     function countTime(seconds, partner, isSong) {
       const all = stats(), day = dayName(new Date())
@@ -1225,10 +1340,19 @@
       }
       localStorage.trayStats = JSON.stringify(all)
     }
-    const mostPlayed = () => plays().sort((a, b) => b.plays - a.plays).slice(0, 50)
+    /** The songs played most, of all time or in the last `days`. */
+    function mostPlayed(days) {
+      const first = new Date()
+      first.setDate(first.getDate() - days + 1)
+      const songs = !days ? plays() : plays().map(song => {
+        const own = Object.entries(song.days ?? {}).filter(([day]) => day >= dayName(first)).map(([, counts]) => counts)
+        return { ...song, rough: false, plays: own.reduce((sum, [times]) => sum + times, 0), seconds: own.reduce((sum, [, heard]) => sum + heard, 0) }
+      })
+      return songs.filter(song => song.plays).sort((a, b) => b.plays - a.plays || b.seconds - a.seconds).slice(0, 100)
+    }
     let hearing // the song that sounds now, and since when
     let heardNow = 0 // how many seconds of it, since it was started
-    /** Counts how long songs are heard. Call it whenever the sound starts or stops, before another song, when someone starts or stops listening along, and before using the numbers. */
+    /** Counts how long songs are heard, and radio only for the sum. Call it whenever the sound starts or stops, before another song, when someone starts or stops listening along, and before using the numbers. */
     function listen(on = state === 1 && !ad) {
       const songs = recentSongs(), song = hearing && songs.find(({ id }) => id === hearing.id)
       if (song) {
@@ -1237,31 +1361,240 @@
         localStorage.trayRecent = JSON.stringify(songs)
         heardNow += more
         const isSong = heardNow >= HEARD && heardNow - more < HEARD
-        if (isSong) countPlay(song)
+        if (more) countSong(song, more, isSong)
         if (more) countTime(more, hearing.partner, isSong)
         const name = nameOf(song)
         // The last 3000, because the list of songs above forgets them much sooner.
         if (song.seconds >= HEARD && !known().includes(name)) localStorage.trayKnown = JSON.stringify([name, ...known()].slice(0, 3000))
       }
-      hearing = on && current() ? { id: current().id, since: Date.now(), partner: room?.partner } : undefined
+      else if (hearing?.station) {
+        const more = Math.round(Math.min((Date.now() - hearing.since) / 1000, Math.max(0, live.currentTime - hearing.from)))
+        if (more > 0) countTime(more, hearing.partner, false)
+      }
+      hearing = on && current() ? { id: current().id, since: Date.now(), partner: room?.partner, station: isStation(current()), from: live.currentTime } : undefined
     }
 
+    // ---------- volume and sound ----------
+
+    let boosting = false // neither this nor a volume above 100 is kept for the next start
     function setVolume(level) {
-      localStorage.trayVolume = volume = Math.min(100, Math.max(0, level))
-      $('level').value = volume
-      player('setVolume', volume)
+      volume = Math.min(boosting ? 300 : 100, Math.max(0, Math.round(level)))
+      localStorage.trayVolume = Math.min(100, volume)
+      player('setVolume', Math.min(100, volume))
+      live.volume = Math.min(1, volume / 100)
+      tuneSound()
+      drawVolume()
       report()
+    }
+    /** How much louder or quieter each of EQ_TONES is, in decibels. */
+    const tones = () => {
+      const saved = (localStorage.trayTones ?? '').split(',').map(Number)
+      return saved.length === EQ_TONES.length && saved.every(Number.isFinite) ? saved : EQ_TONES.map(() => 0)
+    }
+    /** Tells the two players how to sound. They leave it as it is for as long as nothing was changed here. */
+    function tuneSound() {
+      const wanted = { boost: Math.max(1, volume / 100), tones: localStorage.trayTonesOff === '1' || tones().every(tone => !tone) ? null : tones() }
+      liveSound?.tune(wanted)
+      post(undefined, JSON.stringify({ tune: wanted }))
+    }
+    function drawVolume() {
+      const isOver = volume > 100
+      Object.assign($('level'), { max: boosting ? 300 : 100, value: volume })
+      $('loudness').textContent = `${volume} %`
+      $('boost').hidden = !option('trayBoost')
+      press('boost', boosting)
+      for (const id of ['sound', 'volume']) {
+        $(id).classList.toggle('over', isOver)
+        $(id).classList.toggle('far', volume > 200)
+      }
+      $('volume').title = isOver ? `Volume: ${volume} %` : 'Volume'
+    }
+    function setBoost(on) {
+      boosting = on
+      setVolume(volume)
+    }
+    const MY_TONES = 'My own'
+    function drawTones() {
+      const now = tones(), name = Object.keys(EQ_PRESETS).find(name => EQ_PRESETS[name].every((tone, i) => tone === now[i])) ?? MY_TONES, isOn = localStorage.trayTonesOff !== '1'
+      $('preset').replaceChildren(...[...Object.keys(EQ_PRESETS), ...name === MY_TONES ? [MY_TONES] : []].map(name => new Option(name)))
+      $('preset').value = name
+      $('toning').checked = isOn
+      $('toned').textContent = isOn ? name : 'Off'
+      ;[...$('bands').children].forEach((band, i) => {
+        band.firstChild.value = now[i]
+        band.title = `${now[i] > 0 ? '+' : ''}${now[i]} dB at ${EQ_TONES[i]} Hz`
+      })
+    }
+    function setTones(all) {
+      localStorage.trayTones = all
+      delete localStorage.trayTonesOff // whoever moves them wants to hear it
+      tuneSound()
+      drawTones()
+    }
+
+    // ---------- live radio ----------
+    // The app gets the sound of a station and hands it on from this PC, because most stations can't be played or measured from a page like this one.
+
+    const live = Object.assign(new Audio(), { crossOrigin: 'anonymous', volume: volume / 100 })
+    let liveSound // what makes it louder and measures it, from the first station on
+    let tunes = 0 // counts the stations that were started, so that an answer for an older one is left out
+    let isTuned = false // whether the last thing chosen was a station
+    let liveAt, liveType // where the app has the sound of this one, and what it is
+    let recording // since when it is being recorded
+    let drops = 0 // how often the sound broke off, until it plays again
+    const KEPT = ['id', 'title', 'artist', 'url', 'thumb', 'tags', 'lat', 'lng'] // of a station, when it is saved
+    const savedStations = name => JSON.parse(localStorage[name] ?? '[]')
+    const plainStation = station => Object.fromEntries(KEPT.map(key => [key, station[key]]))
+    let kept = savedStations('trayStations') // the favorites
+    const isKept = ({ id }) => kept.some(station => station.id === id)
+    function keepStation(station) {
+      const was = isKept(station)
+      kept = was ? kept.filter(({ id }) => id !== station.id) : [plainStation(station), ...kept]
+      localStorage.trayStations = JSON.stringify(kept)
+      toast(was ? `"${station.title}" is no longer a favorite` : `"${station.title}" is now one of your favorite stations`)
+      drawTrack()
+      stationsChanged()
+      return true
+    }
+    const rememberStation = station => { localStorage.trayTuned = JSON.stringify([plainStation(station), ...savedStations('trayTuned').filter(({ id }) => id !== station.id)].slice(0, 50)) }
+
+    /** What came from a friend only has the id. The address comes from the directory, so nobody can send this PC to one. */
+    async function findStation(station) {
+      const [found] = await askRadio(`stations/byuuid/${station.id.slice(6)}`), { like, ...known } = found && toStation(found) || {}
+      if (!known.url) return false
+      const isNew = known.url !== station.url
+      Object.assign(station, known)
+      return isNew
+    }
+    async function tune(station) {
+      const mine = ++tunes
+      isTuned = true
+      hush()
+      liveAt = undefined
+      if (!liveSound) {
+        liveSound = newSound()
+        liveSound.attach(live)
+        tuneSound()
+      }
+      changed(3)
+      try {
+        if (!station.url && !await findStation(station)) throw new Error()
+      } catch { return void (mine === tunes && offAir('address')) }
+      if (mine !== tunes) return
+      drawTrack()
+      tellApp('tune', `?${new URLSearchParams({ id: mine, url: station.url })}`)
+    }
+    /** Ends the sound here. The app still goes on for a moment, or for as long as it records. */
+    function hush() {
+      if (hearing?.station) listen(false) // before its time is gone
+      live.removeAttribute('src')
+      live.load()
+    }
+    function pauseLive() {
+      if (!liveAt) tunes++ // it isn't there yet
+      hush()
+      changed(2)
+      drawProgress()
+    }
+    function resumeLive() {
+      if (!recording || !liveAt) return tune(current()) // it goes on with what is on air now
+      changed(3)
+      playLive()
+    }
+    function playLive() {
+      playStream(live, liveAt, liveType)
+      live.play().catch(() => {}) // onerror tells it too
+    }
+    /** Another song plays now instead of the radio. */
+    function untune() {
+      if (!isTuned) return
+      isTuned = false
+      tunes++ // whatever still comes from the station is late
+      liveAt = undefined
+      hush()
+      tellApp('untune')
+    }
+    const OFF_AIR = { address: "can't be reached right now", answer: "can't be reached right now", format: "sends in a format that can't be played here", lost: 'went off the air' }
+    async function offAir(why) {
+      const station = current(), mine = ++tunes
+      // A favorite from long ago may have another address by now.
+      if (why !== 'format' && !station.isFresh) {
+        station.isFresh = true
+        if (await findStation(station).catch(() => false) && mine === tunes) return tune(station)
+        if (mine !== tunes) return
+      }
+      hush()
+      liveAt = undefined
+      ranOut = true
+      changed(2)
+      tellApp('sleep')
+      drawProgress()
+      toast(`"${station.title}" ${OFF_AIR[why] ?? OFF_AIR.lost}`)
+    }
+    live.onplaying = () => {
+      drops = 0
+      changed(1)
+      keepUp() // the host may have paused meanwhile
+      drawProgress()
+    }
+    live.onwaiting = () => { if (liveAt) { changed(3); drawProgress() } }
+    live.ontimeupdate = () => {
+      if (!liveAt || !live.hasAttribute('src') || ad) return
+      time = live.currentTime
+      timeAt = Date.now()
+      drawProgress()
+    }
+    live.onpause = () => { if (live.hasAttribute('src') && liveAt && !live.ended) pauseLive() } // by something else, like the keyboard
+    live.onerror = live.onended = () => {
+      if (!live.hasAttribute('src') || !liveAt) return
+      const mine = tunes
+      if (live.error?.code === 4 && !drops && state !== 1 || ++drops > 3) return void offAir(live.error?.code === 4 ? 'format' : 'lost')
+      changed(3)
+      setTimeout(() => { if (mine === tunes && liveAt) playLive() }, 1000)
+    }
+    /** What the app tells about the station with this number, and about the recording. */
+    function heardFromApp(id, what, data) {
+      if (what === 'recording' || what === 'saved') {
+        const was = recording
+        recording = what === 'recording' && data.on ? Date.now() : undefined
+        if (recording) toast('Recording. Press the button again to save it.')
+        else if (what === 'saved') toast(`Saved as "${data.file}" in ${data.folder}`, 8000)
+        else if (data.why) toast(data.why === 'format' ? "This station can't be recorded: its format doesn't allow to start in the middle." : was ? "The recording had to stop. Is the disk full?" : "Couldn't start the recording.")
+        press('record', Boolean(recording))
+        $('record').title = $('record').ariaLabel = recording ? 'Stop and save the recording' : 'Record this station'
+        return drawProgress()
+      }
+      if (id !== tunes || !isStation(current())) return
+      if (what === 'ready') {
+        liveAt = data.address
+        liveType = data.type
+        playLive()
+      } else if (what === 'title') {
+        const title = String(data.title ?? '').trim().slice(0, 200)
+        current().now = /^(unknown( artist| title)?|[\s-])*$/i.test(title) ? undefined : title
+        drawTrack()
+        report()
+        songChanged()
+      } else if (what === 'failed') offAir(data.why)
     }
 
     // The tray menu and the taskbar strip call these.
     const pressed = {
-      toggle: () => ad ? toggle() : tellHost('toggle', !isPlaying()) || toggle(),
+      toggle: () => {
+        if (!ad && ranOut && isStation(current()) && isGuest() && room.last?.playing) return resumeLive() // only this side lost the station
+        return ad ? toggle() : tellHost('toggle', !isPlaying()) || toggle()
+      },
       next: () => tellHost('next') || next(),
       previous: () => tellHost('previous') || previous(),
     }
     window.panel = {
       ...pressed,
       louder: points => setVolume(volume + points),
+      radio: heardFromApp,
+      resized: zoom => {
+        localStorage.trayCompactZoom = zoom
+        localStorage.trayCompactLast = [[1, 3, 4][shape()], zoom]
+      },
       moved: (x, y) => { if (!compact || !ad || adDragged) localStorage[placeName()] = `${x},${y}` },
       /** The window was dragged to another corner, or to another monitor. */
       anchored: (corner, screen) => {
@@ -1281,7 +1614,8 @@
 
     // ---------- movement and sounds ----------
 
-    const calm = matchMedia('(prefers-reduced-motion)')
+    const windowsCalm = matchMedia('(prefers-reduced-motion)')
+    const calm = { get matches() { return windowsCalm.matches || option('trayCalm') === 1 } }
     const appear = (element, from = '0 8px', delay = 0) => {
       if (!calm.matches && !document.hidden) element.animate([{ opacity: 0, translate: from }, {}], { duration: 200, delay, easing: 'ease-out', fill: 'backwards' })
     }
@@ -1313,36 +1647,100 @@
 
     // ---------- visualizer ----------
 
-    const drawSound = newVisual($('visual'))
-    let heard // the last answer of hear() in visual.js
-    const ownColors = () => localStorage.trayVisualOwn?.split(',') ?? PALETTES.Sunset
-    let nextPicture, resting = 0 // pictures since the music stopped: a few more, until everything has come down
-    function visualize() {
-      if (nextPicture || resting > 90) return
-      if (document.hidden || !$('visual').checkVisibility() || !compact && !$('words').hidden) return // closed, off, or behind the lyrics
-      resting = isPlaying() ? 0 : resting + 1
+    const drawSound = newVisual($('visual')), scene = newScene($('scene'))
+    let heard // the last answer of hear() in sound.js
+    /** What is heard now: of the radio, or of YouTube's player, which answers a moment later. */
+    function soundNow() {
+      if (isStation(current())) return isPlaying() ? liveSound?.hear() : undefined
       post(undefined, ASK_SOUND)
-      const name = Object.keys(PALETTES)[option('trayVisualColors')], look = getComputedStyle($('visual'))
-      const theme = [look.backgroundColor, look.color, getComputedStyle(document.body).color]
-      drawSound(performance.now() - heard?.at < 300 ? heard : undefined, {
+      return performance.now() - heard?.at < 300 ? heard : undefined
+    }
+    const ownColors = () => localStorage.trayVisualOwn?.split(',') ?? PALETTES.Sunset
+    let nextPicture, resting = 0 // seconds since the music stopped: a few more, until everything has come down
+    let pictured = 0, sceneRests = false, theme = [] // when the last picture was drawn, and the colors of the window
+    let windowAt, isMoving // where the window was then, and whether it is being dragged
+    const isAway = () => option('trayUnfocused') === 1 && !document.hasFocus() && !document.body.matches(':hover')
+    let wasAway = false
+    /** Stops what moves, or lets it go on, after the user went to another window or came back. */
+    function drawAway() {
+      if (wasAway === isAway()) return
+      wasAway = !wasAway
+      document.documentElement.classList.toggle('away', wasAway)
+      if (earth) {
+        earth.calm = calm.matches || wasAway
+        earth.draw()
+      }
+      if (!gaining) gain()
+      if (wasAway) return
+      visualize()
+      beat()
+    }
+    /** Draws the visualizer and the background, together and only while someone can see them. */
+    function visualize() {
+      if (nextPicture || document.hidden) return
+      if (isAway()) return void setTimeout(drawAway)
+      const isSeen = resting < 3 && $('visual').checkVisibility() && (compact || $('words').hidden) // not off, or behind the lyrics
+      const hasScene = !$('scene').hidden && !sceneRests
+      if (!isSeen && !hasScene) return
+      const now = performance.now(), seconds = Math.min(.1, (now - pictured) / 1000), fps = isSeen || resting < 3 || isMoving ? FPS[option('trayFps')] : 10 // it only drifts while nothing plays
+      const again = () => {
+        nextPicture = fps > 30 && performance.now() - now < 1000 / fps - 4 ? requestAnimationFrame(again) : 0 // a faster screen skips some
+        if (!nextPicture) visualize()
+      }
+      pictured = now
+      resting = isPlaying() ? 0 : resting + seconds
+      const sound = isSeen || option('trayBassFlashes') ? soundNow() : undefined
+      if (isSeen) drawVisual(sound, seconds)
+      if (hasScene) sceneRests = !drawScene(sound, seconds)
+      nextPicture = fps > 30 ? requestAnimationFrame(again) : setTimeout(again, 1000 / fps - 1)
+    }
+    function drawScene(sound, seconds) {
+      const before = windowAt, [back, accent, ink] = theme
+      windowAt = [screenX, screenY]
+      const moved = before && option('traySceneMove') ? { x: windowAt[0] - before[0], y: windowAt[1] - before[1] } : { x: 0, y: 0 }
+      isMoving = Boolean(moved.x || moved.y)
+      return scene.draw({
+        effect: SCENES[option('trayScene')], weather: WEATHERS[option('trayWeather')], intensity: option('traySceneStrength') / 100, speed: option('traySceneSpeed') / 100,
+        colors: { back, ink, accent }, dark: option('trayDark') === 1 || Boolean(disc()), playing: isPlaying(), flashes: option('trayFlashes') === 1, bassFlashes: option('trayBassFlashes') === 1,
+        sound, moved, seconds, calm: calm.matches,
+      })
+    }
+    function drawVisual(sound, seconds) {
+      const name = Object.keys(PALETTES)[option('trayVisualColors')]
+      drawSound(sound, {
         style: STYLES[option('trayVisualStyle')],
         palette: { 'Theme color': STYLES[option('trayVisualStyle')] === 'Globe' ? SPECTRUM : theme, 'Cover of the song': coverColors ?? theme, 'My colors': ownColors() }[name] ?? PALETTES[name],
         change: CHANGES[option('trayVisualChange')],
         speed: option('trayVisualSpeed') / 100,
         size: option('trayVisualPixel'),
         gain: option('trayVisualGain') / 100,
+        bass: option('trayVisualBass') / 100,
+        treble: option('trayVisualTreble') / 100,
+        morph: calm.matches ? 'Crossfade' : MORPHS[option('trayVisualMorph')],
+        morphTime: option('trayVisualMorphTime') / 1000,
         glow: option('trayVisualGlow') === 1,
         round: !compact && !isSquare(),
-        seconds: .033,
+        seconds,
       })
-      nextPicture = setTimeout(() => { nextPicture = 0; visualize() }, 33)
     }
+    for (const event of ['focus', 'pointermove']) addEventListener(event, drawAway, { passive: true })
+    for (const [target, event] of [[window, 'blur'], [document.documentElement, 'pointerleave']]) target.addEventListener(event, () => setTimeout(drawAway, 100))
+    addEventListener('resize', () => {
+      if (!sceneRests) return
+      sceneRests = false // a picture that stands still has to fit too
+      visualize()
+    })
     /** Also when paused: draws again after something about it changed. */
     function redrawVisual() {
-      const on = localStorage.trayVisual === '1' && !disc() // a disc shows its cover
+      const on = localStorage.trayVisual === '1' && !disc(), look = getComputedStyle($('visual')) // a disc shows its cover
       $('visual').hidden = !on
       press('visualizer', on)
+      theme = [look.backgroundColor, look.color, getComputedStyle(document.body).color]
+      if ($('scene').hidden !== (!option('trayScene') || Boolean(disc()))) scene.clear()
+      $('scene').hidden = !option('trayScene') || Boolean(disc()) // around a disc is nothing
+      sceneRests = false
       resting = 0
+      setTimeout(drawAway) // the setting may have changed
       visualize()
     }
     $('visualizer').onclick = () => {
@@ -1358,7 +1756,7 @@
     // ---------- player view ----------
 
     const isChess = () => option('trayStyle') === CHESS && !disc() // a disc looks the same in every style
-    const isMatch = () => isChess() && !compact && localStorage.trayMatch !== '0'
+    const isMatch = () => isChess() && !compact && localStorage.trayMatch !== '0' && !isStation(current())
     const isSquare = () => isChess() || localStorage.traySquare === '1'
     /** Which shape the compact player has now: 0 wide, 1 square, 2 circle. */
     let toldGlass = ''
@@ -1431,7 +1829,7 @@
       if (kind && !gaining) gain()
     }
     function gain() {
-      const to = Number(spin !== undefined && isPlaying() && !calm.matches)
+      const to = Number(spin !== undefined && isPlaying() && !calm.matches && !wasAway)
       gaining = undefined
       if (!spin || speed === to) return
       speed = Math.min(1, Math.max(0, speed + (to ? .1 : -.1)))
@@ -1477,6 +1875,7 @@
       const countdown = localStorage.trayCountdown === '1', other = document.createElement('span')
       other.textContent = clock(countdown ? Math.max(0, duration - time) : duration)
       if (ad) $('times').textContent = 'Ad'
+      else if (isStation(current())) $('times').textContent = recording ? `Recording  ${clock((Date.now() - recording) / 1000)}` : state === 3 ? 'Connecting\u2026' : isPlaying() ? `Live  ${clock(time)}` : 'Live'
       else $('times').replaceChildren(clock(time), countdown ? '  |  ' : '  /  ', other)
       bend()
       const label = isPlaying() ? 'Pause' : 'Play'
@@ -1488,6 +1887,7 @@
       }
     }
 
+    let wasRadio = false
     function drawTrack() {
       const track = current()
       if (!track) return
@@ -1495,10 +1895,20 @@
       const isNew = $('art').dataset.id !== track.id, swipes = isNew && $('art').dataset.id && compact && !document.hidden && !calm.matches
       if (swipes) swipe()
       loop($('title'), track.title)
-      $('artist').textContent = track.artist
+      $('artist').textContent = under(track)
+      $('artist').title = !isStation(track) ? 'Songs and albums by this artist' : track.now ? 'Look for this song' : ''
+      if (document.documentElement.classList.toggle('radio', isStation(track)) !== wasRadio) {
+        wasRadio = !wasRadio
+        $('like').title = $('like').ariaLabel = wasRadio ? 'Favorite station' : 'Like'
+        drawShape()
+      }
       if (isNew) {
         $('art').dataset.id = track.id
-        $('art').src = sized(track.thumb, 544) ?? ''
+        $('art').src = isStation(track) ? stationCover(track) : sized(track.thumb, 544) ?? ''
+        if (isStation(track)) {
+          if (track.thumb) Object.assign(new Image(), { onload() { if (track === current() && this.naturalWidth > 179) $('art').src = track.thumb }, src: track.thumb }) // most of their pictures are tiny
+          stationsChanged()
+        }
         if (!swipes) appear($('title').parentElement)
       }
       for (const [id, status] of [['like', 'LIKE'], ['dislike', 'DISLIKE']]) press(id, likeOf(track) === status)
@@ -1555,10 +1965,12 @@
     }
     /** Shows `words`, running through the element again and again if they are too long for it, after `delay` seconds. */
     function loop(element, words = element.words, delay = 2) {
-      const fits = `${element.clientWidth} ${words}`
+      const fits = `${element.clientWidth} ${calm.matches} ${words}`
       if (element.fits === fits) return // or it would start over all the time
+      if (element.title === element.words) element.title = ''
       Object.assign(element, { words, fits, textContent: words })
       if (element.scrollWidth <= element.clientWidth) return
+      if (calm.matches) return void (element.title = words)
       const belt = document.createElement('span'), first = document.createElement('span'), second = document.createElement('span')
       first.textContent = second.textContent = words
       second.ariaHidden = true
@@ -1589,7 +2001,7 @@
       box.scrollTop = 0
       let words, failed, source = document.createElement('small')
       try {
-        [words = 'There are no lyrics for this song.', source.textContent = ''] = await lyricsOf(id) ?? []
+        [words = isStation(current()) ? 'Live radio has no lyrics.' : 'There are no lyrics for this song.', source.textContent = ''] = !isStation(current()) && await lyricsOf(id) || []
       } catch (error) {
         words = `Couldn't load the lyrics. ${error.message}`
         failed = true
@@ -1688,14 +2100,38 @@
       drawLyrics()
       redrawVisual()
     }
-    $('artist').onclick = () => goTo(current(), false, $('artist'))
+    $('artist').onclick = () => isStation(current()) ? findSong(current().now) : goTo(current(), false, $('artist'))
+    $('record').onclick = () => tellApp('record', recording ? '?on=0' : `?${new URLSearchParams({ on: 1, name: current().title })}`)
     $('more').onclick = () => { if (current()) songMenu($('more'), current()) }
-    $('volume').onclick = () => {
-      $('level').hidden = !$('level').hidden
-      press('volume', !$('level').hidden)
+    $('volume').popoverTargetElement = $('sound')
+    const placeSound = () => {
+      const box = $('volume').getBoundingClientRect(), { offsetWidth, offsetHeight } = $('sound')
+      $('sound').style.left = `${shape() === 2 ? (innerWidth - offsetWidth) / 2 : Math.max(8, Math.min(innerWidth - 8 - offsetWidth, box.right - offsetWidth))}px`
+      $('sound').style.top = `${shape() === 2 && $('tones').open ? (innerHeight - offsetHeight) / 2 : Math.max(8, box.top - offsetHeight - 8)}px` // in the middle of a circle its corners have room
     }
-    $('level').value = volume
+    $('sound').ontoggle = ({ newState, target }) => {
+      if (target !== $('sound')) return // its equalizer
+      press('volume', newState === 'open')
+      placeSound()
+    }
+    $('tones').ontoggle = placeSound
     $('level').oninput = () => setVolume(Number($('level').value))
+    $('boost').onclick = () => setBoost(!boosting)
+    $('bands').append(...EQ_TONES.map((tone, i) => {
+      const band = document.createElement('label'), input = Object.assign(document.createElement('input'), { type: 'range', min: -12, max: 12, step: 1, ariaLabel: `${tone} Hz` })
+      input.oninput = () => setTones(tones().with(i, Number(input.value)))
+      band.append(input, tone < 1000 ? tone : `${tone / 1000}k`)
+      return band
+    }))
+    $('preset').onchange = () => { if (EQ_PRESETS[$('preset').value]) setTones(EQ_PRESETS[$('preset').value]) }
+    $('flat').onclick = () => setTones(EQ_PRESETS.Flat)
+    $('toning').onchange = () => {
+      localStorage.trayTonesOff = Number(!$('toning').checked)
+      tuneSound()
+      drawTones()
+    }
+    drawVolume()
+    drawTones()
     const hostOnly = () => toast(`${room.partner.name} has the queue, so only they can change this`)
     $('shuffle').onclick = () => {
       if (isGuest()) return hostOnly()
@@ -1756,6 +2192,9 @@
     function applyOptions() {
       document.documentElement.classList.toggle('dark', option('trayDark') === 1)
       document.documentElement.classList.toggle('zoom', option('trayZoom') === 1)
+      document.documentElement.classList.toggle('calm', option('trayCalm') === 1)
+      if (boosting && !option('trayBoost')) setBoost(false)
+      drawVolume()
       const style = option('trayStyle'), songName = option('traySongName')
       document.documentElement.classList.toggle('crystal', style === CRYSTAL)
       document.documentElement.style.setProperty('--fade', option('trayFade') / 100)
@@ -1784,7 +2223,7 @@
     function showNeeded() {
       for (const row of $('list').querySelectorAll('[data-needs]')) row.hidden = !NEEDS[row.dataset.needs]()
     }
-    const ownFields = { trayAccent: () => fields(accentReset, accentField), trayVisualOwn: ownColorFields, trayStartup: () => startup, trayKeys: () => keyField }
+    const ownFields = { trayRecordings: () => textButton('Open the folder', () => tellApp('recordings')), trayAccent: () => fields(accentReset, accentField), trayVisualOwn: ownColorFields, trayStartup: () => startup, trayKeys: () => keyField }
     function optionRow(name) {
       const [label] = OPTIONS[name], hint = HINTS[name], field = ownFields[name]?.() ?? optionField(name), element = line(label, field, hint)
       Object.assign(field, { ariaLabel: label, ariaDescription: hint ?? null })
@@ -1845,8 +2284,9 @@
       return element
     }
     async function signOut() {
-      if (!await ask('Sign out on this PC? The music stops, and the lists of songs you played, the numbers in your profile and the order of your playlists are cleared. Your settings stay.', 'Sign out')) return
-      for (const name of ['trayRecent', 'trayKnown', 'trayPlays', 'trayStats', 'trayArtists', 'traySessionCards', 'trayOrder']) delete localStorage[name]
+      if (!await ask('Sign out on this PC? The music stops, and the lists of songs and stations you played, the numbers in your profile and the order of your playlists are cleared. Your settings stay.', 'Sign out')) return
+      listen(false)
+      for (const name of ['trayRecent', 'trayKnown', 'trayPlays', 'trayCounted', 'trayTuned', 'trayStats', 'trayArtists', 'traySessionCards', 'trayOrder']) delete localStorage[name]
       tellApp('signout')
     }
     let accountName, accountHandle, accountPhoto
@@ -1919,7 +2359,7 @@
     /** `place` is where the window was, or empty to leave it where it is. */
     function applyPin(place = '') {
       press('pin', isPinned())
-      const shown = compact ? ad ? 2 : [1, 3, 4][shape()] : 0, zoom = parseInt(SCALES[option(compact ? 'trayCompactScale' : 'trayScale')])
+      const shown = compact ? ad ? 2 : [1, 3, 4][shape()] : 0, zoom = compact ? option('trayCompactZoom') : parseInt(SCALES[option('trayScale')])
       const last = compact ? 'trayCompactLast' : 'trayLast' // the shape and zoom that the window had at this place, to see if it needs more room now
       if (place) place += `,${localStorage[last] ?? [Number(compact), zoom]}`
       tellApp('window', [shown, Number(isPinned()), localStorage.trayCorner ?? 0, localStorage.trayScreen ?? 0, zoom, place])
@@ -1982,9 +2422,29 @@
       applyShape()
       applyPin(localStorage[placeName()])
     }
-    document.body.onpointerdown = event => {
+    /** The edges of the compact player that the mouse is on, to change its size there: the sum of 1 left, 2 right, 4 top and 8 bottom. */
+    function edgesAt({ clientX: x, clientY: y, target, pointerType }) {
+      const width = innerWidth, height = innerHeight
+      if (!compact || ad || pointerType !== 'mouse' || target.closest?.('button, input, #ring, #ask, #sound, #menu')) return 0
+      if (shape() === 2) {
+        const right = (x - width / 2) / (width / 2), down = (y - height / 2) / (height / 2), far = Math.hypot(right, down)
+        return far < .95 || far > 1.02 ? 0 : (right < -.4 && 1) + (right > .4 && 2) + (down < -.4 && 4) + (down > .4 && 8)
+      }
+      const sides = reach => [(x < reach && 1) + (width - x < reach && 2), (y < reach && 4) + (height - y < reach && 8)], [across, down] = sides(22)
+      if (across && down) return across + down // a corner, which is further inside because it is round
+      const [beside, above] = sides(6)
+      return beside + above
+    }
+    addEventListener('pointermove', event => {
+      const edges = event.buttons ? 0 : edgesAt(event), { dataset } = document.documentElement
+      if (edges) dataset.edges = edges
+      else delete dataset.edges
+    }, { passive: true })
+    document.documentElement.onpointerdown = event => { // not the body, which ends at its round corners
+      const edges = event.button === 0 && !document.querySelector(':popover-open') && edgesAt(event)
+      if (edges) return tellApp('resize', edges)
       const handle = event.target.closest(compact ? 'body' : 'header')
-      if (event.button === 0 && handle && !event.target.closest('button, input, #ring, #ask') &&
+      if (event.button === 0 && handle && !event.target.closest('button, input, #ring, #ask, #sound') &&
         !document.querySelector(':popover-open')) {
         adDragged = ad && compact
         tellApp('drag')
@@ -2068,6 +2528,7 @@
     }
     /** `remove` is the entry that takes the song out of the list it is in, if it can. */
     function songMenu(anchor, track, remove) {
+      if (isStation(track)) return stationMenu(anchor, track, remove)
       const entries = [['Start radio', () => startRadio(track)]]
       if (loginKey()) entries.push(['Add to playlist\u2026', () => choosePlaylist(anchor, track)])
       if (friends.length) entries.push([friends.length === 1 ? `Add to a playlist for ${friends[0].name}` : 'Add to a playlist for a friend\u2026', () => pickFriend(anchor, friend => {
@@ -2137,7 +2598,7 @@
     function pressedElsewhere(now) {
       const last = isGuest() && room.last
       if (!last?.track || ad || Date.now() < holdUntil || Date.now() - room.ordered < 1000) return
-      const paused = now === 2 && state === 1 && last.playing && time < duration - 2
+      const paused = now === 2 && state === 1 && last.playing && !ranOut && (isStation(current()) || time < duration - 2)
       const resumed = (now === 1 || now === 3) && state === 2 && !last.playing
       if (!paused && !resumed) return
       Object.assign(last, { playing: !paused, running: false, at: time })
@@ -2157,8 +2618,8 @@
     function forRoom(tracks) {
       let bytes = 40000
       const songs = tracks.slice(0, 100).map(track => {
-        const { id, title, artist, length, thumb } = track
-        return { id, title, artist, length, thumb, key: keyOf(track) }
+        const { id, title, artist, length, thumb, by } = track
+        return { id, title, artist, length, thumb: isStation(track) ? undefined : thumb, by, key: keyOf(track) }
       })
       return songs.filter(song => (bytes -= utf8(JSON.stringify(song)).length) > 0)
     }
@@ -2203,10 +2664,10 @@
     function share() {
       songChanged()
       if (!room?.host || !room.partner) return
-      const { id, title, artist, length, thumb } = current() ?? {}
+      const { id, title, artist, length, thumb, by } = current() ?? {}
       const running = state === 1 && !ad
       const now = Date.now(), at = time + (running ? (now - timeAt) / 1000 : 0)
-      room.send({ from: me, type: 'state', track: id && { id, title, artist, length, thumb, key: keyOf(current()) }, back, number: room.number, playing: !ranOut && !ad && state !== 2 && state !== 0, running, at, now: steady() })
+      room.send({ from: me, type: 'state', track: id && { id, title, artist, length, thumb: isStation(current()) ? undefined : thumb, by, key: keyOf(current()) }, back, number: room.number, playing: !ranOut && !ad && state !== 2 && state !== 0, running, at, now: steady() })
     }
 
     /** Brings a guest's player to where the host's is. */
@@ -2217,8 +2678,10 @@
       if (state === 0 && wanted > duration - 2) return // the next song is about to come
       if (last.playing !== isPlaying()) {
         room.ordered = Date.now()
-        player(last.playing ? 'playVideo' : 'pauseVideo')
+        if (isStation(current())) last.playing ? ranOut || resumeLive() : pauseLive() // not again and again if it can't be heard here
+        else player(last.playing ? 'playVideo' : 'pauseVideo')
       }
+      if (isStation(current())) return // both hear what is on air now
       if (Date.now() < room.settled || Date.now() < holdUntil || room.clock.took === Infinity) return
       const mine = time + (state === 1 ? (Date.now() - timeAt) / 1000 : 0)
       if (Math.abs(wanted - mine) < 0.5) return
@@ -2235,7 +2698,7 @@
       const old = room.last, { track } = message
       room.last = message
       if (!track) {
-        if (isPlaying()) player('pauseVideo')
+        if (isPlaying()) isStation(current()) ? pauseLive() : player('pauseVideo')
         return
       }
       const expected = old && old.at + (old.running ? (message.now - old.now) / 1000 : 0)
@@ -2252,15 +2715,16 @@
         play(at, message.at)
       } else if (!old?.track || track.key !== current().key) followQueue(track)
       if (message.number !== room.number) tellHost('queue') // the last one got lost
+      if (message.playing && old && !old.playing) ranOut = false // the host started it again, so try again too
       keepUp()
     }
 
-    /** Only what a song needs, because it comes from someone else's PC. Nothing if it is not a song. */
+    /** Only what a song or a station needs, because it comes from someone else's PC. Nothing if it is neither. */
     function safeTrack(track) {
-      if (!/^[\w-]{11}$/.test(track?.id)) return
+      if (!/^([\w-]{11}|radio:[0-9a-f-]{36})$/.test(track?.id)) return
       const short = value => String(value ?? '').slice(0, 300)
       const thumb = /^https:\/\/[\w.-]+\.(googleusercontent|ytimg|ggpht)\.com\//.test(track.thumb) ? short(track.thumb) : undefined
-      return { id: track.id, title: short(track.title), artist: short(track.artist), length: short(track.length), thumb, like: 'INDIFFERENT', key: Number(track.key) }
+      return { id: track.id, title: short(track.title), artist: short(track.artist), length: short(track.length), thumb, like: 'INDIFFERENT', key: Number(track.key), by: /^[0-9a-f]{16}$/.test(track.by) ? track.by : undefined }
     }
     const COMMANDS = {
       next, previous,
@@ -2273,11 +2737,12 @@
       play: value => {
         const track = safeTrack(value)
         if (!track) return
+        track.by = room.partner?.id
         if (!current()) return playFrom([track], 0, 'Queue')
         queue.splice(at + 1, 0, track)
         play(at + 1)
       },
-      add: value => { if (safeTrack(value)) add(safeTrack(value)) },
+      add: value => { if (safeTrack(value)) add(safeTrack(value), room.partner?.id) },
       radio: value => { if (safeTrack(value)) startRadio(safeTrack(value), true, value.anyway === true) },
       all: value => {
         const tracks = Array.isArray(value) ? value.slice(0, 100).map(safeTrack).filter(Boolean) : []
@@ -2445,6 +2910,10 @@
       else drawRoom()
     }
     $('profile').onclick = () => profile()
+    $('radio').onclick = () => {
+      $('query').value = ''
+      radioView()
+    }
 
     // ---------- friends ----------
     // Each two friends share a secret that only their PCs know. They tell each other through it what they listen to.
@@ -2492,15 +2961,15 @@
 
     /** `hello` asks for an answer of the same kind. */
     function tellNow(to = friends, hello = false) {
-      const { id, title, artist, length, thumb } = option('trayShow') && current() || {}
-      for (const friend of to) if (friend.channel) tell(friend, { type: 'now', hello, version: VERSION, face: myFace().id, track: id && { id, title, artist, length, thumb }, playing: Boolean(id) && isPlaying() })
+      const { id, title, length, thumb } = option('trayShow') && current() || {}, artist = under(current())
+      for (const friend of to) if (friend.channel) tell(friend, { type: 'now', hello, version: VERSION, face: myFace().id, track: id && { id, title, artist, length, thumb: isStation(current()) ? undefined : thumb }, playing: Boolean(id) && isPlaying() })
     }
     /** Tells the friends, once for several changes in a row, like the short gap between two songs. */
     function songChanged() {
       drawLounge()
       clearTimeout(songSoon)
       if (friends.length) songSoon = setTimeout(() => {
-        const song = option('trayShow') ? `${current()?.id} ${isPlaying()}` : ''
+        const song = option('trayShow') ? `${current()?.id} ${current()?.now} ${isPlaying()}` : ''
         if (song === toldSong) return
         toldSong = song
         tellNow()
@@ -2730,7 +3199,7 @@
     }
     function friendMenu(anchor, friend) {
       const entries = [], { track } = friend // the song may change while the menu is open
-      if (isOnline(friend) && track) entries.push(['Listen to this song', () => {
+      if (isOnline(friend) && track) entries.push([isStation(track) ? 'Tune in to this station' : 'Listen to this song', () => {
         playFrom([track], 0, friend.name)
         show('player')
       }])
@@ -2747,7 +3216,7 @@
       const partner = room?.partner, online = friends.filter(isOnline).sort((a, b) => Boolean(b.playing && b.track) - Boolean(a.playing && a.track)), [first] = online
       const people = partner ? [{ name: 'You', face: myFace() }, friends.find(({ id }) => id === partner.id) ?? partner] : online
       const song = partner ? current() : first?.track, isLive = Boolean(song && (partner ? isPlaying() : first.playing))
-      const state = JSON.stringify([Boolean(room), Boolean(partner), people.map(({ name, face }) => [name, face?.id]), song?.id, song?.title, isLive, asked?.id, friends.length])
+      const state = JSON.stringify([Boolean(room), Boolean(partner), people.map(({ name, face }) => [name, face?.id]), song?.id, song?.title, under(song), isLive, asked?.id, friends.length])
       if (state === drawnLounge) return
       drawnLounge = state
       const list = $('list'), height = lounge.offsetHeight, focused = lounge.contains(document.activeElement) && document.activeElement.className
@@ -2775,19 +3244,25 @@
         else openMenu(join, online.map(friend => [friend.playing && friend.track ? `${friend.name}: ${friend.track.title}` : friend.name, () => askFriend(friend)]))
       }, 'join')
       card.append(textButton('Listen together lounge', visit), isLive ? make('span', 'LIVE', 'badge') : make('span'),
-        make('small', partner ? song ? `${song.title} \u2013 ${song.artist}` : 'Pick a song for both of you' : isLive ? `${first.name} plays ${song.title}` : 'Hear the same songs at the same time'), waves, who, join)
+        make('small', partner ? song ? `${song.title} \u2013 ${under(song)}` : 'Pick a song for both of you' : isLive ? isStation(song) ? `${first.name} listens to ${song.title}` : `${first.name} plays ${song.title}` : 'Hear the same songs at the same time'), waves, who, join)
       put(make('h3', isLive || partner ? 'Live together now' : 'Friends online'), card)
     }
-    /** Moves the wave of the lounge, five times a second and only while it is on screen. It doesn't follow the sound, which plays on another PC. */
+    const lines = new Float32Array(19) // how high each line of the wave is now
+    /** Moves the wave of the lounge while it is on screen. It follows what is heard here: the bass is in the middle and the treble at the ends.
+     *  What a friend hears alone only sounds on their PC, and then it just swings softly. */
     function beat() {
       clearTimeout(beatSoon)
-      const path = lounge.querySelector('.wave path')
+      const path = lounge.querySelector('.wave path'), isOurs = isPlaying() && (room?.partner || friends.some(friend => isOnline(friend) && friend.playing && friend.track?.id === current()?.id))
       if (!path) return
-      path.setAttribute('d', Array.from({ length: 19 }, (_, i) => {
-        const high = 1 + 8.5 * Math.random() * Math.sin((i + 1) / 20 * Math.PI)
+      const bands = isOurs ? soundNow()?.bands : undefined
+      path.setAttribute('d', Array.from(lines, (old, i) => {
+        const place = Math.abs(i - 9) * 3, wanted = bands ? Math.max(bands[place], bands[place + 1]) / 255 * (.55 + .45 * Math.cos(place / 18)) : isOurs ? 0 : .22 + .12 * Math.sin(performance.now() / 700 + i * .8)
+        lines[i] = wanted > old ? wanted : old + (wanted - old) * .35
+        const high = 1 + 9 * lines[i]
         return `M${i * 4 + 3} ${(11 - high).toFixed(1)}v${(high * 2).toFixed(1)}`
       }).join(''))
-      if (!calm.matches && !document.hidden && lounge.checkVisibility()) beatSoon = setTimeout(beat, 200)
+      if (isAway()) return void setTimeout(drawAway)
+      if (!calm.matches && !document.hidden && lounge.checkVisibility()) beatSoon = setTimeout(beat, isOurs ? 66 : 200)
     }
     let drawnFriends
     function drawFriends() {
@@ -2800,11 +3275,11 @@
       const words = (value, cls = '') => Object.assign(document.createElement('p'), { textContent: value, className: cls })
       const rows = friends.map(friend => {
         const online = isOnline(friend), song = online && friend.track
-        const element = row({ title: friend.name, thumb: friend.face?.picture ?? song?.thumb }, !online ? 'Offline' : !song ? 'Online' : `${friend.playing ? '' : 'Paused: '}${song.title} \u2013 ${song.artist}`, '', () => friendMenu(element, friend))
+        const element = row({ title: friend.name, thumb: friend.face?.picture ?? song?.thumb ?? (isStation(song) ? stationCover(song) : undefined) }, !online ? 'Offline' : !song ? 'Online' : `${friend.playing ? isStation(song) ? 'Radio: ' : '' : 'Paused: '}${song.title} \u2013 ${song.artist}`, '', () => friendMenu(element, friend))
         element.classList.add('friend')
         element.classList.toggle('offline', !online)
         if (friend.face) element.firstChild.className = 'face'
-        else if (!song?.thumb) element.firstChild.textContent = [...friend.name][0].toUpperCase()
+        else if (!song?.thumb && !isStation(song)) element.firstChild.textContent = [...friend.name][0].toUpperCase()
         return element
       })
       const waiting = pairing && !pairing.other
@@ -3275,20 +3750,24 @@
       }
       drawStars()
 
-      const songs = topSongs(top)
-      songs.forEach((element, i) => {
-        if (!top[i] || i > 4) return
-        const bar = make('u')
-        bar.style.setProperty('--part', top[i].plays / top[0].plays)
-        element.append(bar)
-      })
+      const songs = make('section'), drawSongs = () => {
+        const top = mostPlayed(SPANS[spanName()]), rows = topSongs(top), choice = make('div', '', 'spans'), since = sinceWhen()
+        rows.slice(0, Math.min(5, top.length)).forEach((element, i) => {
+          const bar = make('u')
+          bar.style.setProperty('--part', top[i].plays / top[0].plays)
+          element.append(bar)
+        })
+        choice.append(...spanChips(drawSongs))
+        songs.replaceChildren(make('h3', 'Top songs'), choice, ...rows, ...since || !top.length ? [make('p', [!top.length && 'Nothing was played in this time yet', since].filter(Boolean).join('. '), 'hint')] : [])
+      }
+      drawSongs()
       const [id, best] = Object.entries(together).sort(([, a], [, b]) => b.seconds - a.seconds)[0] ?? [], friend = friends.find(friend => friend.id === id)
       const mate = best?.seconds >= 60 && { name: friend?.name ?? best.name, picture: friend?.face?.picture }
       const others = Object.keys(together).length - 1
       const row = textButton('', () => profile('Friends', 'My friends'), 'alone'), names = make('div')
       names.append(make('b', mate ? mate.name : 'Listen together'), make('small', mate ? `${span(best.seconds)} together, ${best.songs} ${best.songs === 1 ? 'song' : 'songs'}` : 'Hear the same songs as a friend'))
       row.append(mate ? faceOf(mate) : drawing('together'), names, drawing('ahead'))
-      page.append(self, sums, cards, ...shown.length ? [make('h3', 'Top artists'), stars] : [], ...top.length ? [make('h3', 'Top songs'), ...songs] : [],
+      page.append(self, sums, cards, ...shown.length ? [make('h3', 'Top artists'), stars] : [], ...top.length ? [songs] : [],
         make('h3', mate ? others > 0 ? 'You listen most with' : 'You listen with' : 'Friends'), row, make('p', 'Only this app counts, and the numbers stay on this PC.', 'hint'))
       $('list').replaceChildren(page)
       nameArtists(artists.slice(0, 8), mine, () => { drawStars(); drawTastes() })
@@ -3315,6 +3794,7 @@
     let viewing // marks the list on screen, so a slow answer for an older one is not drawn over it
     let sorting // what to do when a row of the list on screen was dragged, if it can be: gets the song and the one above it
     let heading = 'Library'
+    const isAtRadio = () => heading === 'Radio' && viewing?.isRadio // a playlist can have that name too
     let searchSoon
 
     function show(view, name = heading) {
@@ -3323,8 +3803,9 @@
       if (!playing) setCompact(false) // there is no room for lists
       if (!playing && name !== 'Search') hideIdeas()
       if (!playing && name !== heading) {
+        if ($('query').placeholder === 'Search radio stations' || name === 'Radio') $('query').value = '' // stations and songs are looked for with other words
         turning = true // not while typing a search
-        $('query').placeholder = 'Search or paste a link'
+        $('query').placeholder = 'Search or paste link'
       }
       if (!playing) heading = name
       document.body.classList.toggle('playing', playing)
@@ -3334,15 +3815,21 @@
       $('swap').setAttribute('aria-label', $('swap').title)
       $('swap').style.visibility = playing || current() ? '' : 'hidden'
       if (playing) redrawVisual()
+      else earth?.draw()
+      hideAt()
+      drawGrid()
       beat()
     }
 
+    /** How large the pictures of a list are loaded. */
+    const pictureSize = () => option('trayGrid') ? 240 : 120
     function row(item, sub, extra, action) {
       const element = document.createElement('button')
       element.className = 'row'
       element.onclick = action
       const image = document.createElement(item.thumb ? 'img' : 'i')
-      if (item.thumb) Object.assign(image, { loading: 'lazy', alt: '', src: sized(item.thumb, 120) })
+      if (item.thumb) Object.assign(image, { loading: 'lazy', alt: '', src: sized(item.thumb, pictureSize()) })
+      if (item.thumb && isStation(item)) image.onerror = () => { Object.assign(image, { onerror: null, src: stationCover(item) }) } // many of them are gone
       const names = document.createElement('div'), title = document.createElement('b'), small = document.createElement('small'), end = document.createElement('small')
       title.textContent = item.title
       small.textContent = sub
@@ -3352,6 +3839,12 @@
       return element
     }
     function trackRow(track, action) {
+      if (isStation(track)) {
+        const element = row({ ...track, thumb: track.thumb ?? stationCover(track) }, [track.artist, ...track.tags?.slice(0, 2) ?? []].join(' \u2022 '), '', action)
+        element.dataset.id = track.id
+        markCurrent(element)
+        return element
+      }
       const element = row(track, '', track.length, action), under = element.querySelector('small'), album = track.links?.find(isAlbum)
       // Not buttons, which can't be inside of another one. The keyboard has the same in the menu of the song.
       const link = (name, open) => {
@@ -3370,6 +3863,10 @@
         rest = rest.slice(place + name.length)
       }
       under.append(under.hasChildNodes() ? rest : link(rest, () => goTo(track, false, element)))
+      if (track.by && option('trayBadges')) {
+        const isMine = track.by === me, name = isMine ? 'You' : friends.find(({ id }) => id === track.by)?.name ?? room?.partner?.name ?? 'A friend'
+        under.prepend(Object.assign(make('span', isMine ? 'You' : name, 'by-whom'), { title: isMine ? 'You added this' : `${name} added this` }))
+      }
       if (album) under.append(' \u2022 ', link(album[0], () => open(album[1], album[0], wayBack())))
       element.dataset.id = track.id
       markCurrent(element)
@@ -3685,22 +4182,25 @@
       tracks.splice(tracks.indexOf(track), 1)
       tracks.splice(tracks.indexOf(before) + 1, 0, track)
     }
-    const ROW = 56
+    const ROW = 56, CELL = [156, 3] // how high a line is, and in the grid how many are side by side. The same as in the styles
+    const isGrid = () => option('trayGrid') === 1
     $('list').ondragstart = event => event.preventDefault() // the browser's own dragging of pictures
     $('list').onpointerdown = event => {
       const box = $('list'), item = event.target.closest('.item:not(.finds *)')
       // A finger scrolls the list instead.
       if (!sorting || !item || event.pointerType !== 'mouse' || event.button || event.target.closest('.add, .more')) return
       const dropped = sorting, start = item.previousElementSibling
-      let y = event.clientY, scroll
+      let x = event.clientX, y = event.clientY, scroll
       const place = () => {
-        const { parentNode } = item, rows = [...parentNode.children], top = parentNode.getBoundingClientRect().top - (parentNode === box ? box.scrollTop : 0)
-        const to = Math.min(rows.length - 1, Math.max(0, Math.floor((y - top) / ROW))), from = rows.indexOf(item)
+        const { parentNode } = item, rows = [...parentNode.children], area = parentNode.getBoundingClientRect(), top = area.top - (parentNode === box ? box.scrollTop : 0)
+        const [high, across] = parentNode === box && isGrid() ? CELL : [ROW, 1], beside = Math.min(across - 1, Math.max(0, Math.floor((x - area.left) / area.width * across)))
+        const to = Math.min(rows.length - 1, Math.max(0, Math.floor((y - top) / high)) * across + beside), from = rows.indexOf(item)
         if (from >= 0 && to !== from) rows[to][to > from ? 'after' : 'before'](item)
       }
       box.onpointermove = move => {
         if (!move.buttons) return box.onpointerup() // let go outside the list
-        if (!scroll && Math.abs(move.clientY - event.clientY) < 6) return // still a click
+        if (!scroll && Math.hypot(move.clientX - event.clientX, move.clientY - event.clientY) < 6) return // still a click
+        x = move.clientX
         y = move.clientY
         if (!scroll) {
           box.setPointerCapture(event.pointerId) // also keeps the row from being clicked
@@ -3725,15 +4225,28 @@
     }
     // The same with the keyboard: Alt and an arrow.
     $('list').onkeydown = event => {
-      const item = event.target.closest('.item:not(.finds *)'), up = event.key === 'ArrowUp'
-      if (!sorting || !item || !event.altKey || !(up || event.key === 'ArrowDown')) return
+      const item = event.target.closest('.item:not(.finds *)'), inGrid = isGrid() && item?.parentNode === $('list'), up = ['ArrowUp', inGrid && 'ArrowLeft'].includes(event.key)
+      if (!sorting || !item || !event.altKey || !(up || ['ArrowDown', inGrid && 'ArrowRight'].includes(event.key))) return
       event.preventDefault()
-      const other = up ? item.previousElementSibling : item.nextElementSibling
+      const all = [...item.parentNode.children], far = inGrid && /Up|Down/.test(event.key) ? CELL[1] : 1 // a whole line of the grid
+      const other = all[all.indexOf(item) + (up ? -far : far)]
       if (!other) return
       other[up ? 'before' : 'after'](item)
       event.target.focus()
       sorting(item.track, item.previousElementSibling?.track)
     }
+
+    function drawGrid() {
+      $('list').classList.toggle('grid', isGrid())
+      $('grid').innerHTML = isGrid() ? ICONS.rows : ICONS.grid
+      $('grid').title = $('grid').ariaLabel = isGrid() ? 'List view' : 'Grid view'
+    }
+    $('grid').onclick = () => {
+      localStorage.trayGrid = Number(!isGrid())
+      drawGrid()
+      for (const image of $('list').querySelectorAll('.row img')) if (/=[ws]\d/.test(image.src)) image.src = sized(image.src, pictureSize())
+    }
+    drawGrid()
 
     const askSignIn = message => note(message, 'Sign in with Google', () => { location.href = SIGN_IN })
 
@@ -3901,18 +4414,52 @@
       element.append(image, names)
       return element
     }
+    const SPANS = { 'Last 7 days': 7, 'Last 30 days': 30, 'All time': 0 }
+    const spanName = () => localStorage.trayTopSpan in SPANS ? localStorage.trayTopSpan : 'All time'
+    /** Buttons for the time that the songs played most are of. */
+    const spanChips = draw => chips(Object.keys(SPANS), spanName(), name => {
+      localStorage.trayTopSpan = name
+      draw()
+    })
+    /** The plays of each day are only known since 0.9.3. Says so for as long as that matters, or nothing. */
+    function sinceWhen() {
+      const first = new Date(), since = localStorage.trayCounted
+      first.setDate(first.getDate() - SPANS[spanName()] + 1)
+      return SPANS[spanName()] && since > dayName(first) ? `Counted since ${new Date(`${since}T12:00`).toLocaleDateString('en', { month: 'long', day: 'numeric' })}` : ''
+    }
+    /** How often a song was played and how long that was, in two lines. */
+    function tally({ plays, seconds, rough }) {
+      const element = make('small', `${plays} ${plays === 1 ? 'play' : 'plays'}\n${rough ? '~ ' : ''}${span(seconds)}`, 'tally')
+      if (rough) element.title = 'About this long: versions before 0.9.3 only counted the plays'
+      return element
+    }
+    /** All of the songs played most, with the buttons for the time. */
+    function openTop(back = wayBack()) {
+      const isHere = heading === 'Top songs'
+      show('browse', 'Top songs')
+      backTo(back)
+      viewing = {}
+      listen()
+      if (isHere) turning = false
+      const songs = mostPlayed(SPANS[spanName()]), rows = songRows(songs, 0, 'Top songs'), since = sinceWhen()
+      rows.forEach((item, i) => item.firstChild.lastChild.replaceWith(tally(songs[i])))
+      const all = Object.assign(textButton('', () => { playAll(songs, 'Top songs'); show('player') }), { innerHTML: ICONS.play, title: 'Play all', ariaLabel: 'Play all' })
+      $('tabs').append(...spanChips(() => openTop(back)), ...songs.length ? [all] : [])
+      if (!songs.length) return note(since ? `Nothing was played in this time yet. ${since}.` : 'Songs you play here will show up in this list.')
+      $('list').replaceChildren(...since ? [make('p', `${since}.`, 'hint')] : [], ...rows)
+    }
     /** The first five of the songs played most, and a button for all of them. */
     const topSongs = top => [
       ...top.slice(0, 5).map((song, i) => {
         const element = tile('place', { ...song, sub: song.artist }, () => {
-          playFrom(top, i, 'Most played')
+          playFrom(top, i, 'Top songs')
           show('player')
         })
         element.prepend(make('span', i + 1))
-        element.append(make('small', `${song.plays} ${song.plays === 1 ? 'play' : 'plays'}`))
+        element.append(tally(song))
         return element
       }),
-      ...top.length > 5 ? [textButton(`See all ${top.length}`, () => openMix('Most played', async () => mostPlayed()), 'all')] : [],
+      ...top.length > 5 ? [textButton(`See all ${top.length}`, () => openTop(), 'all')] : [],
     ]
     let unfolded // the title of the line that is open in the hub
     /** A line of the hub. A click unfolds it and folds the others. It hides until `put` gives it a preview, small pictures and a function that makes what is inside. */
@@ -4053,7 +4600,10 @@
           element.append(sign)
           return element
         }))
-        put('trayMostPlayed', top.length < 3 ? [] : top, some(top.map(({ title }) => title)), pictures(top), '', () => topSongs(top))
+        put('trayMostPlayed', top.length < 3 ? [] : top, some(top.map(({ title }) => title)), pictures(top), '', () => {
+          localStorage.trayTopSpan = 'All time' // what this line shows, and then also the page with all of them
+          return topSongs(top)
+        })
         const dot = ({ name, color }) => {
           const element = document.createElement('i')
           element.style.setProperty('--genre', GENRES[name] ?? color)
@@ -4227,6 +4777,7 @@
     function search() {
       if (viewing && viewing === draftView?.mine) return draftView.lookUp()
       const query = $('query').value.trim()
+      if (isAtRadio()) return query ? searchStations(query) : radioView('Globe')
       if (!query) return library()
       const link = readLink(query)
       if (link) return openLink(link)
@@ -4267,6 +4818,208 @@
       }, keepOld)
       const mine = viewing
     }
+    // ---------- radio view ----------
+
+    const SIFT = { country: 'Anywhere', genre: 'Any genre', mood: 'Any theme' }
+    const sift = { country: '', genre: '', mood: '' } // what the stations have to be
+    const TOO_MANY = 12000 // dots on the globe
+    let radioPart = 'Globe'
+    let world // the stations on the globe without a filter: the ones played most, and those around the places the user looked at
+    let earth, globe, dots = [] // the globe, its canvas, and the stations on it
+    let looked = [] // the places that were asked for already
+    const genresAndMoods = () => [sift.genre, sift.mood].filter(Boolean).join(',')
+    const siftBy = () => ({ ...sift.country && { countrycode: sift.country }, ...genresAndMoods() && { tagList: genresAndMoods() } })
+    const isSifted = () => Object.values(sift).some(Boolean)
+    /** Plays one of these stations. The arrows then lead to the others. The one that plays already opens the player. */
+    function playStation(station, stations) {
+      if (station.id === current()?.id && isPlaying()) return show('player')
+      const all = stations.includes(station) ? stations : [station, ...stations.filter(({ id }) => id !== station.id)]
+      playFrom(all, all.indexOf(station), 'Radio')
+    }
+    function stationRows(stations) {
+      return stations.map(station => {
+        const heart = Object.assign(textButton('', () => keepStation(station), 'more heart'), { innerHTML: ICONS.like })
+        const item = songItem(station, () => playStation(station, stations), heart)
+        drawHeart(item)
+        return item
+      })
+    }
+    function drawHeart(item) {
+      const heart = item.querySelector('.heart'), on = heart && isKept(item.track)
+      if (!heart) return
+      heart.classList.toggle('on', on)
+      heart.ariaPressed = on
+      heart.title = heart.ariaLabel = on ? 'No longer a favorite' : 'Add to your favorite stations'
+    }
+    /** After another station plays, or a favorite came or went. */
+    function stationsChanged() {
+      if (!isAtRadio()) return
+      $('list').querySelectorAll('.item').forEach(drawHeart)
+      if (earth && radioPart === 'Globe') drawDots()
+    }
+    function stationMenu(anchor, station, remove) {
+      const isNow = station.id === current()?.id
+      openMenu(anchor, [
+        [isKept(station) ? 'Remove from favorites' : 'Add to favorites', () => keepStation(station)],
+        ...station.lat === undefined ? [] : [['Show on the globe', () => showOnGlobe(station)]],
+        ...isNow && station.now ? [['Look for the song that plays', () => findSong(station.now)]] : [],
+        ...isNow && isPlaying() ? [[recording ? 'Stop and save the recording' : 'Record', () => $('record').click()]] : [],
+        ['Open the recordings', () => tellApp('recordings')],
+        ...remove ? [remove] : [],
+      ])
+    }
+    /** Searches YouTube Music for what a station says it plays. */
+    function findSong(words) {
+      if (!words) return
+      library()
+      take(words.replace(/\s+-\s+/, ' ').slice(0, 120))
+    }
+    function showOnGlobe({ lat, lng }) {
+      for (const name in sift) sift[name] = ''
+      $('query').value = ''
+      radioView('Globe', true)
+      earth.look({ lat, lng, zoom: 6 }, true)
+    }
+    const drawDots = () => earth.put(dots.map(station => ({ lat: station.lat, lng: station.lng, kind: station.id === current()?.id ? 2 : isKept(station) ? 1 : 0 })))
+    /** Puts these stations on the globe, with the favorites and the one that plays. */
+    function showDots(stations) {
+      const more = [...kept, ...isStation(current()) ? [current()] : []]
+      dots = once([...more, ...stations]).filter(({ lat, lng }) => Number.isFinite(lat) && Number.isFinite(lng)).slice(0, TOO_MANY)
+      drawDots()
+    }
+    function siftRow(changed) {
+      const row = make('div', '', 'sift')
+      const choices = { genre: RADIO_GENRES, mood: RADIO_MOODS }
+      row.append(...Object.entries(SIFT).map(([name, all]) => {
+        const field = Object.assign(document.createElement('select'), { ariaLabel: { country: 'Country', genre: 'Genre', mood: 'Theme or mood' }[name] })
+        const fillIn = choices => {
+          field.replaceChildren(new Option(all, ''), ...Object.entries(choices).map(([label, value]) => new Option(label, value)))
+          field.value = sift[name]
+          field.classList.toggle('chosen', Boolean(sift[name]))
+        }
+        fillIn(choices[name] ?? (sift.country ? { [countryOf(sift.country)]: sift.country } : {}))
+        if (name === 'country') countries().then(fillIn, () => {})
+        field.onchange = () => {
+          sift[name] = field.value
+          changed()
+        }
+        return field
+      }))
+      return row
+    }
+    let countryList
+    const countries = () => countryList ??= askRadio('countries', { hidebroken: true }).then(all => Object.fromEntries(all.flatMap(({ iso_3166_1: code }) => countryOf(code) ? [[countryOf(code), code]] : []).sort(([a], [b]) => a.localeCompare(b)))).catch(error => {
+      countryList = undefined
+      throw error
+    })
+    const RADIO_PARTS = ['Globe', 'Favorites', 'Recent']
+    /** The top of the page, and what puts a title and stations below it. */
+    function stationPage(part) {
+      show('browse', 'Radio')
+      backTo(part ? () => library() : () => { $('query').value = ''; radioView() })
+      const mine = viewing = { isRadio: true }, title = make('h3', '', 'found')
+      $('query').placeholder = 'Search radio stations'
+      $('tabs').append(...chips(RADIO_PARTS, part, part => { $('query').value = ''; radioView(part) }))
+      const put = (words, stations, empty, again) => {
+        if (viewing !== mine) return
+        title.textContent = words
+        while (title.nextSibling) title.nextSibling.remove()
+        const hint = make('p', stations.length ? '' : empty, 'hint')
+        if (again) hint.append(textButton('Try again', again))
+        $('list').append(...stationRows(stations), ...stations.length ? [] : [hint])
+      }
+      return { mine, title, put }
+    }
+    async function radioView(part = radioPart, isLed = false) {
+      radioPart = part
+      const { mine, title, put } = stationPage(part)
+      if (part !== 'Globe') {
+        $('list').replaceChildren(title)
+        return part === 'Favorites' ? put(kept.length ? 'Your favorite stations' : '', kept, 'Press the heart of a station, and it shows up here and in another color on the globe.')
+          : put('', savedStations('trayTuned'), 'Stations you listened to show up here.')
+      }
+      const isFirst = !earth
+      if (isFirst) {
+        globe = Object.assign(document.createElement('canvas'), { id: 'globe', tabIndex: 0, ariaLabel: 'Globe with radio stations. Arrow keys turn it, plus and minus zoom, Enter plays the one in the middle' })
+        earth = newEarth(globe, { onPick: pickDot, onHover: hoverDot, onTurn: () => globe.turned?.() })
+      }
+      earth.calm = calm.matches || wasAway
+      earth.colors({ back: theme[0], accent: theme[1], ink: theme[2], dark: option('trayDark') === 1 })
+      const nearby = () => { if (!isSifted()) put('Near the middle of the globe', earth.near(12).map(i => dots[i]), 'There are no stations here. Turn the globe or zoom out.') }
+      globe.turned = async () => {
+        if (viewing !== mine || isSifted() || !world) return
+        nearby()
+        if (await lookAround(earth.view()) && viewing === mine) {
+          showDots(await world)
+          nearby()
+        }
+      }
+      $('list').replaceChildren(siftRow(() => radioView('Globe')), globe, title)
+      title.textContent = 'Loading the stations\u2026'
+      earth.resize()
+      earth.draw()
+      try {
+        world ??= findStations({ limit: 3000, has_geo_info: true })
+        const found = isSifted() ? await findStations({ limit: 500, ...siftBy() }) : await world
+        if (viewing !== mine) return
+        showDots(found)
+        if (isSifted()) return put(found.length > 450 ? 'The ones played most' : `${found.length} ${found.length === 1 ? 'station' : 'stations'}`, found, 'No station is like that. Choose less.')
+        if (isFirst && !isLed) goHome(found)
+        nearby()
+      } catch (error) {
+        if (!isSifted()) world = undefined
+        put('', [], error.message, () => radioView('Globe'))
+      }
+    }
+    /** Turns the globe to the country that Windows is set to. */
+    function goHome(stations) {
+      const country = countryOf(new Intl.Locale(navigator.language).maximize().region), home = country && stations.find(({ artist }) => artist.endsWith(country))
+      if (home) earth.look({ lat: home.lat, lng: home.lng, zoom: 1.6 }, true)
+    }
+    /** Gets the stations around a place that the user zoomed in to. Returns whether there are more now. */
+    async function lookAround({ lat, lng, radius }) {
+      const far = place => Math.hypot(place.lat - lat, ((place.lng - lng + 540) % 360 - 180) * Math.cos(lat * Math.PI / 180)) * 111
+      if (radius > 2500 || looked.some(place => far(place) + radius < place.radius * 1.2)) return false
+      const place = { lat, lng, radius: radius * 1.3 }
+      looked.push(place)
+      try {
+        const found = await findStations({ geo_lat: lat, geo_long: lng, geo_distance: Math.round(place.radius * 1000), has_geo_info: true, limit: 800 }), all = await world, known = new Set(all.map(({ id }) => id))
+        const fresh = found.filter(({ id }) => !known.has(id))
+        all.push(...fresh)
+        return fresh.length > 0
+      } catch {
+        looked = looked.filter(other => other !== place)
+        return false
+      }
+    }
+    function pickDot(i) {
+      const station = dots[i]
+      playStation(station, earth.near(12).map(i => dots[i]))
+      earth.look({ lat: station.lat, lng: station.lng, zoom: earth.view().zoom }, true)
+    }
+    function hoverDot(i, x, y) {
+      const label = $('at'), box = globe.getBoundingClientRect()
+      label.hidden = i === undefined
+      if (label.hidden) return
+      label.textContent = `${dots[i].title}, ${dots[i].artist}`.slice(0, 60)
+      label.style.left = `${Math.max(8, Math.min(innerWidth - 8 - label.offsetWidth, box.x + x - label.offsetWidth / 2))}px`
+      label.style.top = `${box.y + y - label.offsetHeight - 12}px`
+    }
+    /** The search field looks for stations while the radio is open, and never anywhere else. */
+    async function searchStations(words) {
+      const isNew = !$('list').querySelector('.sift') || Boolean(globe?.isConnected), { mine, title, put } = stationPage()
+      if (isNew) $('list').replaceChildren(siftRow(search), title)
+      else $('list').querySelector('.found').replaceWith(title) // the old ones stay until the new ones are there
+      if (isNew) title.textContent = 'Searching\u2026'
+      try {
+        const [names, ...others] = await Promise.all([{ name: words, limit: 200 }, { tag: words.toLowerCase(), limit: 60 }, { country: words, limit: 60 }].map((by, i) => findStations({ ...by, ...siftBy() }).catch(error => { if (!i) throw error; return [] })))
+        const found = once([...names, ...others.flat()])
+        put(`${found.length} ${found.length === 1 ? 'station' : 'stations'}`, found, 'No station found. Try its name, its country or a kind of music.')
+      } catch (error) {
+        put('', [], error.message, search)
+      }
+    }
+
     // YouTube Music's suggestions for what is being typed. They have a place of their own, so that they don't cover the results.
     let ideasSoon
     let ideasFor = '' // the words that they are, or will be, for
@@ -4315,7 +5068,7 @@
       clearTimeout(searchSoon)
       searchSoon = setTimeout(search, 350)
       const words = $('query').value.trim()
-      if (!words || isLink(words)) return hideIdeas()
+      if (!words || isLink(words) || isAtRadio()) return hideIdeas()
       clearTimeout(ideasSoon)
       ideasFor = words
       ideasSoon = setTimeout(() => suggest(words), 150)

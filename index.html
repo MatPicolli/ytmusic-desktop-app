@@ -206,10 +206,17 @@
   </section>
 
   <section id="visualizer">
-    <h2>Eight ways to watch a song</h2>
+    <h2>Fourteen ways to watch a song</h2>
     <p>The visualizer takes the place of the cover and follows the real sound.<span class="needs-demo"> So does the landscape at the top of this page.</span></p>
     <div class="styles needs-demo"></div>
     <div class="try" id="palettes"></div>
+  </section>
+
+  <section id="radio">
+    <h2>The world’s radio, on a globe</h2>
+    <p>Turn it, press a dot, and you hear what plays there now. Search by name, country or genre, keep the stations you like, and record them to your Music folder. The stations come from Radio Browser, a directory that anyone can add to.</p>
+    <div class="try"><button type="button" data-do="view radio">Open the globe</button><button type="button" data-do="view jazz">Search for jazz stations</button></div>
+    <p class="small soft needs-demo">The stations on this page are made up.</p>
   </section>
 
   <section id="looks">
@@ -225,6 +232,13 @@
       <button type="button" data-do="cover 0">Round cover</button>
       <button type="button" data-do="cover 1">Square cover</button>
     </div>
+    <p>Something can move behind it all, in the colors you chose. It answers to play, pause and skip, and to moving the window.</p>
+    <div class="try">
+      <button type="button" data-do="scene 0">Nothing</button>
+      <button type="button" data-do="scene 1">Fluid</button>
+      <button type="button" data-do="scene 2">Rain on glass</button>
+      <button type="button" data-do="scene 3">River ripples</button>
+    </div>
   </section>
 
   <section id="library">
@@ -235,6 +249,7 @@
       <button type="button" data-do="view search">Search for “harbor”</button>
       <button type="button" data-do="view queue">See the queue</button>
       <button type="button" data-do="view lyrics">Read the lyrics</button>
+      <button type="button" data-do="view grid">See covers in a grid</button>
     </div>
   </section>
 
@@ -260,7 +275,9 @@
     <h2>Small things that add up</h2>
     <ul class="also">
       <li>Show and hide it with a keyboard shortcut, from any program.</li>
-      <li>Start a radio from any song, album or playlist.</li>
+      <li>Start a mix of similar songs from any song, album or playlist.</li>
+      <li>Shape the sound with ten sliders, and boost it up to 300 %.</li>
+      <li>Drag the edge of the compact player to any size.</li>
       <li>Create playlists, and drag songs into order.</li>
       <li>Choose the monitor for the player and for the mini-player.</li>
       <li>Start it with Windows, quietly in the taskbar.</li>
@@ -294,7 +311,7 @@
 <div id="window" class="closed" role="region" aria-label="YTM Tray, live demo"></div>
 
 <div id="taskbar">
-  <nav aria-label="Sections"><a href="#sizes">Sizes</a><a href="#visualizer">Visualizer</a><a href="#looks">Looks</a><a href="#library">Library</a><a href="#together">Together</a><a href="#download">Download</a></nav>
+  <nav aria-label="Sections"><a href="#sizes">Sizes</a><a href="#visualizer">Visualizer</a><a href="#radio">Radio</a><a href="#looks">Looks</a><a href="#library">Library</a><a href="#together">Together</a><a href="#download">Download</a></nav>
   <div id="strip" role="group" aria-label="Mini-player" hidden>
     <div id="bubble" hidden></div>
     <div class="face">
@@ -583,6 +600,11 @@
       else drawStrip()
       wake()
     },
+    /** Another size for the compact player, in percent. */
+    sized(zoom) {
+      look.scale = zoom
+      put()
+    },
     dragged(x, y) {
       if (narrow.matches) return
       dragFrom ??= [...place]
@@ -672,6 +694,11 @@
       setOpen(true)
       demo.look(dark === '1', crystal === '1')
     },
+    scene(effect) {
+      setOpen(true)
+      demo.scene(effect)
+      demo.play()
+    },
     cover(square) {
       setOpen(true)
       demo.cover(square === '1')
@@ -687,6 +714,7 @@
     visual: style => demo.option('trayVisual') === '1' && style === (demo.option('trayVisualStyle') ?? '0'),
     colors: palette => demo.option('trayVisual') === '1' && palette === (demo.option('trayVisualColors') ?? '0'),
     look: (dark, crystal) => dark === demo.option('trayDark') && crystal === (demo.option('trayStyle') ?? '0'),
+    scene: effect => effect === (demo.option('trayScene') ?? '0'),
     cover: square => demo.option('trayStyle') !== '2' && demo.option('trayVisual') !== '1' && square === (demo.option('traySquare') ?? '0'),
   }
   function mark() {
@@ -720,7 +748,7 @@
       const name = demo.STYLES[i], draw = demo.newVisual(button.firstChild)
       for (let turn = 0; turn < 24; turn++) {
         const bands = Uint8Array.from({ length: 32 }, (_, n) => 235 * Math.exp(-n / 26) * (.55 + .45 * Math.sin(n * 1.7 + turn * .35)))
-        draw({ bands, wave }, { style: name, palette: name === 'Globe' ? demo.SPECTRUM : demo.PALETTES.Sunset, change: 'Off', speed: 1, size: 3, gain: 1, glow: true, round: false, seconds: .033 })
+        draw({ bands, wave }, { style: name, palette: name === 'Globe' ? demo.SPECTRUM : demo.PALETTES.Sunset, change: 'Palette', speed: 1, size: 3, gain: 1, glow: true, round: false, seconds: .033 })
       }
     })
     $('palettes').replaceChildren(...['Theme color', 'Green screen', 'Amber', 'Sunset', 'Neon', 'Ice', 'Rainbow', 'Cover of the song'].map(name => {

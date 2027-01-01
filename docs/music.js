@@ -157,7 +157,7 @@ function newPlayer(send) {
     if (context) return
     context = new AudioContext({ latencyHint: 'playback' })
     level = new GainNode(context, { gain: loudness() })
-    meter = new AnalyserNode(context, { fftSize: 2048, smoothingTimeConstant: .7, minDecibels: -85, maxDecibels: -18 }) // like hear() in visual.js
+    meter = new AnalyserNode(context, { fftSize: 2048, smoothingTimeConstant: .7, minDecibels: -85, maxDecibels: -18 }) // like hear() in sound.js
     meter.connect(level).connect(context.destination)
     studioOut = meter
   }
@@ -246,7 +246,7 @@ function newPlayer(send) {
       level?.gain.setTargetAtTime(loudness(), context.currentTime, .02)
     },
     tell: () => song && tell({ playerState: state }),
-    /** The same numbers as from hear() in visual.js: 32 bands from low to high, and the shape of the sound. */
+    /** The same numbers as from hear() in sound.js: 32 bands from low to high, and the shape of the sound. */
     hear() {
       if (!meter || !isOn()) return
       const tones = new Uint8Array(meter.frequencyBinCount), shape = new Uint8Array(meter.fftSize)

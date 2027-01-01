@@ -3,6 +3,7 @@
 mod place;
 mod startup;
 mod strip;
+mod tuner;
 
 use std::{
     cell::{Cell, OnceCell},
@@ -11,25 +12,25 @@ use std::{
     sync::atomic::{AtomicU32, Ordering::Relaxed},
     time::{Duration, Instant},
 };
-use place::{Corner, LEFT, Screen, TOP};
+use place::{Corner, Grip, LEFT, Screen, TOP};
 use strip::Action;
 use tauri::{
     AppHandle, Manager, PhysicalPosition, PhysicalSize, Theme, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    webview::NewWindowResponse,
+    webview::{NewWindowResponse, PageLoadEvent},
     window::{Effect, EffectsBuilder},
 };
 use windows::Win32::{
-    Foundation::{HWND, LPARAM, LRESULT, WPARAM},
+    Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM},
     Graphics::Gdi::{CreateEllipticRgn, SetWindowRgn},
     UI::{
         Input::KeyboardAndMouse::{HOT_KEY_MODIFIERS, MOD_NOREPEAT, RegisterHotKey, UnregisterHotKey},
         Shell::{DefSubclassProc, SetWindowSubclass},
         WindowsAndMessaging::{
-            DefWindowProcW, GWL_STYLE, GetWindowLongW, IsWindowVisible, KillTimer, SC_KEYMENU, STYLESTRUCT, SetForegroundWindow, SetTimer,
-            SetWindowLongW, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_EXITSIZEMOVE, WM_HOTKEY, WM_NCACTIVATE, WM_NCPAINT, WM_STYLECHANGING, WM_SYSCOMMAND,
-            WM_TIMER, WS_CAPTION,
+            DefWindowProcW, GWL_STYLE, GetCursorPos, GetWindowLongW, IsWindowVisible, KillTimer, SC_KEYMENU, STYLESTRUCT, SWP_ASYNCWINDOWPOS,
+            SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow, SetTimer, SetWindowLongW, SetWindowPos, USER_TIMER_MINIMUM,
+            WM_DISPLAYCHANGE, WM_DPICHANGED, WM_EXITSIZEMOVE, WM_HOTKEY, WM_NCACTIVATE, WM_NCPAINT, WM_STYLECHANGING, WM_SYSCOMMAND, WM_TIMER, WS_CAPTION,
         },
     },
 };
@@ -37,7 +38,7 @@ use windows::Win32::{
 // An almost empty page on YouTube Music's own address. panel.js draws the interface on it.
 const HOME: &str = "https://music.youtube.com/robots.txt";
 // The braces keep the scripts' names off the page.
-const PANEL: &str = concat!("{ const VERSION = '", env!("CARGO_PKG_VERSION"), "';\n", include_str!("room.js"), include_str!("visual.js"), include_str!("chess.js"), include_str!("panel.js"), "}");
+const PANEL: &str = concat!("{ const VERSION = '", env!("CARGO_PKG_VERSION"), "';\n", include_str!("room.js"), include_str!("sound.js"), include_str!("visual.js"), include_str!("scene.js"), include_str!("radio.js"), include_str!("earth.js"), include_str!("chess.js"), include_str!("panel.js"), "}");
 const _: () = assert!(PANEL.is_ascii(), "one other letter makes the browser keep the script in twice the memory: write it as \\u2026");
 const NAME: &str = "YouTube Music";
 const TRAY: &str = "tray";
@@ -154,6 +155,7 @@ fn frame_paint(window: HWND) -> LPARAM {
 }
 
 const SCREENS_CHANGED: usize = 0x59_54_4D; // a timer, with a number that nobody else uses
+const RESIZING: usize = 0x59_54_4E;
 
 /// Sees the window's messages first.
 unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM, _: usize, _: usize) -> LRESULT {
@@ -191,6 +193,10 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
                     anchor(window);
                 }
             }) });
+            return LRESULT(0);
+        }
+        WM_TIMER if w.0 == RESIZING => {
+            APP.with(|app| if let Some(app) = app.get() { with_main(app, pull) });
             return LRESULT(0);
         }
         _ => w,
@@ -252,19 +258,23 @@ fn read_update(wanted: &str) -> Option<(String, String)> {
     Some((format!("{RELEASES}/{tag}/{name}"), name))
 }
 
+/// Windows' own curl, so the app needs no network code. It checks the certificates.
+fn curl() -> Command {
+    let mut curl = Command::new(format!("{}\\System32\\curl.exe", std::env::var("SystemRoot").unwrap_or("C:\\Windows".into())));
+    curl.args(["--disable", "--silent"]).creation_flags(CREATE_NO_WINDOW); // without the user's own settings for it
+    curl
+}
+
 /// Downloads the installer of a newer version and runs it. It closes this app, replaces it and opens the new one.
 fn update(app: &AppHandle, wanted: &str) {
     let Some((address, name)) = read_update(wanted) else { return run(app, "panel.updateFailed()") };
     let app = app.clone();
     std::thread::spawn(move || {
-        // Windows' own curl, so the app needs no network code. It checks GitHub's certificate.
-        let curl = format!("{}\\System32\\curl.exe", std::env::var("SystemRoot").unwrap_or("C:\\Windows".into()));
         let file = std::env::temp_dir().join(&name);
-        let loaded = Command::new(curl)
-            .args(["--fail", "--silent", "--location", "--proto", "=https", "--max-time", "300", "--output"])
+        let loaded = curl()
+            .args(["--fail", "--location", "--proto", "=https", "--max-time", "300", "--output"])
             .arg(&file)
             .arg(address)
-            .creation_flags(CREATE_NO_WINDOW)
             .status()
             .is_ok_and(|status| status.success());
         // Tauri's update mode: only a progress bar, and it opens the app at the end.
@@ -272,6 +282,32 @@ fn update(app: &AppHandle, wanted: &str) {
             run(&app, "panel.updateFailed()");
         }
     });
+}
+
+/// The value with this name in "ytmtray:what,?name=value".
+fn value(url: &Url, name: &str) -> String {
+    url.query_pairs().find(|(key, _)| key == name).map(|(_, value)| value.into_owned()).unwrap_or_default()
+}
+
+/// Tunes in to a radio station, from the values "id" and "url".
+fn tune(app: &AppHandle, url: &Url) {
+    let Ok(id) = value(url, "id").parse() else { return };
+    let app = app.clone();
+    tuner::tune(id, &value(url, "url"), Box::new(move |script| run(&app, script)));
+}
+
+/// Starts with "on" as 1 to record the station, which has the value "name", or stops.
+fn record(app: &AppHandle, url: &Url) {
+    if value(url, "on") != "1" {
+        tuner::finish();
+    } else if let Some(folder) = recordings(app) {
+        tuner::record(folder, value(url, "name"));
+    }
+}
+
+/// Where recordings go.
+fn recordings(app: &AppHandle) -> Option<std::path::PathBuf> {
+    Some(app.path().audio_dir().ok()?.join("YTM Tray"))
 }
 
 /// How the page wants the window.
@@ -350,7 +386,7 @@ fn put(window: &WebviewWindow, screen: Screen, (x, y): (i32, i32)) {
         let _ = window.set_size(PhysicalSize::new(width, height));
     }
     let _ = window.set_position(PhysicalPosition::new(x, y));
-    let zoom = screen.zoom(look.zoom, look.size.1);
+    let zoom = screen.zoom(look.zoom, look.size);
     if ZOOM.replace(zoom) != zoom {
         let _ = window.set_zoom(zoom);
     }
@@ -384,7 +420,6 @@ fn anchor(window: &WebviewWindow) {
 /// Lets the window swing into its corner from where it is, like on a rubber band.
 fn glide(window: &WebviewWindow) {
     use windows::Win32::Graphics::Dwm::DwmFlush;
-    use windows::Win32::UI::WindowsAndMessaging::{SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos};
     let (Some(screen), Ok(from), Ok(handle), look) = (home(window), window.outer_position(), window.hwnd(), LOOK.get()) else { return };
     let to = screen.spot(look.corner, screen.fit(look.size, look.zoom));
     if !window.is_visible().unwrap_or(false) || !strip::animated() {
@@ -424,7 +459,7 @@ fn settle(window: &WebviewWindow) {
     let at = (at.x, at.y);
     if look.detached {
         // Another monitor may have room for less or for more of it.
-        if let Some(screen) = screen_at(window, at) && (screen.fit(look.size, look.zoom) != (size.width as i32, size.height as i32) || screen.zoom(look.zoom, look.size.1) != ZOOM.get()) {
+        if let Some(screen) = screen_at(window, at) && (screen.fit(look.size, look.zoom) != (size.width as i32, size.height as i32) || screen.zoom(look.zoom, look.size) != ZOOM.get()) {
             put(window, screen, screen.keep(at, screen.fit(look.size, look.zoom)));
         }
         return;
@@ -468,6 +503,7 @@ fn outgrew((shape, zoom): (i32, i32), look: Look) -> bool {
 /// See `read_look`.
 fn arrange(window: &WebviewWindow, look: &str) {
     let Some((look, place)) = read_look(look) else { return };
+    GRIP.set(None); // it has other plans
     let old = LOOK.replace(look);
     let released = !look.detached && Look { detached: true, ..look } == old;
     if released {
@@ -497,13 +533,80 @@ fn tell_screens(window: &WebviewWindow) {
     let _ = window.eval(format!("panel.screens([{}])", all.join(", ")));
 }
 
-fn drag(window: &WebviewWindow) {
+/// The right one too: some people swap them.
+fn is_button_down() -> bool {
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
-    // Only while a button is still down, or the window would stick to the mouse. The right one: some people swap them.
-    if [VK_LBUTTON, VK_RBUTTON].iter().any(|key| unsafe { GetAsyncKeyState(key.0.into()) } < 0) {
+    [VK_LBUTTON, VK_RBUTTON].iter().any(|key| unsafe { GetAsyncKeyState(key.0.into()) } < 0)
+}
+
+fn drag(window: &WebviewWindow) {
+    // Only while a button is still down, or the window would stick to the mouse.
+    if is_button_down() {
         GLIDE.fetch_add(1, Relaxed); // it may still be on its way
         let _ = window.start_dragging();
     }
+}
+
+fn mouse() -> Option<(i32, i32)> {
+    let mut point = Default::default();
+    unsafe { GetCursorPos(&mut point) }.ok()?;
+    Some((point.x, point.y))
+}
+
+/// The user took the window by an edge or a corner. `edges` is the sum of 1 for the left one, 2 right, 4 top and 8 bottom.
+fn resize(window: &WebviewWindow, edges: &str) {
+    let (Ok(edges), Some(mouse), Ok(at), Ok(size), Ok(handle)) = (edges.parse(), mouse(), window.outer_position(), window.outer_size(), window.hwnd()) else { return };
+    let (look, at) = (LOOK.get(), (at.x, at.y));
+    let (screen, corner) = if look.detached {
+        // Most of it may be off the screen, where no monitor is.
+        let nearest = || window.current_monitor().ok().flatten().as_ref().map(screen_of);
+        (screen_at(window, at).or_else(nearest), LEFT | TOP)
+    } else {
+        (home(window), look.corner)
+    };
+    let grip = Grip::new(edges, mouse, at, (size.width as i32, size.height as i32), ZOOM.get(), corner);
+    if let (Some(grip), Some(screen)) = (grip, screen) {
+        GLIDE.fetch_add(1, Relaxed);
+        GRIP.set(Some((grip, screen)));
+        unsafe { SetTimer(Some(handle), RESIZING, USER_TIMER_MINIMUM, None) };
+    }
+}
+
+/// Follows the mouse with the size of the window, until the button is let go.
+fn pull(window: &WebviewWindow) {
+    let (held, mut look) = (GRIP.get(), LOOK.get());
+    let down = is_button_down();
+    if held.is_none() || !down {
+        GRIP.set(None);
+        let _ = window.hwnd().map(|handle| unsafe { KillTimer(Some(handle), RESIZING) });
+    }
+    let Some((grip, screen)) = held else { return };
+    let mut zoom = mouse().map_or(ZOOM.get(), |mouse| grip.zoom(mouse, &screen, look.size)); // none while Windows is locked
+    // The page keeps it in percent. It is another one than in LOOK while the screen has no room for that, and then a click changes nothing.
+    if !down && look.zoom == ZOOM.get() {
+        zoom = (zoom * 100.0).round() / 100.0;
+    }
+    if zoom != ZOOM.get() {
+        look.zoom = zoom;
+        LOOK.set(look);
+        stretch(window, screen.resized(grip, look.size, zoom), zoom);
+    }
+    if !down {
+        let _ = window.eval(format!("panel.resized({})", (look.zoom * 100.0).round()));
+        if !look.detached {
+            glide(window);
+        }
+    }
+}
+
+/// Changes place, size and zoom in one step, so that nothing flickers.
+fn stretch(window: &WebviewWindow, ((x, y), (width, height)): ((i32, i32), (i32, i32)), zoom: f64) {
+    let Ok(handle) = window.hwnd() else { return };
+    let bounds = RECT { right: width, bottom: height, ..Default::default() };
+    let _ = window.with_webview(move |webview| _ = unsafe { webview.controller().SetBoundsAndZoomFactor(bounds, zoom) });
+    ZOOM.set(zoom);
+    let _ = unsafe { SetWindowPos(handle, None, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE) };
+    clip(window, ROUND.get(), (width, height));
 }
 
 /// Opens the panel for something the user didn't do, without taking the focus from what they are working on.
@@ -561,6 +664,8 @@ thread_local! {
     static ROUND: Cell<bool> = const { Cell::new(false) };
     /// How much the page is enlarged now.
     static ZOOM: Cell<f64> = const { Cell::new(1.0) };
+    /// While the user pulls the window by an edge.
+    static GRIP: Cell<Option<(Grip, Screen)>> = const { Cell::new(None) };
     /// For the hotkey, which arrives as a message to the window.
     static APP: OnceCell<AppHandle> = const { OnceCell::new() };
 }
@@ -618,6 +723,12 @@ fn main() {
                 .focused(!hidden)
                 .initialization_script(PANEL)
                 .additional_browser_args(BROWSER_ARGS)
+                // A new page knows nothing of the last one's station or recording. That one is saved.
+                .on_page_load(|_, load| {
+                    if load.event() == PageLoadEvent::Started {
+                        tuner::untune();
+                    }
+                })
                 .on_navigation(move |url| {
                     // The page has no access to the app, so it asks through addresses like "ytmtray:hide,".
                     if url.scheme() == "ytmtray" {
@@ -634,6 +745,14 @@ fn main() {
                             Some(("screens", _)) => with_main(&handle, tell_screens),
                             Some(("strip", screen)) => strip::set_screen(screen.parse().unwrap_or(0)),
                             Some(("drag", _)) => with_main(&handle, drag),
+                            Some(("resize", edges)) => with_main(&handle, |window| resize(window, edges)),
+                            Some(("tune", _)) => tune(&handle, url),
+                            Some(("untune", _)) => tuner::untune(),
+                            Some(("record", _)) => record(&handle, url),
+                            Some(("recordings", _)) => if let Some(folder) = recordings(&handle) {
+                                let _ = std::fs::create_dir_all(&folder);
+                                let _ = open::that_detached(folder);
+                            },
                             Some(("glass", look)) => {
                                 // Two digits: whether it is on, and whether the theme is dark.
                                 with_main(&handle, |window| set_glass(window, look.starts_with('1'), look.ends_with('1')));
@@ -728,7 +847,10 @@ fn main() {
                     "next" => run(app, "panel.next()"),
                     "previous" => run(app, "panel.previous()"),
                     "toggle" => with_main(app, toggle),
-                    "quit" => app.exit(0),
+                    "quit" => {
+                        tuner::untune(); // ends a recording
+                        app.exit(0);
+                    }
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, event| {

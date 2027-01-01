@@ -53,7 +53,7 @@
       } else if (event === 'listening') player.tell()
       else if (func === 'loadVideoById') player.load(...args)
       else if (func === 'playVideo') player.play()
-      else if (func === 'pauseVideo') player.pause()
+      else if (func === 'pauseVideo' || func === 'stopVideo') player.pause()
       else if (func === 'seekTo') player.seek(args[0])
       else if (func === 'setVolume') player.loud(args[0])
     }
@@ -224,6 +224,59 @@
     return { musicShelfRenderer: { contents: list.filter(song => fits(song.title, song.artist, albums[song.album].title)).map(song => songItem(song)) } }
   }
 
+  // ---------- the radio ----------
+
+  const CITIES = {
+    BR: ['S\u00e3o Paulo -23.55 -46.63', 'Rio de Janeiro -22.91 -43.2', 'Salvador -12.97 -38.5', 'Recife -8.05 -34.9', 'Manaus -3.1 -60.02', 'Porto Alegre -30.03 -51.23', 'Bras\u00edlia -15.79 -47.88'],
+    AR: ['Buenos Aires -34.6 -58.38', 'C\u00f3rdoba -31.42 -64.18'], CL: ['Santiago -33.45 -70.67'], PE: ['Lima -12.05 -77.04'], CO: ['Bogot\u00e1 4.71 -74.07'], VE: ['Caracas 10.48 -66.9'], MX: ['Mexico City 19.43 -99.13', 'Monterrey 25.67 -100.31'], CU: ['Havana 23.11 -82.37'],
+    US: ['New York 40.71 -74.01', 'Chicago 41.88 -87.63', 'Los Angeles 34.05 -118.24', 'Austin 30.27 -97.74', 'Seattle 47.61 -122.33', 'Denver 39.74 -104.99', 'Miami 25.76 -80.19', 'Nashville 36.16 -86.78', 'Honolulu 21.31 -157.86', 'Anchorage 61.22 -149.9'],
+    CA: ['Toronto 43.65 -79.38', 'Vancouver 49.28 -123.12', 'Halifax 44.65 -63.57'], IS: ['Reykjav\u00edk 64.15 -21.94'], GB: ['London 51.51 -.13', 'Glasgow 55.86 -4.25', 'Cardiff 51.48 -3.18'], IE: ['Dublin 53.35 -6.26'], PT: ['Lisbon 38.72 -9.14', 'Porto 41.15 -8.61'],
+    ES: ['Madrid 40.42 -3.7', 'Seville 37.39 -5.99', 'Barcelona 41.39 2.17'], FR: ['Paris 48.86 2.35', 'Marseille 43.3 5.37', 'Lille 50.63 3.06'], DE: ['Berlin 52.52 13.4', 'Hamburg 53.55 9.99', 'Munich 48.14 11.58', 'Cologne 50.94 6.96'], IT: ['Rome 41.9 12.5', 'Milan 45.46 9.19', 'Naples 40.85 14.27'],
+    NL: ['Amsterdam 52.37 4.9'], CH: ['Zurich 47.38 8.54'], AT: ['Vienna 48.21 16.37'], PL: ['Warsaw 52.23 21.01', 'Krak\u00f3w 50.06 19.94'], CZ: ['Prague 50.08 14.44'], SE: ['Stockholm 59.33 18.07', 'Gothenburg 57.71 11.97'], NO: ['Oslo 59.91 10.75', 'Troms\u00f8 69.65 18.96'], FI: ['Helsinki 60.17 24.94'], DK: ['Copenhagen 55.68 12.57'],
+    GR: ['Athens 37.98 23.73'], RO: ['Bucharest 44.43 26.1'], UA: ['Kyiv 50.45 30.52', 'Lviv 49.84 24.03'], TR: ['Istanbul 41.01 28.98', 'Ankara 39.93 32.86'], EG: ['Cairo 30.04 31.24'], MA: ['Casablanca 33.57 -7.59'], SN: ['Dakar 14.72 -17.47'], GH: ['Accra 5.6 -.19'], NG: ['Lagos 6.52 3.38'], KE: ['Nairobi -1.29 36.82'], ET: ['Addis Ababa 9.01 38.75'],
+    ZA: ['Cape Town -33.92 18.42', 'Johannesburg -26.2 28.05'], MG: ['Antananarivo -18.88 47.51'], IL: ['Tel Aviv 32.09 34.78'], AE: ['Dubai 25.2 55.27'], GE: ['Tbilisi 41.72 44.83'], KZ: ['Almaty 43.24 76.95'], IN: ['Mumbai 19.08 72.88', 'Delhi 28.61 77.21', 'Chennai 13.08 80.27', 'Kolkata 22.57 88.36'], LK: ['Colombo 6.93 79.86'], NP: ['Kathmandu 27.72 85.32'],
+    TH: ['Bangkok 13.76 100.5'], VN: ['Hanoi 21.03 105.85'], MY: ['Kuala Lumpur 3.14 101.69'], ID: ['Jakarta -6.21 106.85', 'Denpasar -8.65 115.22'], PH: ['Manila 14.6 120.98'], TW: ['Taipei 25.03 121.57'], KR: ['Seoul 37.57 126.98', 'Busan 35.18 129.08'], JP: ['Tokyo 35.68 139.69', 'Osaka 34.69 135.5', 'Sapporo 43.06 141.35', 'Naha 26.21 127.68'], MN: ['Ulaanbaatar 47.89 106.91'],
+    AU: ['Sydney -33.87 151.21', 'Melbourne -37.81 144.96', 'Perth -31.95 115.86', 'Darwin -12.46 130.84', 'Hobart -42.88 147.33'], NZ: ['Auckland -36.85 174.76', 'Dunedin -45.87 170.5'], FJ: ['Suva -18.14 178.44'],
+  }
+  const KINDS = [['Night Line', 'chillout,electronic', 'Chill'], ['Harbor FM', 'folk,indie', 'Folk'], ['Static & Bloom', 'electronic,house', 'House'], ['Old Town Jazz', 'jazz,lounge', 'Jazz'], ['Kite Radio', 'hip hop,hits', 'Beats'], ['The Long Wave', 'ambient', 'Ambient'], ['Corner Shop Pop', 'pop,hits', 'Pop'], ['Copper Rock', 'rock,alternative', 'Rock']]
+  const hex = (number, size) => number.toString(16).padStart(size, '0').slice(-size)
+  const STATIONS = Object.entries(CITIES).flatMap(([countrycode, cities]) => cities.flatMap(words => {
+    const [, state, lat, lng] = /^(.+) (\S+) (\S+)$/.exec(words), start = weigh(state)
+    return Array.from({ length: 2 + start % 3 }, (_, i) => {
+      const [name, tags] = KINDS[(start + i * 3) % KINDS.length], place = weigh(state + i)
+      return {
+        stationuuid: `${hex(place, 8)}-0000-4000-8000-${hex(start, 12)}`, name: `${name} ${state}`, url: `https://radio.example/${place}`, url_resolved: '', favicon: '', countrycode, state, tags, codec: 'MP3', hls: 0,
+        geo_lat: Number(lat) + (place % 100 - 50) / 160, geo_long: Number(lng) + ((place >> 8) % 100 - 50) / 160,
+      }
+    })
+  }))
+  function directory(path, by) {
+    const has = (whole, part) => !part || whole.toLowerCase().includes(part.toLowerCase())
+    if (path.startsWith('stations/byuuid/')) return STATIONS.filter(({ stationuuid }) => path.endsWith(stationuuid))
+    if (path === 'countries') return Object.keys(CITIES).map(iso_3166_1 => ({ iso_3166_1 }))
+    const country = new Intl.DisplayNames('en', { type: 'region' })
+    return STATIONS.filter(({ name, tags, countrycode, geo_lat, geo_long }) => has(name, by.get('name')) && has(tags, by.get('tag')) && has(country.of(countrycode), by.get('country')) && has(countrycode, by.get('countrycode')) &&
+      (by.get('tagList') ?? '').split(',').every(tag => has(tags, tag)) && (!by.get('geo_lat') || Math.hypot(geo_lat - by.get('geo_lat'), geo_long - by.get('geo_long')) * 111e3 < by.get('geo_distance')))
+  }
+  /** Four bars of a made-up song, again and again for about a minute, as a sound file: what this station sends. */
+  const sent = {}
+  const broadcast = async address => {
+    const { id, music } = list[weigh(address) % list.length]
+    return sent[id] ??= await (async () => {
+      const sixteenth = 15 / music.bpm, length = Math.round(64 * sixteenth * 22050), context = new OfflineAudioContext(1, length + 22050, 22050), room = studio(context, context.destination)
+      for (let step = 0; step < 64; step++) playStep(room, music, 128 + step, step * sixteenth)
+      const bars = (await context.startRendering()).getChannelData(0), sound = Float32Array.from({ length: length * 6 }, (_, i) => bars[i % length] + (bars[length + i % length] ?? 0)) // the last notes ring on over the first
+      const file = new DataView(new ArrayBuffer(44 + sound.length * 2))
+      ;[0x52494646, 0, 0x57415645, 0x666d7420].forEach((word, i) => file.setUint32(i * 4, word))
+      file.setUint32(4, 36 + sound.length * 2, true)
+      ;[16, 0, 1 | 1 << 16, 0, 22050, 0, 44100, 0, 2 | 16 << 16].forEach((word, i) => { if (!(i % 2)) file.setUint32(16 + i * 2, word, true) })
+      file.setUint32(36, 0x64617461)
+      file.setUint32(40, sound.length * 2, true)
+      sound.forEach((value, i) => file.setInt16(44 + i * 2, Math.max(-1, Math.min(1, value)) * 32767, true))
+      return URL.createObjectURL(new Blob([file], { type: 'audio/wav' }))
+    })()
+  }
+
   const root = new URL('..', location.href), realFetch = window.fetch.bind(window)
   let version = '0'
   window.fetch = async (address, options = {}) => {
@@ -233,6 +286,8 @@
       await new Promise(done => setTimeout(done, 120)) // about as long as it takes to notice that something loads
       return json(answer(path, JSON.parse(options.body)))
     }
+    const [, asked, by] = /radio-browser\.info\/json\/([^?]*)\?(.*)/.exec(address) ?? []
+    if (asked) return json(directory(asked, new URLSearchParams(by)))
     if (/\/CHANGELOG\.md$/.test(address)) return realFetch(new URL('CHANGELOG.md', root))
     if (/\/releases\?/.test(address)) return json([{ tag_name: `v${version}`, assets: [{ name: `YTM.Tray_${version}_x64-setup.exe` }] }])
     throw new TypeError('The demo stays on this page.')
@@ -242,11 +297,13 @@
 
   const now = Date.now()
   const played = (id, plays) => { const { title, artist, album, length } = byId(id); return { id, title, artist, length, thumb: covers[album], links: [artistLink(artist), albumLink(album)], plays, seconds: plays * 180, like: liked.has(id) ? 'LIKE' : 'INDIFFERENT' } }
+  const dayOf = ago => new Date(now - ago * 864e5).toLocaleDateString('sv')
   const history = [['nightbus', 31], ['lanterns', 24], ['orbit', 19], ['north', 47], ['garden', 12], ['copper', 9], ['hours', 15], ['lowtide', 6]].map(([id, plays]) => played(id, plays))
   if (!isBack) Object.assign(localStorage, {
     trayDark: Number(matchMedia('(prefers-color-scheme: dark)').matches),
     trayRecent: JSON.stringify(history.map(({ plays, ...song }) => song)),
-    trayPlays: JSON.stringify(history.map(({ seconds, ...song }) => song)),
+    trayPlays: JSON.stringify(history.map((song, n) => ({ ...song, days: Object.fromEntries([1 + n % 3, 4 + n, 12 + n, 23].map((ago, i) => [dayOf(ago), [[2, 3, 4, 5][i] + (n * 5 + i * 3) % 4, (2 + (n + i) % 4) * 190]]).sort()) }))),
+    trayCounted: dayOf(90),
     trayStats: JSON.stringify({
       seconds: 151200, together: { Mia: { name: 'Mia', seconds: 11400, songs: 52 }, Theo: { name: 'Theo', seconds: 2700, songs: 12 } },
       days: Object.fromEntries([95, 40, 130, 75, 20, 165, 50].map((minutes, i) => [new Date(now - (6 - i) * 864e5).toLocaleDateString('sv'), minutes * 60])),
@@ -270,7 +327,7 @@
     return script.replace(from, () => to)
   }
   try {
-    const [cargo, room, visual, chess, panel] = await Promise.all(['Cargo.toml', 'src/room.js', 'src/visual.js', 'src/chess.js', 'src/panel.js'].map(read))
+    const [cargo, panel, ...others] = await Promise.all(['Cargo.toml', 'src/panel.js', ...['room', 'sound', 'visual', 'scene', 'radio', 'earth', 'chess'].map(name => `src/${name}.js`)].map(read)) // in the order of src/main.rs
     version = /^version = "(.*)"/m.exec(cargo)[1]
     let script = panel
     script = swap(script, "const HOME = 'https://music.youtube.com/robots.txt'", 'const HOME = location.href')
@@ -289,6 +346,7 @@
         friend.seen = Infinity // still online
       }, 900)
     }
+    let isRecording = false, tuned = 0
     window.tellDemo = (what, value = '') => {
       if (what === 'startup') {
         if (value !== '') kept.demoStartup = String(value)
@@ -297,10 +355,17 @@
       else if (what === 'signout') location.replace(new URL('demo.html?signedout', location.href))
       else if (what === 'signin') location.replace(new URL('demo.html', location.href))
       else if (what === 'drag') drag()
+      else if (what === 'tune') {
+        const asked = new URLSearchParams(value), id = tuned = Number(asked.get('id'))
+        broadcast(asked.get('url')).then(address => { if (id === tuned) window.panel.radio(id, 'ready', { address }) })
+      } else if (what === 'record') {
+        isRecording = value.includes('on=1')
+        window.panel.radio(0, isRecording ? 'recording' : 'saved', isRecording ? { on: true } : { file: 'a sound file', folder: 'your Music folder, in the app. This demo keeps nothing', seconds: 0 })
+      } else if (what === 'resize') resize(value)
       else system(what, value)
     }
     const element = create('script')
-    element.textContent = `{ const VERSION = '${version}';\n${room}${visual}${chess}${script}}`
+    element.textContent = `{ const VERSION = '${version}';\n${others.join('\n')}${script}}`
     document.head.append(element)
     if (!window.panel) throw new Error('src/panel.js did not start')
     // Made-up friends, who are always online and never answer.
@@ -310,6 +375,19 @@
     return host?.failed()
   }
 
+  /** The compact player grows and shrinks with the edge that the mouse holds. */
+  function resize(edges) {
+    if (!host?.sized) return
+    const [fromX, fromY] = onPage(pointer), { width, height } = frameElement.getBoundingClientRect(), start = Number(localStorage.trayCompactZoom), stop = new AbortController()
+    addEventListener('pointermove', event => {
+      if (!event.buttons) return stop.abort()
+      const [x, y] = onPage(event), wide = (edges & 2 ? x - fromX : edges & 1 ? fromX - x : 0) / width, high = (edges & 8 ? y - fromY : edges & 4 ? fromY - y : 0) / height
+      const zoom = Math.round(Math.max(60, Math.min(250, start * (1 + (Math.abs(wide) > Math.abs(high) ? wide : high)))))
+      host.sized(zoom)
+      panel.resized(zoom)
+    }, { signal: stop.signal })
+    addEventListener('pointerup', () => stop.abort(), { signal: stop.signal })
+  }
   /** The window follows the mouse until it is let go. */
   let pointer
   const onPage = event => { // where the mouse is on the page around this frame, which may show it smaller
@@ -382,12 +460,23 @@
       if ((localStorage.traySquare === '1') !== isSquare) $('square').click()
     },
     look: (dark, crystal) => set({ trayDark: Number(dark), trayStyle: Number(crystal) }),
+    scene: effect => set({ trayScene: effect }),
     strip: style => set({ trayStripStyle: style }),
     view(name) {
       inside.setCompact(false)
       if (name === 'library') inside.library()
-      if (name === 'search') {
+      if (name === 'radio' || name === 'jazz') $('radio').click()
+      if (name === 'jazz') {
+        $('query').value = 'jazz'
+        $('find').requestSubmit()
+      }
+      if (name === 'grid') {
+        localStorage.trayGrid = 1
         inside.show('browse')
+        $('recent').click()
+      }
+      if (name === 'search') {
+        inside.library()
         $('query').value = 'harbor'
         $('find').requestSubmit()
       }

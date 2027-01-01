@@ -33,14 +33,15 @@ impl Screen {
         (MARGIN * self.scale) as i32
     }
 
-    /// The zoom that the user wants, or less if a window of this logical height has no room for it on this screen.
-    pub fn zoom(&self, wanted: f64, height: f64) -> f64 {
-        wanted.min((self.height - 2 * self.margin()) as f64 / (LOWEST.min(height) * self.scale)).max(0.5)
+    /// The zoom that the user wants, or less if a window of this logical size has no room for it on this screen.
+    pub fn zoom(&self, wanted: f64, (width, height): (f64, f64)) -> f64 {
+        let room = |length: i32, needed: f64| (length - 2 * self.margin()) as f64 / (needed * self.scale);
+        wanted.min(room(self.height, LOWEST.min(height))).min(room(self.width, width)).max(0.5)
     }
 
     /// Width and height of a window with this logical size.
     pub fn fit(&self, (width, height): (f64, f64), zoom: f64) -> (i32, i32) {
-        let scale = self.scale * self.zoom(zoom, height);
+        let scale = self.scale * self.zoom(zoom, (width, height));
         ((width * scale).round() as i32, ((height * scale).round() as i32).min(self.height - 2 * self.margin()))
     }
 
@@ -69,10 +70,78 @@ impl Screen {
         corner ^ if passed(home.0, other.0, place.0) { LEFT } else { 0 } ^ if passed(home.1, other.1, place.1) { TOP } else { 0 }
     }
 
+    /// Place and size of a window of this logical size at zoom 1, while `grip` is pulled to another zoom.
+    /// It goes no further off the screen than it already was.
+    pub fn resized(&self, grip: Grip, (width, height): (f64, f64), zoom: f64) -> ((i32, i32), (i32, i32)) {
+        let size = ((width * self.scale * zoom).round() as i32, (height * self.scale * zoom).round() as i32);
+        let place = (grip.place.0 + if grip.fixed & LEFT > 0 { 0 } else { grip.size.0 - size.0 }, grip.place.1 + if grip.fixed & TOP > 0 { 0 } else { grip.size.1 - size.1 });
+        let (x, y) = (self.x.min(grip.place.0), self.y.min(grip.place.1));
+        let (right, bottom) = ((self.x + self.width).max(grip.place.0 + grip.size.0), (self.y + self.height).max(grip.place.1 + grip.size.1));
+        (Screen { x, y, width: right - x, height: bottom - y, ..*self }.keep(place, size), size)
+    }
+
     /// The corner that is closest to this point.
     pub fn closest(&self, x: i32, y: i32) -> Corner {
         (if x < self.x + self.width / 2 { LEFT } else { 0 }) | if y < self.y + self.height / 2 { TOP } else { 0 }
     }
+}
+
+/// The edges by which a window can be pulled, as the page counts them.
+const LEFT_EDGE: u8 = 1;
+const RIGHT_EDGE: u8 = 2;
+const TOP_EDGE: u8 = 4;
+const BOTTOM_EDGE: u8 = 8;
+
+/// A window that the user pulls by an edge or a corner, as it was at the start.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Grip {
+    edges: u8,
+    mouse: (i32, i32),
+    place: (i32, i32),
+    size: (i32, i32),
+    zoom: f64,
+    /// The corner that stays where it is.
+    fixed: Corner,
+}
+
+impl Grip {
+    /// `corner` is the one that stays in the direction in which nobody pulls. None if the edges make no sense.
+    pub fn new(edges: u8, mouse: (i32, i32), place: (i32, i32), size: (i32, i32), zoom: f64, corner: Corner) -> Option<Self> {
+        let side = |less, more, bit| match (edges & less > 0, edges & more > 0) {
+            (true, false) => Some(0),
+            (false, true) => Some(bit),
+            (false, false) => Some(corner & bit),
+            _ => None,
+        };
+        let fixed = side(LEFT_EDGE, RIGHT_EDGE, LEFT)? | side(TOP_EDGE, BOTTOM_EDGE, TOP)?;
+        ((1..16).contains(&edges) && size.0 > 0 && size.1 > 0).then_some(Grip { edges, mouse, place, size, zoom, fixed })
+    }
+
+    /// The zoom with the mouse here, for a window of this logical size. It keeps its proportions, so a corner follows the
+    /// mouse along the window's diagonal. Without the jumps of taking whichever direction has the larger change.
+    pub fn zoom(&self, mouse: (i32, i32), screen: &Screen, size: (f64, f64)) -> f64 {
+        if mouse == self.mouse {
+            return self.zoom;
+        }
+        let pulled = |less, more, from: i32, to: i32, length: i32| {
+            let way = if self.edges & less > 0 { from - to } else { to - from };
+            if self.edges & (less | more) > 0 { (f64::from(way), f64::from(length)) } else { (0.0, 0.0) }
+        };
+        let (across, width) = pulled(LEFT_EDGE, RIGHT_EDGE, self.mouse.0, mouse.0, self.size.0);
+        let (down, height) = pulled(TOP_EDGE, BOTTOM_EDGE, self.mouse.1, mouse.1, self.size.1);
+        let zoom = snapped(self.zoom * (1.0 + (across * width + down * height) / (width * width + height * height)));
+        let room = |screen_length: i32, length: f64| f64::from(screen_length - 2 * screen.margin()) / (length * screen.scale);
+        zoom.min(room(screen.width, size.0)).min(room(screen.height, size.1)).clamp(0.6, 2.5)
+    }
+}
+
+/// Round numbers hold a zoom that comes close, and let go of it softly.
+fn snapped(zoom: f64) -> f64 {
+    const HOLDS: f64 = 0.015; // as far as it is exactly the round number
+    const ENDS: f64 = 0.03; // from here on it doesn't change anything
+    let Some(round) = [0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0].into_iter().find(|round| (zoom - round).abs() < ENDS) else { return zoom };
+    let away = zoom - round;
+    round + away.signum() * ((away.abs() - HOLDS).max(0.0) * ENDS / (ENDS - HOLDS))
 }
 
 /// How far a window still is from its corner after this many seconds, if it was `distance` away: it swings past it by
@@ -120,6 +189,8 @@ mod tests {
         assert_eq!(Screen { height: 1008, scale: 1.5, ..MAIN }.fit(COMPACT, 2.0), (1092, 540)); // the low one has more room
         let low = Screen { height: 500, ..MAIN };
         assert!(low.fit(PANEL, 1.0).1 <= 500 - 24);
+        assert_eq!(Screen { width: 1080, height: 1872, scale: 1.25, ..MAIN }.fit(COMPACT, 2.5), (1050, 519)); // on its side
+        assert_eq!(Screen { width: 1080, height: 1872, scale: 1.25, ..MAIN }.fit((320.0, 320.0), 2.5), (1000, 1000));
     }
 
     #[test]
@@ -153,6 +224,63 @@ mod tests {
         assert_eq!(MAIN.keep((1500, 250), (546, 1008)), (1374, 24));
         assert_eq!(MAIN.keep((100, 20), (546, 1008)), (100, 20));
         assert_eq!(LEFT_ONE.keep((-3000, -900), (546, 270)), (-2560, -200));
+    }
+
+    #[test]
+    fn follows_the_mouse_while_it_is_resized() {
+        let (place, size) = (MAIN.spot(0, (364, 180)), (364, 180)); // at the bottom right: 1544, 840
+        let pull = |edges, across, down| {
+            let grip = Grip::new(edges, (500, 500), place, size, 1.0, 0).unwrap();
+            let zoom = grip.zoom((500 + across, 500 + down), &MAIN, COMPACT);
+            (zoom, MAIN.resized(grip, COMPACT, zoom))
+        };
+        assert_eq!(pull(LEFT_EDGE, 0, 90), (1.0, (place, size))); // only its own direction counts
+        let (zoom, (at, now)) = pull(LEFT_EDGE, -150, 0);
+        assert!((zoom - 514.0 / 364.0).abs() < 0.001);
+        assert_eq!((at.0 + now.0, at.1 + now.1), (1908, 1020)); // the other corner stays
+        assert_eq!(now.0, 514);
+        let (_, (at, now)) = pull(TOP_EDGE, 7, -117);
+        assert_eq!((at.1, now.1, at.0 + now.0), (840 - 117, 180 + 117, 1908));
+        // A corner follows the mouse exactly along the diagonal.
+        assert_eq!(pull(LEFT_EDGE | TOP_EDGE, -364, -180), (2.0, ((1180, 660), (728, 360))));
+        // The right edge, with only the margin left to grow: the window moves away from the edge of the screen.
+        let (_, (at, now)) = pull(RIGHT_EDGE, 200, 0);
+        assert_eq!((at.0 + now.0, now.0), (1920, 564));
+        assert_eq!(pull(LEFT_EDGE, 900, 0).0, 0.6);
+        assert_eq!(pull(LEFT_EDGE, -900, 0).0, 2.5);
+        // A detached one stays at its top left, wherever its corner is.
+        let grip = Grip::new(RIGHT_EDGE, (0, 0), (100, 50), (455, 225), 1.25, LEFT | TOP).unwrap();
+        let zoom = grip.zoom((91, 999), &MAIN, COMPACT);
+        assert_eq!((zoom, MAIN.resized(grip, COMPACT, zoom)), (1.5, ((100, 50), (546, 270))));
+        assert_eq!(grip.zoom((0, 0), &MAIN, COMPACT), 1.25);
+        // No bigger than the screen, and a circle stays one.
+        let low = Screen { height: 500, ..MAIN };
+        let zoom = grip.zoom((5000, 0), &low, (320.0, 320.0));
+        let (_, now) = low.resized(grip, (320.0, 320.0), zoom);
+        assert!(now.0 == now.1 && now.1 == 500 - 24, "{now:?}");
+        for bad in [0, 3, 12, 15, 16, 255] {
+            assert_eq!(Grip::new(bad, (0, 0), (0, 0), (1, 1), 1.0, 0), None);
+        }
+    }
+
+    #[test]
+    fn a_window_partly_off_the_screen_stays_there_while_it_is_resized() {
+        for (edges, place, way, fixed) in [(LEFT_EDGE, (1700, 400), (-6, 0), (2064, 400)), (LEFT_EDGE, (1700, 400), (18, 0), (2064, 400)), (RIGHT_EDGE, (-150, 400), (18, 0), (-150, 400)), (TOP_EDGE, (800, 950), (0, -12), (800, 1130))] {
+            let grip = Grip::new(edges, (0, 0), place, (364, 180), 1.0, LEFT | TOP).unwrap();
+            let zoom = grip.zoom(way, &MAIN, COMPACT);
+            let (at, now) = MAIN.resized(grip, COMPACT, zoom);
+            assert_ne!(now, (364, 180));
+            assert_eq!((at.0 + if edges == LEFT_EDGE { now.0 } else { 0 }, at.1 + if edges == TOP_EDGE { now.1 } else { 0 }), fixed);
+        }
+    }
+
+    #[test]
+    fn round_numbers_hold_the_zoom() {
+        assert_eq!([0.74, 1.01, 1.99, 1.25].map(snapped), [0.75, 1.0, 2.0, 1.25]);
+        assert_eq!([0.6, 0.8, 1.05, 2.3].map(snapped), [0.6, 0.8, 1.05, 2.3]);
+        // Always onwards, without a jump.
+        let way: Vec<_> = (600..2500).map(|zoom| snapped(f64::from(zoom) / 1000.0)).collect();
+        assert!(way.windows(2).all(|two| two[1] >= two[0] && two[1] - two[0] < 0.0035));
     }
 
     #[test]

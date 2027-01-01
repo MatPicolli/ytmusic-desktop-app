@@ -2,6 +2,23 @@
 
 The app shows this list under Settings, What's new, and in the question about a new version. Keep the form: `## version (date)`, then one `- ` for each change.
 
+## 0.9.3 (Jan 1, 2027)
+
+- Live radio from all over the world, behind the new button with the radio. Turn the globe and press a dot, or choose a country, a genre or a theme. The search field looks only for stations there. Press the heart of a station to keep it: it gets its own color on the globe. Recent has the last ones you heard.
+- Record the radio with the red button. The file goes to the folder "YTM Tray" in your Music folder, with the name of the station, the date and the time.
+- Radio works with Listen together, and friends see which station you listen to. Both need this version for that.
+- Six more visualizers: Rain, Galaxy, Kaleidoscope, Warp, Classic and Ribbons. The Globe answers to bass and treble on their own, and its cloud moves and changes more.
+- All visualizers have the same color modes, one style flows into the next in a way you can choose, and Settings has the reaction to bass and to treble.
+- Something can move behind the whole window, in every style: Fluid, Rain on glass with lightning, or River ripples. It answers to play, pause and skip, and to moving the window. It starts switched off: see Background in Settings.
+- The volume button opens a small window with the volume, an equalizer, and a boost up to 300 % once you allow it in Settings. Each start goes back to 100 % at most.
+- Lists of songs, playlists and albums can show as a grid of covers: the button next to the pin.
+- Drag an edge or a corner of the compact player to make it smaller or larger.
+- Top songs shows how often you played each song and for how long, for the last 7 days, the last 30 days or all time. The days count from this version on.
+- Songs that someone added to the queue carry their name. Settings can hide it.
+- The wave in the lounge follows the song that plays. It was random before.
+- Settings has Reduce motion, the pictures per second, and a switch that stops everything that moves while you use another window.
+- The buttons around the CD sit in the middle of its rim.
+
 ## 0.9.2 (Dec 30, 2026)
 
 - A new visualizer, Globe: a wire globe where each area answers to its own part of the sound and sends rings over the surface. Behind it, a cloud moves with the bass. Its many colors keep changing. Click the visualizer until it comes up, or choose it in Settings.

@@ -90,7 +90,7 @@ pub enum Action {
     Toggle,
     Next,
     Open,
-    /// Points to add to the volume, which goes from 0 to 100.
+    /// Points to add to the volume, which goes from 0 to 100, or to 300 with a boost.
     Volume(i32),
 }
 
@@ -619,17 +619,20 @@ fn edge(x: i32, y: i32, width: i32, height: i32, radius: f32) -> f32 {
 fn popup_pixel(x: i32, y: i32, width: i32, height: i32, scale: f32, light: bool, text: u32) -> u32 {
     let alpha = (0.5 - edge(x, y, width, height, VOLUME_BOX * scale / 2.0)).clamp(0.0, 1.0);
     let [back, empty, full] = if light { [243.0, 200.0, 28.0] } else { [44.0, 90.0, 255.0] };
-    let (mut ink, mut covered) = (full, text as f32 / 255.0);
+    let (mut ink, mut covered) = ([full; 3], text as f32 / 255.0);
     if SHOW_VOLUME.get() {
         let (margin, thick) = ((12.0 * scale) as i32, (4.0 * scale).round() as i32);
         let length = width - 2 * margin;
         covered = (0.5 - edge(x - margin, y - (height - thick) / 2, length, thick, thick as f32 / 2.0)).clamp(0.0, 1.0);
-        if x - margin >= length * VOLUME.get() / 100 {
-            ink = empty;
+        let reaches = |percent| x - margin < length * percent / 100;
+        // What is above 100 starts again from the left, in the color of the panel's own bar.
+        if reaches((VOLUME.get() - 100) / 2) {
+            ink = if light { [184.0, 106.0, 0.0] } else { [255.0, 176.0, 46.0] };
+        } else if !reaches(VOLUME.get()) {
+            ink = [empty; 3];
         }
     }
-    let grey = ((back + (ink - back) * covered) * alpha) as u32;
-    ((alpha * 255.0) as u32) << 24 | grey * 0x010101
+    ink.iter().fold((alpha * 255.0) as u32, |pixel, ink| pixel << 8 | ((back + (ink - back) * covered) * alpha) as u32)
 }
 
 /// Like `edge`, for the box together with its tab, which is left of 0.
@@ -967,6 +970,20 @@ mod tests {
         assert_eq!(pill_pixel(colors, 0.0, 0.5), 0x8040_0000); // Windows wants the colors already dimmed
         assert_eq!(pill_pixel(colors, 1.0, 0.0), 0);
         assert_eq!([sign(0, 0, 22), sign(11, 11, 22), sign(1, 11, 22)], [0.0, 0.0, 1.0]); // outside, the symbol, the rim
+    }
+
+    #[test]
+    fn shows_a_boost_in_the_volume_bar() {
+        let bar = |volume| {
+            VOLUME.set(volume);
+            SHOW_VOLUME.set(true);
+            [20, 45, 60, 90].map(|x| popup_pixel(x, 15, 112, 30, 1.0, false, 0))
+        };
+        let (empty, full, over) = (0xFF5A_5A5A, 0xFFFF_FFFF, 0xFFFF_B02E);
+        assert_eq!(bar(50), [full, full, empty, empty]);
+        assert_eq!(bar(100), [full; 4]);
+        assert_eq!(bar(200), [over, over, full, full]);
+        assert_eq!(bar(300), [over; 4]);
     }
 
     #[test]
