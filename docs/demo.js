@@ -5,6 +5,7 @@
   const host = window === parent ? undefined : parent.desktop // what stands in for Windows
   const system = (what, value = '') => host?.told(what, String(value))
   const isSignedOut = location.search === '?signedout'
+  if (host) window.layoutsLeftOut = ['bar', 'full'] // layouts that the window in that page can't have
 
   // ---------- the browser around the app ----------
 
@@ -288,6 +289,7 @@
     }
     const [, asked, by] = /radio-browser\.info\/json\/([^?]*)\?(.*)/.exec(address) ?? []
     if (asked) return json(directory(asked, new URLSearchParams(by)))
+    if (address === '/generate_204' && !window.CUT) return new Response(null, { status: 204 })
     if (/\/CHANGELOG\.md$/.test(address)) return realFetch(new URL('CHANGELOG.md', root))
     if (/\/releases\?/.test(address)) return json([{ tag_name: `v${version}`, assets: [{ name: `YTM.Tray_${version}_x64-setup.exe` }] }])
     throw new TypeError('The demo stays on this page.')
@@ -312,6 +314,10 @@
       ['Mia', 'For the last train home', 'Best with the window seat', true, 'nightbus', 'platform', 'hours', 'orbit', 'north'],
       ['Theo', 'Songs to paint a wall to', '', false, 'garden', 'bloom', 'parade', 'copper', 'switchboard', 'lowtide'],
     ].map(([from, name, words, isNew, ...ids], i) => ({ id: `gift${i}`, from, by: from, name, words, isNew, at: now - i * 5 * 864e5, songs: ids.map(id => played(id, 1)) }))),
+    trayMedals: JSON.stringify({ // a good mix of medals, without a message about them at the start
+      began: now, title: 'week', emblem: 'hours10', n: { 'visual.style': 11, 'scene.meteor': 13, 'ambient.seconds': 21000, 'game.pool.balls': 22, 'coin.flip': 17, 'game.mines.noguess': 2, 'game.one.win': 3 },
+      got: Object.fromEntries(['hours10', 'week', 'stuck', 'together1', 'friend', 'styles5', 'quiet1', 'five', 'win', 'lose', 'mate1', 'patience', 'general', 'run5', 'boom', 'horse'].map((id, i) => [id, now - (i * 5 + 2) * 864e5])),
+    }),
     trayRest: 3, // seconds until the mini-player shows the song: 5 in the app
     ...(matchMedia('(hover: none)').matches || parent.innerWidth < 1000) && { trayFade: 0 }, // without a mouse, the compact player would always stay faint
   })
@@ -327,18 +333,19 @@
     return script.replace(from, () => to)
   }
   try {
-    const [cargo, panel, ...others] = await Promise.all(['Cargo.toml', 'src/panel.js', ...['room', 'sound', 'visual', 'scene', 'radio', 'earth', 'chess'].map(name => `src/${name}.js`)].map(read)) // in the order of src/main.rs
+    const [cargo, panel, ...others] = await Promise.all(['Cargo.toml', 'src/panel.js', ...['kit', 'room', 'sound', 'visual3d', 'visual', 'sky', 'scene', 'radio', 'earth', 'chess', 'bubbles', 'colors', 'keys', 'hud', 'layouts', 'listen', 'ambient', 'files', 'books', 'social', 'badges', 'games', 'gamechess', 'gamecards', 'gamepool', 'gamemines', 'gamedice'].map(name => `src/${name}.js`)].map(read)) // in the order of src/main.rs
     version = /^version = "(.*)"/m.exec(cargo)[1]
     let script = panel
     script = swap(script, "const HOME = 'https://music.youtube.com/robots.txt'", 'const HOME = location.href')
     script = swap(script, 'if (window !== top) return hear()', '')
-    script = swap(script, '{ location.href = `ytmtray:${what},${value}` }', '{ tellDemo(what, value) }')
+    script = swap(script, '{ location.href = `ytmtray:${what},${value}#${KEY}` }', '{ tellDemo(what, value) }')
     script = swap(script, 'if (link) return openLink(link)', "if (link) return note('Links work in the app. This demo only has a few made-up songs.')")
     script = swap(script, 'const tell = (friend, message) => ', 'const tell = (friend, message) => heardByFriend(friend, message) ?? ')
     script = script.replaceAll('location.href = SIGN_IN', "tellDemo('signin')")
     script = script.replaceAll("'Nothing found.'", "'Nothing found. This demo only has a few made-up songs, try \"harbor\". The app searches all of YouTube Music.'")
+    script = swap(script, 'const app = {', 'const app = window.app = {') // for index.html and for tests
     script = swap(script, 'window.panel = {', `window.panel = {
-      inside: { onFriendMessage, profile: (...all) => profile(...all), show: (...all) => show(...all), library: () => library(), setCompact: on => setCompact(on), applyOptions: () => applyOptions(), redrawVisual: () => redrawVisual(), isPlaying: () => isPlaying(), isCompact: () => compact, meet: (...all) => { friends.push(...all.map(friend => ({ seen: Infinity, version: VERSION, ...friend }))); drawFriends() }, newVisual, STYLES, PALETTES, SPECTRUM },`)
+      inside: { onFriendMessage, profile: (...all) => profile(...all), show: (...all) => show(...all), library: () => library(), setCompact: on => setCompact(on), applyOptions: () => applyOptions(), redrawVisual: () => redrawVisual(), isPlaying: () => isPlaying(), isCompact: () => compact, meet: (...all) => { friends.push(...all.map(friend => ({ seen: Infinity, version: VERSION, ...friend }))); drawFriends() }, newVisual, STYLES, PALETTES, SPECTRUM, OWN_COLORS },`)
     // The made-up friends get the playlists that are sent to them.
     window.heardByFriend = (friend, message) => {
       if (message.type === 'list') setTimeout(() => {
@@ -365,11 +372,11 @@
       else system(what, value)
     }
     const element = create('script')
-    element.textContent = `{ const VERSION = '${version}';\n${others.join('\n')}${script}}`
+    element.textContent = `{ const VERSION = '${version}', KEY = '';\n${others.join('\n')}${script}}`
     document.head.append(element)
     if (!window.panel) throw new Error('src/panel.js did not start')
     // Made-up friends, who are always online and never answer.
-    window.panel.inside.meet(...[['Mia', 'orbit', true], ['Theo', 'garden', true], ['Sam', 'ferry', false]].map(([name, id, playing]) => ({ id: name, name, channel: name, track: played(id, 1), playing })))
+    window.panel.inside.meet(...[['Mia', 'orbit', true], ['Theo', 'garden', true], ['Sam', 'ferry', false]].map(([name, id, playing]) => ({ id: name, name, channel: name, track: played(id, 1), playing, medals: { Mia: { title: 'dial', emblem: 'dial' }, Sam: { emblem: 'field' } }[name] })))
   } catch (error) {
     console.error(error)
     return host?.failed()
@@ -430,9 +437,10 @@
     Object.assign(localStorage, values)
     inside.applyOptions()
   }
+  const { app } = window, GAMES = { chess: 'solo', pool: 'solo', one: 'solo', solitaire: 'solo', mines: 'solo', general: 'solo' } // all alone: nobody can join here
   const demo = {
     panel, setClosed,
-    newVisual: inside.newVisual, STYLES: inside.STYLES, PALETTES: inside.PALETTES, SPECTRUM: inside.SPECTRUM,
+    newVisual: inside.newVisual, STYLES: inside.STYLES, PALETTES: inside.PALETTES, SPECTRUM: inside.SPECTRUM, OWN_COLORS: inside.OWN_COLORS,
     isPlaying: inside.isPlaying,
     isCompact: inside.isCompact,
     option: name => localStorage[name],
@@ -485,6 +493,10 @@
         inside.show('player')
         if ($('words').hidden) $('lyrics').click()
       }
+      if (name === 'games') app.openPage('Games')
+      if (GAMES[name]) app.games.start(name, GAMES[name])
+      if (name === 'ambient') app.openPage('Ambient')
+      if (name === 'medals') app.openPage('Achievements')
       if (name === 'profile') inside.profile('You')
       if (name === 'together') inside.profile('Friends', 'My friends')
       if (name === 'gifts') inside.profile('Friends', 'Created for you by your friends')

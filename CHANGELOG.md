@@ -2,6 +2,29 @@
 
 The app shows this list under Settings, What's new, and in the question about a new version. Keep the form: `## version (date)`, then one `- ` for each change.
 
+## 0.9.9-9 (Jan 1, 2027)
+
+- Games, behind the new button with the gamepad: Chess, Pool (8-ball, 9-ball, 10-ball and straight pool), ONE, Solitaire and Spider, Minesweeper, General with five dice, and a coin to flip. Play alone, two at this PC, or with the friend in your room, while the music goes on. Matches are saved with each move and go on after a restart.
+- Ambient sounds, behind the button with the leaf: 16 of them, from rain and a fireplace to birds and wind chimes, all made by the app itself. Mix them with sliders, save your mixes, let a bell ring every hour, and hear them with the music or alone.
+- Your own music files: switch on "Files on this PC" in Settings, and drop MP3, FLAC, WAV, OGG, M4A, AAC or OPUS files on the window. They play without internet too. In a room, your friend can hear them if you both allow it: the sound then goes straight from PC to PC, encrypted.
+- Audiobooks: switch them on in Settings, and mark a song, a video or a file as one. It goes on where you stopped, with bookmarks and a speed from 0.75 to 2.
+- New layouts: a slim bar that you can put anywhere, lying or standing, the whole screen, and the library in a window of its own beside the player. Hold the button for the compact player to choose one, or open Settings, Appearance.
+- Backgrounds: snow, a night sky and fractals are new. Rain can have its own color, thickness and angle, and you choose what sets off the lightning. They can follow the length of the song, and pass in front of the cover.
+- Visualizers: Galaxy 3D, Collision, Chladni plate and Timbre space are new. Hold the mouse on the picture to see all 18 at once, or let them change by themselves. Every drop in Rain now follows its own part of the sound.
+- Profile is called Social now. Send emoji, animated stickers, effects and your own pictures that float over your friend's window. With a free key from GIPHY you can search for GIFs too. GIFs from others stay hidden until you allow them.
+- In a room, each of you can switch the shared music and the shared ambient sounds on and off. Songs that someone added carry a small figure in their color. A room survives a short break in the network and a restart of the app.
+- The queue has a menu to remix, shuffle, reverse or clear it. "Play next" puts a song right after this one, "Add to queue" at the end. Settings can keep the queue when you click a song.
+- Hold or drag a song to drop it into a playlist. Related music shows similar songs without playing anything. A pasted link shows the song and lets you choose what to do with it.
+- A sleep timer, buttons to jump 10 seconds, your top 100 artists, and a switch that leaves out what you played lately in mixes and radios.
+- Choose how one cover changes into the next: slide, fade, morph, flip, or nothing.
+- Every action can have its own key or mouse button, under "Keys and mouse" in Settings. Press ? to see them all.
+- A new color picker with exact values and your saved colors, eight mouse pointers, groups in Settings that start folded, with icons at the top that jump to each one, and a display for pictures per second and memory.
+- Achievements: 70 medals, ten of them secret, some with a title to wear or a new look for the games.
+- Signing out now clears everything that is kept about what you heard, and the room you were in.
+- The visualizer's "Theme color" is called "Highlight color" now, like in the settings. The Globe needs less processor time.
+- When both of you press next at the same moment, only one song is skipped. If the other person clears the queue, you can undo it.
+- Without internet, the song waits and goes on by itself when it is back, instead of skipping through the queue.
+
 ## 0.9.3 (Jan 1, 2027)
 
 - Live radio from all over the world, behind the new button with the radio. Turn the globe and press a dot, or choose a country, a genre or a theme. The search field looks only for stations there. Press the heart of a station to keep it: it gets its own color on the globe. Recent has the last ones you heard.

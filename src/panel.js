@@ -1,6 +1,6 @@
 // The whole interface. It replaces music.youtube.com/robots.txt, an almost empty page on YouTube Music's own
 // address, so library requests carry the user's normal login and no cookie ever leaves the webview.
-(() => {
+;(() => { // the file before this one may end without a semicolon
   const HOME = 'https://music.youtube.com/robots.txt'
   if (window !== top) return hear()
   if (location.href !== HOME) {
@@ -16,6 +16,7 @@
   const icon = (path, extra = '') => `<svg viewBox="0 0 24 24" aria-hidden="true" ${extra}><path d="${path}"/></svg>`
   const LINE = 'class="line"'
   const ICONS = {
+    home: icon('M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z', LINE),
     close: icon('M6 6l12 12M18 6L6 18', LINE),
     back: icon('M15 5l-7 7 7 7', LINE),
     ahead: icon('M9 5l7 7-7 7', LINE),
@@ -62,6 +63,7 @@
     rows: icon('M4 6h16M4 12h16M4 18h16', LINE),
     repeat: icon('M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5', LINE),
   }
+  for (const [name, path] of Object.entries(MORE.icons)) ICONS[name] = Array.isArray(path) ? icon(path[0]) : icon(path, LINE)
   /** A piece of the Chess style, which has them in place of some icons, as a CSS picture. */
   const mask = piece => `url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="${PIECES[piece]}"/></svg>')`
   const FPS = [15, 30, 60]
@@ -70,6 +72,7 @@
   // Those with only a name have a field of their own, in ownFields.
   const SETTINGS = {
     Appearance: {
+      trayLayout: ['Layout'], // its field is in layouts.js
       trayDark: ['Dark theme', 0],
       trayStyle: ['Style', 0, ['Standard', 'Crystal', 'Chess']],
       trayGlass: ['See-through background', 0],
@@ -78,15 +81,10 @@
       trayZoom: ['Enlarge covers under the mouse', 1],
       trayGrid: ['Show lists as a grid of covers', 0],
       trayBadges: ['Mark songs that someone added', 1],
+      trayFigurePlace: ['Place of the figure', 0, ['Left of the title', 'Right of the title']],
     },
     Background: {
-      trayScene: ['Effect', 0, SCENES],
-      trayWeather: ['Weather', 0, WEATHERS],
-      traySceneStrength: ['Strength (%)', 50, 10, 100],
-      traySceneSpeed: ['Speed (%)', 100, 25, 300],
-      traySceneMove: ['React to moving the window', 1],
-      trayFlashes: ['Lightning', 1],
-      trayBassFlashes: ['Lightning on strong bass', 0],
+      trayScene: ['Effect', 0, SCENES], // the others are in scene.js
     },
     Motion: {
       trayCalm: ['Reduce motion', 0],
@@ -95,6 +93,7 @@
     },
     Sound: {
       trayBoost: ['Volume boost up to 300 %', 0],
+      traySounds: ['Volume of the alerts', 40, 0, 100],
     },
     Hub: {
       trayLounge: ['Listen together', 1],
@@ -120,21 +119,19 @@
       traySpeed: ['Speed of the song name', 60, 20, 300],
       trayStep: ['Volume step of the mouse wheel', 5, 1, 50],
     },
-    'Previous and next buttons': {
-      trayTips: ['Show the song they lead to', 1],
-      trayTipRest: ['Wait before it shows (milliseconds)', 500, 0, 5000],
-    },
     Visualizer: {
       trayVisualStyle: ['Style', 0, STYLES],
-      trayVisualColors: ['Colors', 0, Object.keys(PALETTES)],
+      ...MORE_OF_STYLE, // in visual.js
+      trayVisualColors: ['Which colors', 0, Object.keys(PALETTES)],
       trayVisualOwn: ['My colors'],
-      trayVisualChange: ['Color mode', 0, CHANGES],
-      trayVisualSpeed: ['Speed of the colors (%)', 100, 10, 1000],
+      trayVisualChange: ['What the colors do', 0, CHANGES],
+      trayVisualSpeed: ['How fast they do it (%)', 100, 10, 1000],
       trayVisualGain: ['Reaction to the music (%)', 100, 20, 300],
       trayVisualBass: ['Reaction to bass (%)', 100, 20, 300],
       trayVisualTreble: ['Reaction to treble (%)', 100, 20, 300],
       trayVisualMorph: ['From one style to the next', 2, MORPHS],
       trayVisualMorphTime: ['Length of the change (milliseconds)', 900, 200, 4000],
+      ...CYCLE_SETTINGS,
       trayVisualPixel: ['Pixel size', 3, 1, 12],
       trayVisualGlow: ['Leave trails', 1],
     },
@@ -145,13 +142,12 @@
     Radio: {
       trayRecordings: ['Recordings'],
     },
-    'Alert sounds': {
-      traySounds: ['Volume', 40, 0, 100],
-    },
-    'Startup and shortcut': {
+    Startup: {
       trayStartup: ['Start with Windows'],
-      trayHotkey: ['Keyboard shortcut', 0],
-      trayKeys: ['Keys'],
+    },
+    'Keys and mouse': { // the list of all keys is in keys.js
+      trayHotkey: ['Open and close the window from any program', 0],
+      trayKeys: ['With these keys'],
     },
   }
   // What the names of the groups and settings leave open.
@@ -159,11 +155,8 @@
     trayStyle: 'Crystal looks like glass, Chess like a board. Each is light or dark',
     trayGlass: 'Blurs what is behind the window',
     trayScale: 'As far as your screen has room',
-    trayBadges: 'In the queue, with the name of who added it',
+    trayBadges: 'In the queue, with a small figure of who added it, in their color',
     Background: 'Moves softly behind everything, in every style.',
-    traySceneMove: 'Clouds lag behind, drops tilt, and waves come from the edge',
-    trayFlashes: 'Soft and far away. Never with Reduce motion',
-    trayBassFlashes: 'Every few seconds at most',
     Motion: 'For calmer windows, and to save power. Nothing is drawn while the window is closed.',
     trayCalm: 'Stops the background and most movements. The visualizer stays',
     trayFps: 'For the visualizer and the background. Fewer need less power',
@@ -190,22 +183,19 @@
     trayRest: 'After the mouse leaves, until it comes or moves',
     traySpeed: 'Higher is faster',
     trayStep: 'For turning the wheel over the mini-player',
-    'Previous and next buttons': 'When the mouse rests on them. Also on the mini-player.',
-    trayTipRest: '1000 is one second',
     Visualizer: 'Moves with the music, in place of the cover. The button with the bars, below the cover, switches it on.',
-    trayVisualColors: 'With Theme color, the globe has many colors of its own',
+    trayVisualColors: 'The set of colors to draw with. With Highlight color, the globe, Galaxy 3D, Collision and Timbre space have colors of their own',
     trayVisualOwn: 'From the background to the brightest',
-    trayVisualChange: 'How the colors above are used. Contrast answers strong bass with the opposite color',
-    trayVisualSpeed: '100: once around in 15 seconds',
+    trayVisualChange: 'Whether the colors above stay as they are, move, or follow the music. The i shows each way',
+    trayVisualSpeed: '100: once around all colors in 15 seconds',
     trayVisualGain: 'Higher moves more. The sound stays the same',
     trayVisualPixel: '1 is sharp, 12 is blocky. The globe and the styles after it are finer',
     trayShare: 'If you made the code or said yes to a friend, the other person can see and change it',
-    trayShow: 'If not, they only see that you are online',
-    'Alert sounds': 'For invitations, new versions, and when the other person leaves Listen together.',
-    traySounds: '0 is off',
+    trayShow: 'And your ambient sounds and games. If not, they only see that you are online',
+    traySounds: 'For invitations, new versions, and when the other person leaves Listen together. 0 is off',
     trayStartup: 'With the window closed',
-    trayHotkey: 'Opens and closes the window from any program',
-    trayKeys: 'Click, then press the new keys',
+    trayHotkey: 'The only keys that also work while you use something else',
+    trayKeys: 'Click, then press the new ones',
   }
   // These would do nothing without some other setting, and only show with it.
   const NEEDS = {
@@ -217,24 +207,24 @@
     traySpeed: () => option('trayStripStyle') || option('traySongName'),
     trayTipRest: () => option('trayTips'),
     trayVisualOwn: () => Object.keys(PALETTES)[option('trayVisualColors')] === 'My colors',
-    trayWeather: () => SCENES[option('trayScene')] === 'Rain on glass',
-    traySceneStrength: () => option('trayScene'),
-    traySceneSpeed: () => option('trayScene') && !option('trayCalm'),
-    traySceneMove: () => option('trayScene') && !option('trayCalm'),
-    trayFlashes: () => NEEDS.trayWeather() && option('trayWeather') && !option('trayCalm'),
-    trayBassFlashes: () => NEEDS.trayFlashes() && option('trayFlashes'),
-    trayVisualMorphTime: () => option('trayVisualMorph'),
     trayVisualSpeed: () => ['Cycle', 'Blend', 'Random'].includes(CHANGES[option('trayVisualChange')]) || STYLES[option('trayVisualStyle')] === 'Globe',
     trayVisualGlow: () => ['Scope', 'Stars', 'Ribbons'].includes(STYLES[option('trayVisualStyle')]),
     trayKeys: () => option('trayHotkey'),
   }
+  for (const [title, options] of Object.entries(MORE.settings)) SETTINGS[title] = { ...SETTINGS[title], ...options }
+  Object.assign(HINTS, MORE.hints)
+  Object.assign(NEEDS, MORE.needs)
   const OPTIONS = Object.assign({}, ...Object.values(SETTINGS))
-  const option = name => Number(localStorage[name] ?? OPTIONS[name][1])
+  const option = name => {
+    const value = Number(localStorage[name] ?? OPTIONS[name][1])
+    return Number.isNaN(value) ? Number(OPTIONS[name][1]) : value // what was saved may be broken
+  }
   const CRYSTAL = 1, CHESS = 2 // of trayStyle
   localStorage.trayStyle ??= localStorage.trayCrystal === '1' ? CRYSTAL : 0 // until 0.8.4 only that one could be chosen
   localStorage.trayCompactZoom ??= parseInt(SCALES[localStorage.trayCompactScale ?? option('trayScale')]) // until 0.9.2 it was one of the list, and until 0.8.1 the same for both
   for (const name of ['trayMostPlayed', 'trayGenres', 'traySuggestions']) localStorage[name] ??= option('traySessions') // until 0.8.2 it was for all of them
   localStorage.traySingles ??= option('traySessions') // in 0.8.6 they were in there
+  localStorage.trayFlashBy ??= localStorage.trayBassFlashes === '1' ? SPARKS.itself[1] + SPARKS.bass[1] : SPARKS.itself[1] // until 0.9.3 it was bass or nothing
   localStorage.trayStarts ??= Math.max(option('traySessions'), option('traySuggestions')) // until 0.8.7 each had one of the two
   const isOlder = name => !['trayPicks', 'trayLounge'].includes(name)
   localStorage.trayLounge ??= Number(Object.keys(SETTINGS.Hub).some(name => isOlder(name) && option(name))) // who had all of them off still starts on the playlists
@@ -328,7 +318,7 @@
   #cover img { width: 100%; height: 100%; object-fit: cover } #pictures { position: absolute; inset: 0 }
   /* The round edge is half transparent, so the cover would show there as a thin line. It goes when the picture has faded in. */
   #cover:has(#visual:not([hidden])) { background: none } #cover:has(#visual:not([hidden])) img { visibility: hidden; transition: visibility 0s .18s }
-  /* Its two colors are the ends of the "Theme color" ones. */
+  /* Its two colors are the ends of the "Highlight color" ones. */
   #visual { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; cursor: pointer; color: var(--accent); background: var(--bg) }
   /* In place of the cover, which holds the player and has to stay on the page. */
   :root:not(.compact) #disc:has(#words:not([hidden])) :is(#cover, #ring) { opacity: 0 }
@@ -345,7 +335,7 @@
   input[type=range] { width: 100%; accent-color: var(--accent) }
 
   #browse { padding: 0 12px }
-  #find { display: flex; gap: 0; margin: 4px 4px 6px 8px } #find button { width: 38px }
+  #find { display: flex; gap: 0; margin: 4px 4px 6px 8px } #go { flex: none; display: flex; justify-content: space-between; margin: 0 6px 4px } #go button { flex: 1; max-width: 46px; height: 34px; padding: 0 } #go svg { width: 20px; height: 20px } #go [aria-current] { opacity: 1; background: var(--tint); color: var(--accent) }
   #ideas { margin: 0 8px 6px } #ideas div { padding: 0 16px; line-height: 30px; border-radius: 9px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer } #ideas span { font-weight: 400; opacity: .7 } #ideas > :is(:hover, [aria-selected=true]) { background: var(--tint) }
   #query { flex: 1; min-width: 0; height: 38px; margin-right: 4px; padding: 0 14px; border: 0; border-radius: 19px; background: var(--tint); font: inherit; color: inherit }
   nav { display: flex; align-items: center; gap: 6px; padding: 4px 8px 10px }
@@ -381,6 +371,7 @@
   .group button, #ask button { height: 32px; padding: 0 14px; background: var(--bg) } .option span { min-width: 0; overflow: hidden; text-overflow: ellipsis }
   .option small { display: block; font-size: 12px; opacity: .7 } .option span:has(small) { padding: 7px 0 } .group summary + p { padding-block: 2px 4px; font-size: 12px; opacity: .7 }
   .group p { padding-block: 6px; line-height: 1.5; user-select: text } .group > button { margin: 6px 14px 14px; padding: 0 16px } .group .field { margin: 6px 14px 4px; width: calc(100% - 28px); background: var(--bg) }
+  ::placeholder { color: inherit; opacity: .6 } .foldpart { border-top: 1px solid var(--line) } .foldpart > summary { padding: 12px 0; font-size: 13px; font-weight: 600; opacity: .8 } .group .foldpart > .option { padding: 0 }
   .group > .row { height: 56px; margin: 0; padding: 0 14px; background: none }
   .friend i, .row .face, .face { border-radius: 50% } .fields .face { width: 32px; height: 32px }
   .friend i { display: grid; place-items: center; font-size: 17px; font-weight: 600; font-style: normal; background: var(--bg) } .friend.offline { opacity: .5 }
@@ -475,7 +466,7 @@
   .chess.compact #ring { background: repeating-linear-gradient(90deg, var(--dark) 0 calc(var(--bar, 242) / 8 * 1px), var(--light) 0 calc(var(--bar, 242) / 4 * 1px)); box-shadow: 0 0 0 2px var(--frame) } .chess.compact #ring :is(.played, .hit) { stroke-width: calc(var(--bar, 242) / 8 * 1px); transform: scaleY(calc(160 / var(--bar, 242))); transform-origin: 0 10px } /* as wide as a square, and as high as the row */
   .chess #previous path, .chess #next path { d: path("${PIECES.knight}") } .chess #square path { d: path("${PIECES.pawn}"); fill: currentColor; stroke: none } .chess #next path { transform: matrix(-1, 0, 0, 1, 24, 0) } .chess:not(.compact) :is(#previous, #next) svg { width: 34px; height: 34px }
   .chess .live { --from: var(--walked); --mid: #c9803f; --to: var(--dark); --card: color-mix(in srgb, var(--walked) 12%, var(--bg)) } .chess .live > button:first-child::after { border-radius: 4px }
-  ${Object.entries({ Playlists: 'rook', Songs: 'pawn', Albums: 'bishop', Artists: 'king', Hub: 'queen', Mixes: 'knight', 'Latest singles': 'pawn', 'Most played': 'queen', Genres: 'bishop', 'Recommended songs': 'king', You: 'king', Friends: 'pawn', 'New releases and charts': 'rook' }).map(([name, piece]) => `[data-name="${name}"] { --piece: ${mask(piece)} }`).join(' ')}
+  ${Object.entries({ Playlists: 'rook', Songs: 'pawn', Albums: 'bishop', Artists: 'king', Hub: 'queen', Mixes: 'knight', 'Latest singles': 'pawn', 'Most played': 'queen', Genres: 'bishop', 'Recommended songs': 'king', You: 'king', Friends: 'pawn', Files: 'knight', 'New releases and charts': 'rook' }).map(([name, piece]) => `[data-name="${name}"] { --piece: ${mask(piece)} }`).join(' ')}
   .chess :is(nav [data-name]:not(:has(svg)), .hub summary, .note)::before { content: ""; flex: none; width: var(--wide, 15px); height: var(--wide, 15px); background: currentColor; mask: var(--piece) center / contain no-repeat }
   .chess .hub summary { --wide: 20px } .chess .hub summary > svg:first-of-type { display: none } .chess .note { --piece: ${mask('king')}; --wide: 48px } .chess .note::before { display: block; margin: 0 auto 14px; opacity: .3 }
   .chess nav:has([data-name]) { gap: 4px } .chess nav [data-name] { padding: 0 7px; font-size: 12px; gap: 4px } .chess nav:has([data-name=Hub]) [aria-pressed=false]::before { display: none }
@@ -507,7 +498,7 @@
   :is(.presets, .sift) select { height: 32px; padding: 0 8px; border: 0; border-radius: 10px; background: var(--tint); font: inherit; font-size: 13px; color: inherit } :is(.presets, .sift) option { background: var(--bg); color: var(--ink) }
   #tip * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } #tip b { font-weight: 500 } #tip small { opacity: .7 }
   /* The compact player: the same buttons in three rows, in front of the cover. main.rs has the size of its window. */
-  :is(body:not(.playing), :root:not(.compact), .ad) #shape, body:not(.playing) #compact { display: none }
+  :is(body:not(.playing), :root:not(.compact), .ad) #shape, #above { display: none } body:not(.playing) header { gap: 3px }
   .compact body { position: relative; isolation: isolate } .compact body { cursor: move }
   .compact header { gap: 4px; padding: 8px 14px 0 } .compact h1 { font-size: 12px; opacity: .7 }
   .compact :is(#swap, #words, #lyrics, #more, #square, #visualizer) { display: none }
@@ -574,7 +565,6 @@
   :root:not(.radio) #record, .radio :is(#dislike, #wave, #ring :is(circle, .piece, .played)) { display: none !important } .radio #ring * { pointer-events: none } #record svg { color: #e5484d } #record.on { opacity: 1 } #record.on svg { animation: on-air 1.4s ease-in-out infinite } @keyframes on-air { 50% { opacity: .35; scale: .8 } }
   .found { padding: 6px 10px; font-size: 13px; font-weight: 600; opacity: .7 } .found:empty { display: none } #list > .hint button { display: block; margin: 10px auto 0; padding: 0 16px; background: var(--tint) } .heart:not(.on) { opacity: .45 } .heart svg, .item .heart { height: 28px } .heart svg { width: 17px }
   .sift { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0 8px 4px } .sift .chosen { background: var(--ink); color: var(--bg) } #globe { display: block; width: 320px; height: 320px; margin: 0 auto; border-radius: 50%; touch-action: none; outline-offset: -4px; cursor: grab }
-  .by-whom { display: inline-block; max-width: 90px; margin-right: 6px; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; vertical-align: top; border-radius: 6px; font-size: 11px; font-weight: 600; line-height: 16px; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent) }
   .spans { display: flex; gap: 6px; margin: 0 2px 6px } .hub .spans button { padding: 0 11px; line-height: 28px; font-size: 12px; background: var(--tint) } .hub .spans [aria-pressed=true] { background: var(--ink); color: var(--bg) } nav:has([data-name='All time']) button { padding: 0 9px; font-size: 12px; white-space: nowrap } .chess nav:has([data-name='All time']) button::before { display: none } nav [title='Play all'] svg { width: 14px; height: 14px }
   .row .tally, .hub .tally { text-align: right; white-space: pre-line; font-size: 12px; line-height: 1.4; font-variant-numeric: tabular-nums }
   /* The grid: the same rows, as covers side by side. Headings and notes keep the whole width. */
@@ -586,11 +576,12 @@
   .grid:has(.tally) > .item, .grid:has(.tally) > .item > .row { height: 190px } .grid > .item > .row > .tally { display: block; width: 100%; padding: 0 2px; text-align: left }
   /* On an edge of the compact player, which changes its size. */
   :is([data-edges='1'], [data-edges='2']), :is([data-edges='1'], [data-edges='2']) * { cursor: ew-resize !important } :is([data-edges='4'], [data-edges='8']), :is([data-edges='4'], [data-edges='8']) * { cursor: ns-resize !important } :is([data-edges='5'], [data-edges='10']), :is([data-edges='5'], [data-edges='10']) * { cursor: nwse-resize !important } :is([data-edges='6'], [data-edges='9']), :is([data-edges='6'], [data-edges='9']) * { cursor: nesw-resize !important }
+  ${MORE.styles.join('\n')}
   [hidden] { display: none !important }
 </style></head>
 <body>
   <canvas id="scene" aria-hidden="true" hidden></canvas>
-  <header>${button('close', 'Close to tray')}<h1 id="heading">Library</h1>${button('grid', 'Grid view', 'soft')}${button('shape', 'Shape', 'soft')}${button('compact', 'Compact player', 'soft')}${button('pin', 'Detach, to move the window freely', 'soft')}${button('swap', 'Library')}</header>
+  <header>${button('close', 'Close to tray')}<h1 id="heading">Library</h1>${button('grid', 'Grid view', 'soft')}${button('shape', 'Shape', 'soft')}${button('compact', 'Compact player', 'soft').replace('title="Compact player', '$&. Hold for all layouts')}${button('pin', 'Detach, to move the window freely', 'soft')}${button('swap', 'Library')}</header>
   <main id="player">
     <div class="names"><h2 id="title"></h2><button type="button" class="artist" id="artist" title="Songs and albums by this artist"></button></div>
     <button type="button" id="times" title="Switch between total and remaining time"></button>
@@ -607,7 +598,8 @@
     <div class="controls">${button('dislike', 'Dislike', 'soft')}${button('record', 'Record this station', 'soft')}${button('previous', 'Previous')}${button('play', 'Play')}${button('next', 'Next')}${button('like', 'Like', 'soft')}</div>
     <div class="controls">${button('shuffle', 'Shuffle', 'soft')}${button('queue', 'Queue', 'soft')}${button('lyrics', 'Lyrics', 'soft')}${button('more', 'More', 'soft')}${button('square', 'Square cover', 'soft')}${button('visualizer', 'Visualizer', 'soft')}${button('volume', 'Volume', 'soft')}${button('repeat', 'Repeat', 'soft')}</div>
   </main>
-  <main id="browse"><form id="find"><input id="query" type="search" placeholder="Search or paste link" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="ideas" aria-expanded="false">${button('profile', 'Profile and friends', 'soft')}${button('radio', 'Live radio', 'soft')}${button('recent', 'Recently played', 'soft')}${button('options', 'Settings', 'soft')}</form><div id="ideas" role="listbox" aria-label="Suggestions" hidden></div><nav id="tabs"></nav><div id="list"></div></main>
+  <main id="browse"><div id="above"><h1 id="place">Library</h1></div><form id="find"><input id="query" type="search" placeholder="Search or paste link" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="ideas" aria-expanded="false"></form><div id="go" role="navigation" aria-label="Pages">${[['home', 'Library', 0], ['radio', 'Live radio', 10], ['profile', 'Social', 30], ['recent', 'Recently played', 80], ['options', 'Settings', 90], ...Object.entries(MORE.pages).map(([name, { label, icon, order }]) => [icon, label, order, name])]
+    .sort((a, b) => a[2] - b[2]).map(([id, label, , page]) => page ? `<button type="button" class="soft" data-page="${page}" data-name="${label}" aria-label="${label}" title="${label}">${ICONS[id]}</button>` : button(id, label, 'soft').replace(' ', ` data-name="${label}" `)).join('')}</div><div id="ideas" role="listbox" aria-label="Suggestions" hidden></div><nav id="tabs"></nav><div id="list"></div></main>
   <div id="at" hidden></div>
   <div id="menu" popover></div>
   <div id="sound" popover role="group" aria-label="Sound">
@@ -640,7 +632,7 @@
     }
     const clientVersion = `1.${new Date().toISOString().slice(0, 10).replaceAll('-', '')}.01.00`
     const context = { client: { clientName: 'WEB_REMIX', clientVersion, hl: 'en' } }
-    const response = await fetch(`/youtubei/v1/${path}?prettyPrint=false${query}`, { method: 'POST', headers, body: JSON.stringify({ context, ...body }) })
+    const response = await fetch(`/youtubei/v1/${path}?prettyPrint=false${query}`, { method: 'POST', headers, body: JSON.stringify({ context, ...body }) }).catch(async () => { throw new TypeError(await network.check() ? "YouTube Music doesn't answer right now." : NO_NET) })
     if (key && response.status === 401) throw SIGNED_OUT
     if (!response.ok) throw new Error(`YouTube Music answered with error ${response.status}`)
     const answer = await response.json()
@@ -659,7 +651,7 @@
   }
   const text = t => t?.runs?.map(run => run.text).join('') ?? ''
   const thumb = node => find(node, 'thumbnails')[0]?.at(-1)?.url
-  const sized = (url, px) => url?.replace(/=w\d+-h\d+/, `=w${px}-h${px}`).replace(/=s\d+/, `=s${px}`)
+  const sized = (url, px) => url?.startsWith('file:') ? fileCover(url) : url?.replace(/=w\d+-h\d+/, `=w${px}-h${px}`).replace(/=s\d+/, `=s${px}`)
 
   // The filters of the site's own search. The playlists are the ones that people made.
   const ONLY_ARTISTS = 'EgWKAQIgAWoKEAkQBRAKEAMQBA=='
@@ -840,6 +832,7 @@
     const songs = (panel?.contents ?? []).map(entry => find(entry, 'playlistPanelVideoRenderer')[0]).filter(song => song?.videoId && !song.unplayableText)
     return {
       token: find(panel?.continuations, 'continuation')[0],
+      related: token ? undefined : find(page, 'browseId').find(id => String(id).startsWith('MPTR')), // the page with similar music
       tracks: songs.map(song => ({
         id: song.videoId,
         title: text(song.title),
@@ -882,13 +875,13 @@
     return out
   }
 
-  const clock = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+  const clock = s => s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}` : `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
   // They run clockwise, from right of the top to left of it.
   const ROUND = 'M241.7 34.200A150 150 0 1 1 78.300 34.200'
   const SQUARE = 'M220 10H290A20 20 0 0 1 310 30V290A20 20 0 0 1 290 310H30A20 20 0 0 1 10 290V30A20 20 0 0 1 30 10H100'
   const FRAME = 'M220 8.400H311.600V311.600H8.400V8.400H100' // around the board that plays matches
-  const BARS = [242, 290, 144] // how long the line of the compact player is, in each of its shapes
+  const BARS = [242, 290, 144, 342, 300] // how long the line of the compact player is, in each of its shapes, and that of the bar
   // Through the middle of the squares: along the edge of the board, clockwise from right of the top's middle.
   const EDGE = 'M180 20H300V300H20V20H140'
   const BOW = 'M82.200 243.400A114 114 0 0 0 237.800 243.400' // the line on a disc, along its edge
@@ -911,6 +904,7 @@
     const likes = {} // what was pressed here, by song: the same song can be in several lists
     let shuffle = false, repeat = 'off', failures = 0
     let compact = false // not kept for the next start, because that one begins without a song
+    let form = 'window' // what the window is now: that, 'compact', 'bar' (which counts as compact too) or 'full'
     let ad = false // whether YouTube plays an advertisement in place of the song
     let afterAd // the song that was chosen meanwhile: the id and where to start
     let adEnded = false // until the player has told where the song goes on
@@ -918,14 +912,46 @@
     let frame, ready = false, state = -1, time = 0, duration = 0
     let holdUntil = 0 // the player's own position is ignored until then, so it can't move the dot being dragged
     let timeAt = 0 // when `time` was right
+    let isElsewhere = false // YouTube's player still has another song than the queue: toggle() loads the right one
+    let isHung = false // the song waits for the internet, see hang()
     let volume = Math.min(100, localStorage.trayVolume ?? 60)
     const current = () => queue[at]
+    // What happens, for the other files: 'song' when another one plays, 'state' when it starts or stops, 'options' after
+    // a change in the settings, 'page' when one of their pages opens, 'room' when someone comes or goes, 'layout', and
+    // 'count' with a name and a number for the achievements.
+    const listeners = {}
+    const on = (event, action) => { (listeners[event] ??= new Set()).add(action) }
+    const off = (event, action) => listeners[event]?.delete(action)
+    const emit = (event, ...what) => {
+      for (const action of listeners[event] ?? []) {
+        try { action(...what) } catch (error) { console.error(error) } // one that fails must not stop the music
+      }
+    }
 
     const post = (message, text = JSON.stringify({ id: 1, channel: 'widget', ...message })) => frame?.contentWindow?.postMessage(text, 'https://www.youtube.com')
-    const player = (func, ...args) => { if (!ad || func !== 'seekTo') post({ event: 'command', func, args }) } // no jumping over an ad
+    const youtube = (func, ...args) => post({ event: 'command', func, args })
+    let files // plays what is on this PC, from files.js. It takes the same commands while it has the song
+    const player = (func, ...args) => {
+      if (func === 'setVolume') files?.setVolume(...args)
+      else if (isFile(current()) && !ad) return files?.command(func, ...args)
+      if (!ad || func !== 'seekTo') youtube(func, ...args) // no jumping over an ad
+    }
 
+    let pace = 1 // how fast the player plays. Only audiobooks change it, see books.js
+    function setSpeed(to) {
+      pace = to
+      files?.command('setPlaybackRate', to)
+      youtube('setPlaybackRate', to)
+    }
     function load(id, start = 0) {
       if (ad) return void (afterAd = [id, start]) // an ad plays to its end
+      isElsewhere = isHung = false
+      if (isFile(current())) {
+        untune()
+        youtube('stopVideo')
+        return files?.load(current(), start)
+      }
+      files?.stop()
       if (isStation(current())) {
         player('stopVideo')
         return tune(current())
@@ -953,11 +979,16 @@
       document.documentElement.classList.toggle('ad', on)
       if (compact) {
         applyShape()
-        applyPin(localStorage.trayCompactPlace)
+        applyPin(localStorage[placeName()])
       }
       hideAt()
       if (on && !document.body.classList.contains('playing')) toast('YouTube is playing an ad. You can see it in the player.')
       if (!on) {
+        if (document.activeElement === frame) { // after a click on the ad: the keys would go on to YouTube. blur() alone leaves them there
+          document.body.tabIndex = -1
+          document.body.focus()
+          document.body.removeAttribute('tabindex')
+        }
         holdUntil = 0
         if (isGuest()) room.settled = 0
         if (afterAd) load(...afterAd)
@@ -976,15 +1007,15 @@
       try { data = JSON.parse(event.data) } catch { return }
       if (!ready) {
         ready = true
-        player('addEventListener', 'onError')
-        player('setVolume', Math.min(100, volume))
+        youtube('addEventListener', 'onError')
+        player('setVolume', loudness())
         tuneSound()
-        if (isStation(current())) player('stopVideo') // it was chosen before this frame could hear about it
+        if (!isOnYouTube(current())) youtube('stopVideo') // it was chosen before this frame could hear about it
       }
-      if (isStation(current()) && !ad) return // it only says that it stopped
+      if ((!isOnYouTube(current()) || isElsewhere) && !ad) return // it only says that it stopped
       if (data.event === 'onError') {
         if (ad) showAd(false)
-        return failed()
+        return void failed()
       }
       const info = data.info
       if (!info || typeof info !== 'object') return
@@ -1011,11 +1042,14 @@
       if (now === state) return
       pressedElsewhere(now)
       state = now
+      if (now === 1) timeAt = Date.now() // the time stood still until here
+      emit('state', isPlaying())
       if (state === 1) {
+        isHung = false
         failures = 0
         ranOut = false
         remember(current())
-        if (!isStation(current())) frame.played = true
+        if (isOnYouTube(current())) frame.played = true
         tellApp('sleep')
       }
       listen()
@@ -1027,7 +1061,7 @@
     /** The app reads the page title, for the taskbar strip and the tray icon. */
     let status = 'paused'
     /** The page has no access to the app. The app reads this address and stays on the page. */
-    const tellApp = (what, value = '') => { location.href = `ytmtray:${what},${value}` }
+    const tellApp = (what, value = '') => { location.href = `ytmtray:${what},${value}#${KEY}` } // KEY comes from main.rs, so that only this page can
     /** The cover for the taskbar strip: 64 by 64 pixels, 6 hex digits each. Empty when it can't be loaded. */
     let coverColors // of the current song, for the visualizer
     async function sendCover(track) {
@@ -1059,16 +1093,31 @@
     function report(now = status) {
       status = now
       document.title = `${status} ${volume} ${[current()?.title, under(current())].filter(Boolean).join(' \u2013 ')}`
+      tellWindows()
     }
     const under = track => track?.now || track?.artist // below the title: of a station, what it plays now
+    let shownBy = '' // what Windows was told last
+    /** For the media keys and for what Windows shows of files and stations: without this it is the title of the page. YouTube's player tells it about its songs. */
+    function tellWindows() {
+      const track = current(), session = navigator.mediaSession, isOurs = track && !isOnYouTube(track), words = isOurs ? [track.id, track.title, under(track)].join('\n') : ''
+      if (!session || words === shownBy) return
+      shownBy = words
+      const cover = isOurs && (isStation(track) ? track.thumb : sized(track.thumb, 480))
+      session.metadata = isOurs ? new MediaMetadata({ title: track.title, artist: under(track) ?? '', album: track.album ?? '', artwork: URL.canParse(cover) ? [{ src: cover }] : [] }) : null
+      for (const [key, action] of [['nexttrack', 'next'], ['previoustrack', 'previous']]) session.setActionHandler(key, isOurs ? () => pressed[action]() : null)
+    }
     let back = false // whether the current song came before the last one, for swipe()
     function play(index, start = 0, isBack = index < at) {
+      emit('leave')
       listen(false)
       heardNow = 0
       back = isBack
       at = index
-      current().added = ranOut = false
+      current().added = ranOut = rests = false
       if (list.includes(current())) last = current()
+      if (goesOn?.track === current()) start ||= goesOn.time
+      goesOn = undefined
+      start ||= app.books.startOf(current()) // an audiobook goes on where it stopped
       time = start
       timeAt = Date.now()
       duration = 0
@@ -1083,6 +1132,7 @@
       refill()
       queueChanged()
     }
+    let goesOn // { track, time }: a song of the queue that doesn't begin at its start, see giveBack()
     const refill = () => { if (at > queue.length - 4) more?.() }
     let started = 0 // counts what the user started, so a slow radio doesn't replace something newer
     /** `keep`: the song is already playing and goes on. */
@@ -1090,6 +1140,7 @@
       started++ // also as a guest, or something slower that was asked for before would still come
       if (tellHost('play', tracks[index])) return
       const waiting = addedSongs()
+      cleared = undefined
       list = tracks
       from = name
       queue = shuffle ? [tracks[index], ...shuffled(tracks.filter((_, i) => i !== index))] : [...tracks]
@@ -1105,10 +1156,25 @@
       drawTrack()
       queueChanged()
     }
+    /** Plays this song at once. After it, the queue goes on. */
+    function playNow(track) {
+      if (!current()) return playFrom([track], 0, 'Queue') // as after the queue was cleared, from a button that was still there
+      started++
+      failures = 0
+      if (track.id === current().id) return play(at)
+      const copy = { ...track, added: false }, isNext = !(isStation(track) && isStation(current())) // of several stations only the last one stays
+      queue.splice(at + Number(isNext), Number(!isNext), copy)
+      play(at + Number(isNext), 0, false)
+    }
+    /** For a click on one song of a list: plays the list from there or, if the user wants to keep the queue, only the song. */
+    function playSong(tracks, index, name) {
+      if (option('trayKeepQueue') && current() && !isGuest()) playNow(tracks[index])
+      else playFrom(tracks, index, name)
+    }
     function playAll(tracks, name) {
       const some = forRoom(tracks)
       started++
-      if (tellHost('all', some)) return toast(`Sent ${some.length} songs to ${room.partner.name}`)
+      if (tellHost('all', some)) return toast(`Sent ${some.length} ${some.length === 1 ? 'song' : 'songs'} to ${room.partner.name}`)
       playFrom(tracks, shuffle ? Math.floor(Math.random() * tracks.length) : 0, name)
     }
     /** `start` is a song, or the `{ radio, title }` of a playlist. `quiet` leaves the view as it is, because the other person asked for it. `anyway` plays the song also without songs like it. */
@@ -1117,7 +1183,7 @@
       if (start.id && tellHost('radio', anyway ? { ...start, anyway } : start)) return
       try {
         const known = new Set([start.id])
-        const unknown = songs => songs.filter(song => !known.has(song.id) && known.add(song.id))
+        const unknown = (all, songs = fresher(all)) => (songs.length ? songs : all).filter(song => !known.has(song.id) && known.add(song.id))
         let { tracks, token } = await radioPage(start).catch(error => { if (anyway) return { tracks: [] }; throw error })
         if (mine !== started) return
         tracks = [...(start.id ? [{ ...start, added: false }] : []), ...unknown(tracks)]
@@ -1150,9 +1216,10 @@
     }
     /** Songs from "+ Add" that have not played yet. */
     const addedSongs = () => queue.slice(at + 1).filter(track => track.added)
-    /** Added songs play right after the current one, in the order they were added. `by` is the id of who did it. */
-    function add(track, by = me) {
-      if (tellHost('add', track)) return toast(`Added "${track.title}" to the queue`)
+    /** Puts a song at the end of the queue or, with `isNext`, right after the one that plays. `by` is the id of who did it. */
+    function add(track, by = me, isNext = false) {
+      const done = isNext ? `"${track.title}" plays next` : `Added "${track.title}" to the queue`
+      if (tellHost(isNext ? 'soon' : 'add', track)) return toast(done)
       const copy = { ...track, added: true, by } // the same song can be in the queue twice
       if (!current() || ranOut) started++ // it plays at once
       if (!current()) {
@@ -1164,11 +1231,24 @@
         return show('browse') // brings out the button that leads to the player
       }
       if (list === handMade) list.push(copy)
-      let place = at + 1
-      while (queue[place]?.added) place++
-      queue.splice(place, 0, copy)
+      queue.splice(isNext || ranOut ? at + 1 : queue.length, 0, copy)
       if (ranOut) return next()
-      toast(`Added "${track.title}" to the queue`)
+      toast(by !== me && by === room?.partner?.id ? isNext ? `${done}, from ${room.partner.name}` : `${room.partner.name} added "${track.title}" to the queue` : done)
+      queueChanged()
+    }
+    const addNext = (track, by) => add(track, by, true)
+    /** Several songs at the end of the queue, without a word. */
+    function addAll(tracks, by = me) {
+      if (isGuest()) return tellHost('more', forRoom(tracks))
+      if (!current() || ranOut) return playFrom(tracks.map(track => ({ ...track, by })), 0, 'Queue')
+      queue.push(...tracks.map(track => ({ ...track, added: true, by })))
+      queueChanged()
+    }
+    /** More songs for a list, which also come into the queue if that plays. */
+    function lengthen(tracks, fresh) {
+      tracks.push(...fresh)
+      if (list !== tracks) return
+      queue.push(...shuffle ? shuffled(fresh) : fresh)
       queueChanged()
     }
     /** Not the song that plays: skipping does that. */
@@ -1192,18 +1272,84 @@
     }
     function setShuffle(on) {
       shuffle = on
-      const track = current(), waiting = addedSongs().filter(other => !list.includes(other)), songs = list.filter(other => !removed.has(other))
+      if (!current()) return queueChanged() // no song yet: the next ones are shuffled when they come
+      const track = current(), songs = list.filter(other => !removed.has(other)), others = queue.slice(at + 1).filter(other => !list.includes(other)) // added, or played once without the list
+      const waiting = others.filter(other => !other.mixed), mixed = others.filter(other => other.mixed) // those from remix() come last
       if (on) {
-        queue = [track, ...waiting, ...shuffled(songs.filter(other => other !== track))]
+        queue = [track, ...waiting, ...shuffled([...songs.filter(other => other !== track), ...mixed])]
         at = 0
       } else {
         // An added song is not in the list: go on after the last song that was.
         const place = songs.indexOf(last), extra = list.includes(track) ? [] : [track]
-        queue = [...songs.slice(0, place + 1), ...extra, ...waiting, ...songs.slice(place + 1)]
+        queue = [...songs.slice(0, place + 1), ...extra, ...waiting, ...songs.slice(place + 1), ...mixed]
         at = place + extra.length
       }
       refill()
       queueChanged()
+    }
+    let cleared // the queue before it was cleared, to bring it back
+    /** Takes out everything but the song that plays. Returns whether there was something. */
+    function clearQueue() {
+      if (queue.length < 2) return false
+      const now = current()
+      cleared = { queue, list, last, more, from, handMade, removed }
+      queue = [now]
+      list = handMade = [now]
+      last = now
+      at = 0
+      more = undefined
+      removed = new Set()
+      from = 'Queue'
+      drawTrack()
+      queueChanged()
+      return true
+    }
+    /** Brings back what was cleared, with what was added since then at its end. */
+    function restoreQueue() {
+      if (!cleared) return
+      const now = current(), { queue: old, ...others } = cleared, isFresh = track => !old.includes(track), played = queue.slice(0, at + 1)
+      const place = old.indexOf(played.findLast(track => !isFresh(track))) + 1
+      queue = [...old.slice(0, place), ...played.filter(isFresh), ...old.slice(place), ...queue.slice(at + 1).filter(isFresh)]
+      ;({ list, last, more, from, handMade, removed } = others)
+      cleared = undefined
+      at = queue.indexOf(now)
+      drawTrack()
+      refill()
+      queueChanged()
+    }
+    /** Puts the songs after the current one in another order or, when none are left, all of them. */
+    function reorder(change) {
+      const now = current(), rest = queue.slice(at + 1)
+      if (rest.length > 1) queue = [...queue.slice(0, at + 1), ...change(rest)]
+      else {
+        queue = [now, ...change(queue.filter(track => track !== now))]
+        at = 0
+      }
+      refill()
+      queueChanged()
+    }
+    const mixUp = () => reorder(shuffled), reverse = () => reorder(songs => songs.toReversed())
+    let isMixing = false
+    /** Adds up to 25 songs like the ones in the whole queue at its end. */
+    async function remix() {
+      const songs = queue.filter(track => !isStation(track) && !/:/.test(track.id)), before = list
+      if (!songs.length) return toast('Add a few songs first')
+      if (isMixing) return
+      isMixing = true
+      toast('Finding songs\u2026', 30000)
+      await attempt(async () => {
+        listen()
+        const some = oneEach(shuffled(songs), 6), starts = some.length < 3 ? [...new Set([...some, ...shuffled(songs)])].slice(0, 3) : some
+        const names = new Set([...songs.map(nameOf), ...dislikedNames()])
+        const found = fresher(await mixOf(starts)).filter(track => !names.has(nameOf(track)) && names.add(nameOf(track))).slice(0, 25)
+        if (list !== before) return toast('Another list plays by now, so nothing was added')
+        if (!found.length) throw new Error('Nothing new was found this time.')
+        queue.push(...found.map(track => ({ ...track, mixed: true })))
+        queueChanged()
+        emit('count', 'queue.remix', 1)
+        toast(`Added ${found.length} ${found.length === 1 ? 'song' : 'songs'} like the ones in the queue`)
+      })
+      isMixing = false
     }
     /** The songs that the two arrows lead to. */
     const around = () => ({ previous: queue[at - 1], next: queue[at + 1] ?? (repeat === 'off' || isGuest() ? undefined : queue[0]) })
@@ -1218,13 +1364,43 @@
       shareQueue()
     }
     const isPlaying = () => state === 1 || state === 3
+    let rests = false // after a song at whose end the sleep timer stopped the music
     function toggle() {
       if (!current()) return
+      if (rests && !ad && !isPlaying()) {
+        rests = false
+        if (next()) return
+      }
       if (isStation(current()) && !ad) return isPlaying() ? pauseLive() : resumeLive()
-      if (!duration && !isPlaying() && !ad) load(current().id) // it never loaded, for example because the network was down
+      if (isHung && !ad) {
+        isHung = false
+        isElsewhere = true
+        return changed(2)
+      }
+      if ((!duration || isElsewhere) && !isPlaying() && !ad) load(current().id, time) // it never loaded, for example because the network was down
       else player(isPlaying() ? 'pauseVideo' : 'playVideo')
     }
-    addEventListener('online', () => { if (current() && !duration && !ad && state !== 2 && state !== 1 && !(isStation(current()) && liveAt)) load(current().id) }) // the app finds its way back to a station by itself
+    /** The internet is gone. The song stays where it is, and goes on when that is back. */
+    function hang() {
+      if (!current() || ad) return
+      isHung = true
+      changed(3)
+      drawProgress()
+    }
+    on('net', isBack => {
+      if (!isBack) return
+      room?.renew?.()
+      friendLine?.renew()
+      // YouTube's player may find its way back alone, and the app does for a station.
+      setTimeout(() => {
+        if (current() && !isFile(current()) && !ad && (isHung || !duration && !isElsewhere && state !== 2 && state !== 1) && !(isStation(current()) && liveAt)) isStation(current()) ? tune(current()) : load(current().id, time)
+      }, isHung ? 1500 : 0)
+      // It asks for the rest of a song less and less often: without this, the silence could go on for half a minute.
+      const waiting = current(), stuckAt = time
+      setTimeout(() => {
+        if (state === 3 && !ad && isOnYouTube(waiting) && waiting === current() && time === stuckAt && Date.now() > holdUntil) load(waiting.id, time)
+      }, 3000)
+    })
     /** Returns whether there was a next song. */
     function next() {
       if (at + 1 < queue.length) play(at + 1)
@@ -1241,12 +1417,22 @@
       } else play(at - 1)
     }
     function ended() {
+      const track = current()
+      if (app.timer?.ended()) {
+        rests = ranOut = track === current() // a guest has left the room by now, and is back at a song of their own
+        tellApp('sleep')
+        report('paused')
+        return share()
+      }
       if (isGuest()) return // the host goes on, and this side follows
       if (repeat === 'one') play(at)
       else ranOut = !next()
     }
-    function failed() {
-      toast(`"${current().title}" can't be played outside YouTube Music`)
+    async function failed(why, button) {
+      const track = current()
+      if (!isFile(track) && !await network.check()) return track === current() && hang() // the song isn't the problem, and the ones after it would fail too
+      if (track !== current()) return
+      toast(why ?? `"${track.title}" can't be played outside YouTube Music`, button ? 15000 : 5000, button)
       if (isGuest()) return
       // Stop after a few in a row, so a lost connection doesn't run through the whole playlist.
       if (++failures >= 5 || !next()) {
@@ -1260,6 +1446,7 @@
     /** A second click takes it back. `stays`: not that. Returns whether it worked. */
     async function rate(wanted, track = current(), stays = false) {
       if (isStation(track)) return keepStation(track)
+      if (isFile(track)) return toast("Files on this PC can't be liked: your likes are kept by YouTube Music")
       const before = likeOf(track)
       let isDone = true
       likes[track.id] = before === wanted && !stays ? 'INDIFFERENT' : wanted
@@ -1281,6 +1468,7 @@
     /** Keeps the last 100 songs played in this app, newest first and each one once, with how many seconds of it were heard. */
     function remember(track) {
       if (isStation(track)) return rememberStation(track)
+      if (!isHere(track)) return // a file of the other person
       const { id, title, artist, length, thumb, links } = track
       const songs = recentSongs(), before = songs.find(other => other.id === id), seconds = before ? secondsOf(before) : 0
       const all = links?.length ? links : before?.links // songs from the other person of a room come without
@@ -1304,6 +1492,24 @@
       return song.seconds === undefined ? { ...song, seconds: rough ? length : known, rough } : song
     }))
     localStorage.trayCounted ??= dayName(new Date()) // since when it is known on which day a song was played
+    // The artists have a list of their own, by their name in plain letters, because the one of the songs forgets some: name, id, plays, seconds, and one of the songs.
+    const MOST_ARTISTS = 500
+    const artistsPlayed = () => Object.fromEntries(Object.entries(Object(readSaved('trayArtistPlays', {}))).filter(([, artist]) => artist?.name && artist.song && artist.plays >= 0))
+    function countArtist({ id, title, artist, links, thumb }, seconds, times, all = artistsPlayed(), isSaved = true) {
+      const [name, page] = links?.find(link => !isAlbum(link)) ?? [artist], key = letters(name ?? '')
+      if (!key) return
+      const before = Object.hasOwn(all, key) ? all[key] : undefined
+      all[key] = { name, id: before?.id ?? page, plays: (before?.plays ?? 0) + times, seconds: (before?.seconds ?? 0) + seconds, song: before?.song ?? { id, title, artist, thumb } }
+      if (!isSaved) return
+      const names = Object.keys(all)
+      if (names.length > MOST_ARTISTS) delete all[names.filter(name => name !== key).reduce((least, name) => all[name].plays < all[least].plays ? name : least)]
+      save('trayArtistPlays', all)
+    }
+    if (!Object.keys(artistsPlayed()).length) { // the first time
+      const all = {}
+      for (const song of plays()) countArtist(song, song.seconds ?? 0, song.plays, all, false)
+      save('trayArtistPlays', all)
+    }
     /** Adds the seconds that were just heard of a song, and with `isPlay` another play. A song comes into the list with its first play. */
     function countSong({ seconds, ...song }, more, isPlay) {
       const all = plays(), before = all.find(({ id }) => id === song.id), day = dayName(new Date())
@@ -1312,6 +1518,7 @@
       const [times, heard] = before?.days?.[day] ?? [0, 0]
       const days = Object.fromEntries(Object.entries({ ...before?.days, [day]: [times + Number(isPlay), heard + fresh] }).sort().slice(-30))
       const now = { ...song, plays: (before?.plays ?? 0) + Number(isPlay), seconds: (before?.seconds ?? 0) + fresh, rough: before?.rough, days }
+      countArtist(song, fresh, Number(isPlay))
       if (!isPlay) return void (localStorage.trayPlays = JSON.stringify(all.map(other => other === before ? now : other)))
       // When it is full, the least played goes, of those the one played the longest ago.
       if (others.length >= 300) others.splice(others.findLastIndex(({ plays }) => plays === Math.min(...others.map(({ plays }) => plays))), 1)
@@ -1340,15 +1547,32 @@
       }
       localStorage.trayStats = JSON.stringify(all)
     }
-    /** The songs played most, of all time or in the last `days`. */
-    function mostPlayed(days) {
+    /** The first of the last `days` days, by its name. */
+    function firstDay(days) {
       const first = new Date()
       first.setDate(first.getDate() - days + 1)
+      return dayName(first)
+    }
+    /** The names of the songs that were played in the time of trayFreshDays. */
+    function lately() {
+      const first = firstDay(FRESH_DAYS[option('trayFreshDays')] ?? 7)
+      return new Set(plays().filter(({ days }) => Object.entries(days ?? {}).some(([day, [times, seconds]]) => day >= first && (times || seconds >= HEARD))).map(nameOf))
+    }
+    /** These songs without the ones played lately, if the user doesn't want them in mixes. */
+    function fresher(songs) {
+      if (!option('trayFresh')) return songs
+      const names = lately()
+      return songs.filter(song => !names.has(nameOf(song)))
+    }
+    /** The songs played most, of all time or in the last `days`. */
+    const mostPlayed = days => allPlayed(days).slice(0, 100)
+    function allPlayed(days) {
+      const first = days && firstDay(days)
       const songs = !days ? plays() : plays().map(song => {
-        const own = Object.entries(song.days ?? {}).filter(([day]) => day >= dayName(first)).map(([, counts]) => counts)
+        const own = Object.entries(song.days ?? {}).filter(([day]) => day >= first).map(([, counts]) => counts)
         return { ...song, rough: false, plays: own.reduce((sum, [times]) => sum + times, 0), seconds: own.reduce((sum, [, heard]) => sum + heard, 0) }
       })
-      return songs.filter(song => song.plays).sort((a, b) => b.plays - a.plays || b.seconds - a.seconds).slice(0, 100)
+      return songs.filter(song => song.plays && isHere(song)).sort((a, b) => b.plays - a.plays || b.seconds - a.seconds)
     }
     let hearing // the song that sounds now, and since when
     let heardNow = 0 // how many seconds of it, since it was started
@@ -1367,21 +1591,43 @@
         // The last 3000, because the list of songs above forgets them much sooner.
         if (song.seconds >= HEARD && !known().includes(name)) localStorage.trayKnown = JSON.stringify([name, ...known()].slice(0, 3000))
       }
-      else if (hearing?.station) {
-        const more = Math.round(Math.min((Date.now() - hearing.since) / 1000, Math.max(0, live.currentTime - hearing.from)))
+      else if (hearing?.station || hearing?.isFar) {
+        const more = Math.round(Math.min((Date.now() - hearing.since) / 1000, hearing.isFar ? duration : Math.max(0, live.currentTime - hearing.from)))
         if (more > 0) countTime(more, hearing.partner, false)
       }
-      hearing = on && current() ? { id: current().id, since: Date.now(), partner: room?.partner, station: isStation(current()), from: live.currentTime } : undefined
+      hearing = on && current() ? { id: current().id, since: Date.now(), partner: isTogether() ? room.partner : undefined, station: isStation(current()), isFar: files?.isFar, from: live.currentTime } : undefined
     }
 
     // ---------- volume and sound ----------
 
+    let fading = 1 // how much of the volume is left while the sleep timer fades out
+    let musicPart = 1 // how much of it is left while the ambient sounds have the focus
+    const loudness = () => Math.ceil(Math.min(100, volume) * fading * musicPart)
+    /** Makes only the music quieter, from 0 to 1, without changing the user's volume. */
+    function setMusicPart(part) {
+      musicPart = part
+      player('setVolume', loudness())
+      live.volume = loudness() / 100
+    }
+    /** Makes it quieter for a moment, from 0 to 1, without changing the user's volume. */
+    function setFade(part) {
+      if (part === fading) return
+      fading = part
+      player('setVolume', loudness())
+      live.volume = loudness() / 100
+      emit('fade', part)
+    }
+    let unmuted
+    function mute() {
+      if (volume) unmuted = volume
+      setVolume(volume ? 0 : unmuted || 60)
+    }
     let boosting = false // neither this nor a volume above 100 is kept for the next start
     function setVolume(level) {
       volume = Math.min(boosting ? 300 : 100, Math.max(0, Math.round(level)))
       localStorage.trayVolume = Math.min(100, volume)
-      player('setVolume', Math.min(100, volume))
-      live.volume = Math.min(1, volume / 100)
+      player('setVolume', loudness())
+      live.volume = loudness() / 100
       tuneSound()
       drawVolume()
       report()
@@ -1395,6 +1641,7 @@
     function tuneSound() {
       const wanted = { boost: Math.max(1, volume / 100), tones: localStorage.trayTonesOff === '1' || tones().every(tone => !tone) ? null : tones() }
       liveSound?.tune(wanted)
+      files?.tune(wanted)
       post(undefined, JSON.stringify({ tune: wanted }))
     }
     function drawVolume() {
@@ -1442,6 +1689,8 @@
     let liveAt, liveType // where the app has the sound of this one, and what it is
     let recording // since when it is being recorded
     let drops = 0 // how often the sound broke off, until it plays again
+    const AGAIN = [5, 10, 15, 30, 30, 60, 60, 60, 60, 60] // the seconds until a station that broke off is tried again
+    let returns = 0 // how many of them have passed
     const KEPT = ['id', 'title', 'artist', 'url', 'thumb', 'tags', 'lat', 'lng'] // of a station, when it is saved
     const savedStations = name => JSON.parse(localStorage[name] ?? '[]')
     const plainStation = station => Object.fromEntries(KEPT.map(key => [key, station[key]]))
@@ -1451,6 +1700,7 @@
       const was = isKept(station)
       kept = was ? kept.filter(({ id }) => id !== station.id) : [plainStation(station), ...kept]
       localStorage.trayStations = JSON.stringify(kept)
+      emit('count', 'station.kept', kept.length)
       toast(was ? `"${station.title}" is no longer a favorite` : `"${station.title}" is now one of your favorite stations`)
       drawTrack()
       stationsChanged()
@@ -1468,6 +1718,7 @@
     }
     async function tune(station) {
       const mine = ++tunes
+      isHung = false
       isTuned = true
       hush()
       liveAt = undefined
@@ -1491,6 +1742,7 @@
       live.load()
     }
     function pauseLive() {
+      isHung = false
       if (!liveAt) tunes++ // it isn't there yet
       hush()
       changed(2)
@@ -1515,6 +1767,7 @@
       tellApp('untune')
     }
     const OFF_AIR = { address: "can't be reached right now", answer: "can't be reached right now", format: "sends in a format that can't be played here", lost: 'went off the air' }
+    let broughtSound // the last station that could be heard
     async function offAir(why) {
       const station = current(), mine = ++tunes
       // A favorite from long ago may have another address by now.
@@ -1525,6 +1778,16 @@
       }
       hush()
       liveAt = undefined
+      const isOff = !await network.check()
+      if (mine !== tunes) return
+      if (isOff || why !== 'format' && station === broughtSound && returns < AGAIN.length) { // it was fine a moment ago
+        isHung = isOff
+        changed(3)
+        drawProgress()
+        if (isOff) return
+        app.social.stalls()
+        return void setTimeout(() => { if (mine === tunes) tune(station) }, AGAIN[returns++] * 1000)
+      }
       ranOut = true
       changed(2)
       tellApp('sleep')
@@ -1532,7 +1795,8 @@
       toast(`"${station.title}" ${OFF_AIR[why] ?? OFF_AIR.lost}`)
     }
     live.onplaying = () => {
-      drops = 0
+      drops = returns = 0
+      broughtSound = current()
       changed(1)
       keepUp() // the host may have paused meanwhile
       drawProgress()
@@ -1558,7 +1822,10 @@
         const was = recording
         recording = what === 'recording' && data.on ? Date.now() : undefined
         if (recording) toast('Recording. Press the button again to save it.')
-        else if (what === 'saved') toast(`Saved as "${data.file}" in ${data.folder}`, 8000)
+        else if (what === 'saved') {
+          emit('count', 'record.saved', 1)
+          toast(`Saved as "${data.file}" in ${data.folder}`, 8000)
+        }
         else if (data.why) toast(data.why === 'format' ? "This station can't be recorded: its format doesn't allow to start in the middle." : was ? "The recording had to stop. Is the disk full?" : "Couldn't start the recording.")
         press('record', Boolean(recording))
         $('record').title = $('record').ariaLabel = recording ? 'Stop and save the recording' : 'Record this station'
@@ -1582,10 +1849,11 @@
     const pressed = {
       toggle: () => {
         if (!ad && ranOut && isStation(current()) && isGuest() && room.last?.playing) return resumeLive() // only this side lost the station
+        if (!ad && ranOut && isFile(current()) && isGuest() && room.last?.playing) return player('playVideo') // or the sound of the other PC
         return ad ? toggle() : tellHost('toggle', !isPlaying()) || toggle()
       },
-      next: () => tellHost('next') || next(),
-      previous: () => tellHost('previous') || previous(),
+      next: () => tellHost('next', current()?.key) || next(),
+      previous: () => tellHost('previous', current()?.key) || previous(),
     }
     window.panel = {
       ...pressed,
@@ -1595,7 +1863,8 @@
         localStorage.trayCompactZoom = zoom
         localStorage.trayCompactLast = [[1, 3, 4][shape()], zoom]
       },
-      moved: (x, y) => { if (!compact || !ad || adDragged) localStorage[placeName()] = `${x},${y}` },
+      /** `kind` is the one that the window had then, because the page may be at another one already. */
+      moved: (x, y, kind) => { if (kind !== 1 || !ad || adDragged) localStorage[['trayPlace', 'trayCompactPlace', 'trayBarPlace'][kind]] = `${x},${y}` },
       /** The window was dragged to another corner, or to another monitor. */
       anchored: (corner, screen) => {
         Object.assign(localStorage, { trayCorner: corner, trayScreen: screen })
@@ -1603,12 +1872,18 @@
         if (field) field.value = screen
       },
       screens: drawScreens,
+      landed: edges => landBar(edges),
+      memory: bytes => showMemory(bytes),
+      sideMoved: (...place) => movedBeside(...place),
+      sideOpened: name => besideOpened(name),
+      sideClosed: name => closeBeside(name),
       startup: on => { startup.checked = on },
       peeked: () => { peeked = true },
       updateFailed: () => {
         isUpdating = false
         toast("Couldn't download the update. It asks again the next time you open the app.")
       },
+      saved: isDone => toast(isDone ? 'Saved in your Downloads folder' : "The file couldn't be saved. Is there room for it on this PC?"),
       hotkeyTaken: () => toast(`Another program already uses ${hotkeyName()}. Choose other keys in Settings.`),
     }
 
@@ -1651,6 +1926,7 @@
     let heard // the last answer of hear() in sound.js
     /** What is heard now: of the radio, or of YouTube's player, which answers a moment later. */
     function soundNow() {
+      if (isFile(current())) return isPlaying() ? files?.hear() : undefined
       if (isStation(current())) return isPlaying() ? liveSound?.hear() : undefined
       post(undefined, ASK_SOUND)
       return performance.now() - heard?.at < 300 ? heard : undefined
@@ -1659,7 +1935,8 @@
     let nextPicture, resting = 0 // seconds since the music stopped: a few more, until everything has come down
     let pictured = 0, sceneRests = false, theme = [] // when the last picture was drawn, and the colors of the window
     let windowAt, isMoving // where the window was then, and whether it is being dragged
-    const isAway = () => option('trayUnfocused') === 1 && !document.hasFocus() && !document.body.matches(':hover')
+    let look = {} // the settings of the background, see sceneLook()
+    const isAway = () => option('trayUnfocused') === 1 && !document.hasFocus() && !document.body.matches(':hover') && !isUsedBeside()
     let wasAway = false
     /** Stops what moves, or lets it go on, after the user went to another window or came back. */
     function drawAway() {
@@ -1679,37 +1956,50 @@
     function visualize() {
       if (nextPicture || document.hidden) return
       if (isAway()) return void setTimeout(drawAway)
-      const isSeen = resting < 3 && $('visual').checkVisibility() && (compact || $('words').hidden) // not off, or behind the lyrics
-      const hasScene = !$('scene').hidden && !sceneRests
+      const isSeen = resting < 3 && $('visual').checkVisibility() && (compact || form === 'full' || $('words').hidden) // not off, or behind the lyrics
+      const hasScene = !$('scene').hidden && !sceneRests && !(isSeen && form === 'full') // it would be behind the visualizer
       if (!isSeen && !hasScene) return
-      const now = performance.now(), seconds = Math.min(.1, (now - pictured) / 1000), fps = isSeen || resting < 3 || isMoving ? FPS[option('trayFps')] : 10 // it only drifts while nothing plays
+      const now = performance.now(), seconds = Math.min(.1, (now - pictured) / 1000), fps = isSeen || resting < 3 || isMoving || hasScene && look.keeps ? FPS[option('trayFps')] : 10 // it only drifts while nothing plays
       const again = () => {
         nextPicture = fps > 30 && performance.now() - now < 1000 / fps - 4 ? requestAnimationFrame(again) : 0 // a faster screen skips some
         if (!nextPicture) visualize()
       }
       pictured = now
       resting = isPlaying() ? 0 : resting + seconds
-      const sound = isSeen || option('trayBassFlashes') ? soundNow() : undefined
-      if (isSeen) drawVisual(sound, seconds)
-      if (hasScene) sceneRests = !drawScene(sound, seconds)
+      const sound = isSeen || hasScene && look.hears ? soundNow() : undefined
+      if (isSeen) {
+        drawVisual(sound, seconds)
+        drawn.visual++
+      }
+      if (hasScene) {
+        sceneRests = !drawScene(sound, seconds)
+        drawn.scene++
+      }
       nextPicture = fps > 30 ? requestAnimationFrame(again) : setTimeout(again, 1000 / fps - 1)
     }
     function drawScene(sound, seconds) {
-      const before = windowAt, [back, accent, ink] = theme
+      const before = windowAt, part = look.follows && duration > 0 && !isStation(current()) ? Math.min(1, (time + (isPlaying() ? (Date.now() - timeAt) / 1000 : 0)) / duration) : undefined // radio has no end
       windowAt = [screenX, screenY]
       const moved = before && option('traySceneMove') ? { x: windowAt[0] - before[0], y: windowAt[1] - before[1] } : { x: 0, y: 0 }
       isMoving = Boolean(moved.x || moved.y)
-      return scene.draw({
-        effect: SCENES[option('trayScene')], weather: WEATHERS[option('trayWeather')], intensity: option('traySceneStrength') / 100, speed: option('traySceneSpeed') / 100,
-        colors: { back, ink, accent }, dark: option('trayDark') === 1 || Boolean(disc()), playing: isPlaying(), flashes: option('trayFlashes') === 1, bassFlashes: option('trayBassFlashes') === 1,
-        sound, moved, seconds, calm: calm.matches,
-      })
+      return scene.draw(Object.assign(look, { playing: isPlaying() || look.keeps, force: part === undefined ? 1 : songTide(part), sound, moved, seconds, calm: calm.matches, tell: emit }))
+    }
+    let behind // the color that is behind the player on the whole screen, if it isn't the one of the theme
+    function standOut(color) {
+      if (color === behind) return
+      behind = color
+      const [red, green, blue] = color ? readColor(color) : [], light = red * .3 + green * .6 + blue * .1
+      document.documentElement.classList.toggle('overdark', light < 110)
+      document.documentElement.classList.toggle('overlight', light >= 110)
     }
     function drawVisual(sound, seconds) {
-      const name = Object.keys(PALETTES)[option('trayVisualColors')]
+      if (visualApp) styleCycle.tick(performance.now()) // may change the style
+      const style = STYLES[option('trayVisualStyle')] ?? STYLES[0], palette = visualApp ? visualPalette(style, theme, coverColors) : OWN_COLORS[style] ?? theme
+      standOut(palette === theme ? undefined : palette[0][0].length > 1 ? palette[0][0] : palette[0]) // some have a list for each tone
       drawSound(sound, {
-        style: STYLES[option('trayVisualStyle')],
-        palette: { 'Theme color': STYLES[option('trayVisualStyle')] === 'Globe' ? SPECTRUM : theme, 'Cover of the song': coverColors ?? theme, 'My colors': ownColors() }[name] ?? PALETTES[name],
+        style,
+        palette,
+        looks: visualApp && visualLooks(),
         change: CHANGES[option('trayVisualChange')],
         speed: option('trayVisualSpeed') / 100,
         size: option('trayVisualPixel'),
@@ -1719,7 +2009,7 @@
         morph: calm.matches ? 'Crossfade' : MORPHS[option('trayVisualMorph')],
         morphTime: option('trayVisualMorphTime') / 1000,
         glow: option('trayVisualGlow') === 1,
-        round: !compact && !isSquare(),
+        round: !compact && !isSquare() && form !== 'full',
         seconds,
       })
     }
@@ -1732,10 +2022,11 @@
     })
     /** Also when paused: draws again after something about it changed. */
     function redrawVisual() {
-      const on = localStorage.trayVisual === '1' && !disc(), look = getComputedStyle($('visual')) // a disc shows its cover
+      const on = localStorage.trayVisual === '1' && !disc(), colors = getComputedStyle($('visual')) // a disc shows its cover
       $('visual').hidden = !on
       press('visualizer', on)
-      theme = [look.backgroundColor, look.color, getComputedStyle(document.body).color]
+      theme = [colors.backgroundColor, colors.color, getComputedStyle(document.body).color]
+      look = sceneLook(theme, coverColors, option('trayDark') === 1 || Boolean(disc()), calm.matches)
       if ($('scene').hidden !== (!option('trayScene') || Boolean(disc()))) scene.clear()
       $('scene').hidden = !option('trayScene') || Boolean(disc()) // around a disc is nothing
       sceneRests = false
@@ -1748,7 +2039,8 @@
       redrawVisual()
     }
     $('visual').onclick = () => {
-      localStorage.trayVisualStyle = (option('trayVisualStyle') + 1) % STYLES.length
+      styleCycle.due = undefined // the next one of the cycle comes a whole while later
+      setStyle((option('trayVisualStyle') + 1) % STYLES.length || 0)
       toast(STYLES[option('trayVisualStyle')], 500)
       redrawVisual()
     }
@@ -1758,11 +2050,17 @@
     const isChess = () => option('trayStyle') === CHESS && !disc() // a disc looks the same in every style
     const isMatch = () => isChess() && !compact && localStorage.trayMatch !== '0' && !isStation(current())
     const isSquare = () => isChess() || localStorage.traySquare === '1'
-    /** Which shape the compact player has now: 0 wide, 1 square, 2 circle. */
+    /** Which shape the compact player has now: 0 wide, 1 square, 2 circle, 3 bar, 4 bar that stands. */
     let toldGlass = ''
-  const shape = () => compact && !ad ? Math.min(2, option('trayCompactShape')) : 0
+    const isBar = () => compact && form === 'bar'
+    /** The player and the lists are side by side: on the whole screen, or each in a window. */
+    const isApart = () => form === 'full' || isBeside('library')
+    const isAtPlayer = () => document.body.classList.contains('playing') && !isApart()
+    /** What the line of the song looks like a chess board in. The bar is too small for that. */
+    const isBoard = () => isChess() && !isBar()
+    const shape = () => isBar() ? option('trayBarStands') ? 4 : 3 : compact && !ad ? Math.min(2, option('trayCompactShape')) : 0
     /** And which disc that circle is, if it is one. */
-    const disc = () => compact && !ad && ['cd', 'vinyl'][option('trayCompactShape') - 3] || ''
+    const disc = () => compact && !ad && !isBar() && ['cd', 'vinyl'][option('trayCompactShape') - 3] || ''
     let ringPoints
     function drawShape() {
       const square = isSquare(), bar = BARS[shape()], track = $('ring').querySelector('.track')
@@ -1770,9 +2068,9 @@
       $('square').title = $('square').ariaLabel = isChess() ? 'Chess match in place of the cover' : 'Square cover'
       if (!$('disc').classList.toggle('match', isMatch())) $('cover').title = ''
       $('disc').classList.toggle('square', square && !compact)
-      $('ring').setAttribute('viewBox', compact && !disc() ? `0 0 ${bar} 20` : '0 0 320 320')
-      const inset = isChess() ? bar / 16 : 10 // to the middle of the first of its eight squares
-      const line = disc() ? BOW : compact ? `M${inset} 10H${bar - inset}` : isMatch() ? FRAME : isChess() ? EDGE : square ? SQUARE : ROUND
+      $('ring').setAttribute('viewBox', shape() === 4 ? `0 0 20 ${bar}` : compact && !disc() ? `0 0 ${bar} 20` : '0 0 320 320')
+      const inset = isBoard() ? bar / 16 : 10 // to the middle of the first of its eight squares
+      const line = disc() ? BOW : shape() === 4 ? `M10 ${inset}V${bar - inset}` : compact ? `M${inset} 10H${bar - inset}` : isMatch() ? FRAME : isChess() ? EDGE : square ? SQUARE : ROUND
       for (const path of $('ring').querySelectorAll('path:not(.piece)')) path.setAttribute('d', line)
       const length = track.getTotalLength()
       ringPoints = Array.from({ length: STEPS + 1 }, (_, i) => track.getPointAtLength(length * i / STEPS))
@@ -1829,7 +2127,7 @@
       if (kind && !gaining) gain()
     }
     function gain() {
-      const to = Number(spin !== undefined && isPlaying() && !calm.matches && !wasAway)
+      const to = Number(spin !== undefined && isPlaying() && !calm.matches && !wasAway && !option('trayStill'))
       gaining = undefined
       if (!spin || speed === to) return
       speed = Math.min(1, Math.max(0, speed + (to ? .1 : -.1)))
@@ -1855,9 +2153,9 @@
       if (isPlaying()) resting = 0
       visualize()
       const moves = compact ? 7 : 27, exact = duration ? Math.min(1, time / duration) : 0
-      const f = isChess() && !isMatch() ? Math.round(exact * moves) / moves : exact
+      const f = isBoard() && !isMatch() ? Math.round(exact * moves) / moves : exact
       const { x, y } = ringPoints[Math.round(f * STEPS)]
-      $('ring').querySelector('.played').setAttribute('stroke-dashoffset', isChess() ? Math.min(.9999, 1 - f) : 1 - f) // with the first square
+      $('ring').querySelector('.played').setAttribute('stroke-dashoffset', isBoard() ? Math.min(.9999, 1 - f) : 1 - f) // with the first square
       $('ring').querySelector('.track').setAttribute('stroke-dashoffset', -f) // only the rest, or it would show behind the wave
       $('wave').style.width = `${x - 8}px`
       $('disc').classList.toggle('moving', isPlaying())
@@ -1868,7 +2166,7 @@
       dot.style.animationDelay = `${step * -60}ms`
       turn(exact)
       if (isMatch()) drawMatch(f)
-      else if (isChess()) standOn({ x, y }, f === 1)
+      else if (isBoard()) standOn({ x, y }, f === 1)
       $('ring').setAttribute('aria-valuemax', Math.round(duration))
       $('ring').setAttribute('aria-valuenow', Math.round(time))
       $('ring').setAttribute('aria-valuetext', `${clock(time)} of ${clock(duration)}`)
@@ -1892,11 +2190,13 @@
       const track = current()
       if (!track) return
       $('swap').style.visibility = ''
-      const isNew = $('art').dataset.id !== track.id, swipes = isNew && $('art').dataset.id && compact && !document.hidden && !calm.matches
-      if (swipes) swipe()
+      const isNew = $('art').dataset.id !== track.id, swipes = isNew && $('art').dataset.id && $('title').checkVisibility() && !document.hidden && !calm.matches && !wasAway && !ad
+      if (isNew) coverChange ??= newCoverChange(app)
+      if (swipes) coverChange.before(back, !isMatch())
       loop($('title'), track.title)
       $('artist').textContent = under(track)
-      $('artist').title = !isStation(track) ? 'Songs and albums by this artist' : track.now ? 'Look for this song' : ''
+      $('artist').title = isFile(track) ? 'Your files by this artist' : !isStation(track) ? 'Songs and albums by this artist' : track.now ? 'Look for this song' : ''
+      document.documentElement.classList.toggle('file', isFile(track))
       if (document.documentElement.classList.toggle('radio', isStation(track)) !== wasRadio) {
         wasRadio = !wasRadio
         $('like').title = $('like').ariaLabel = wasRadio ? 'Favorite station' : 'Like'
@@ -1909,7 +2209,8 @@
           if (track.thumb) Object.assign(new Image(), { onload() { if (track === current() && this.naturalWidth > 179) $('art').src = track.thumb }, src: track.thumb }) // most of their pictures are tiny
           stationsChanged()
         }
-        if (!swipes) appear($('title').parentElement)
+        if (!swipes && coverWay(app) !== 'None') appear($('title').parentElement)
+        emit('song', track)
       }
       for (const [id, status] of [['like', 'LIKE'], ['dislike', 'DISLIKE']]) press(id, likeOf(track) === status)
       if (document.body.classList.contains('playing')) $('heading').textContent = from
@@ -1917,34 +2218,10 @@
       drawProgress()
       drawLyrics()
     }
-    const SWIPE = { duration: 300, easing: 'ease-out' }
-    let oldArt, oldWay // stays in front until the new cover is loaded, and then leaves to this side
-    /** In the compact player the song on screen leaves to one side and the next one comes from the other. Call it before the change. */
-    function swipe() {
-      const names = $('title').parentElement, old = names.cloneNode(true), box = names.getBoundingClientRect(), way = back ? 120 : -120
-      const running = names.querySelector('.belt')?.getAnimations()[0]
-      old.inert = true
-      Object.assign(old.style, { position: 'absolute', left: `${box.x - 1}px`, top: `${box.y - 1}px`, width: `${box.width}px` }) // 1 is the border
-      names.after(old)
-      oldWay = back ? 100 : -100
-      if (running) old.querySelector('.belt').getAnimations()[0].currentTime = running.currentTime
-      old.animate([{}, { opacity: 0, translate: `${way}px 0` }], SWIPE).onfinish = () => old.remove()
-      names.animate([{ opacity: 0, translate: `${-way}px 0` }, {}], SWIPE)
-      if (oldArt || disc()) return // the picture on a disc turns, so it can't move aside
-      oldArt = $('art').cloneNode()
-      oldArt.removeAttribute('id')
-      Object.assign(oldArt.style, { position: 'absolute', inset: 0 })
-      $('art').after(oldArt)
-    }
+    let coverChange // from listen.js
     $('art').onload = $('art').onerror = () => {
-      if (!oldArt) return appear($('art'), '0 0')
-      const old = oldArt
-      oldArt = undefined
-      // Side by side in one element that moves: moving them one by one opens a gap between them.
-      old.style.translate = `${oldWay}% 0`
-      $('pictures').animate([{ translate: `${-oldWay}% 0` }, {}], SWIPE)
-      $('art').animate([{ opacity: 0 }, {}], SWIPE)
-      old.animate([{}, { opacity: 0 }], SWIPE).onfinish = () => old.remove()
+      if (coverChange?.isWaiting) coverChange.loaded()
+      else if (coverWay(app) !== 'None') appear($('art'), '0 0')
     }
     /** In the Queue view the entry counts, because the same song can be there twice. */
     function markCurrent(row) {
@@ -2001,7 +2278,7 @@
       box.scrollTop = 0
       let words, failed, source = document.createElement('small')
       try {
-        [words = isStation(current()) ? 'Live radio has no lyrics.' : 'There are no lyrics for this song.', source.textContent = ''] = !isStation(current()) && await lyricsOf(id) || []
+        [words = isStation(current()) ? 'Live radio has no lyrics.' : isFile(current()) ? 'There are no lyrics for files from this PC.' : 'There are no lyrics for this song.', source.textContent = ''] = isOnYouTube(current()) && await lyricsOf(id) || []
       } catch (error) {
         words = `Couldn't load the lyrics. ${error.message}`
         failed = true
@@ -2017,7 +2294,7 @@
 
     const moveDot = f => { time = f * duration; timeAt = Date.now(); drawProgress() }
     const seek = () => {
-      player('seekTo', time, true)
+      if (!isElsewhere) player('seekTo', time, true)
       timeAt = Date.now()
       holdUntil = Date.now() + 700 // it still reports the old position for a moment
       if (tellHost('seek', time)) room.settled = Date.now() + 3000 // until the host's answer
@@ -2045,6 +2322,7 @@
       const f = ringFraction(event), { x, y } = ringPoints[Math.round(f * STEPS)], box = $('ring').getBoundingClientRect(), scale = box.width / $('ring').viewBox.baseVal.width
       $('at').hidden = !duration
       $('at').textContent = clock(f * duration)
+      if (isBar()) return placeIn($('at'), new DOMRect(box.x + x * scale, box.y + y * scale))
       $('at').style.left = `${Math.max(8, Math.min(innerWidth - 8 - $('at').offsetWidth, box.x + x * scale - $('at').offsetWidth / 2))}px`
       $('at').style.top = `${box.y + y * scale - $('at').offsetHeight - 14}px`
     })
@@ -2061,6 +2339,15 @@
       keySeek = setTimeout(seek, 200)
     }
 
+    /** Jumps this many seconds ahead, or back. Several in a row go there at once. */
+    function skip(seconds) {
+      if (!duration || ad || isStation(current()) || holdUntil === Infinity) return
+      moveDot(Math.min(1, Math.max(0, (time + (state === 1 ? (Date.now() - timeAt) / 1000 * pace : 0) + seconds) / duration)))
+      holdUntil = Date.now() + 700
+      clearTimeout(keySeek)
+      if (document.hidden) seek()
+      else keySeek = setTimeout(seek, 180)
+    }
     $('times').onclick = () => {
       localStorage.trayCountdown = localStorage.trayCountdown === '1' ? 0 : 1
       drawProgress()
@@ -2089,6 +2376,7 @@
       tip.firstChild.textContent = track.title
       tip.lastChild.textContent = track.artist
       const arrow = $(tipFor).getBoundingClientRect()
+      if (isBar()) return placeIn(tip, arrow)
       tip.style.left = `${Math.max(12, Math.min(innerWidth - 12 - tip.offsetWidth, arrow.x + arrow.width / 2 - tip.offsetWidth / 2))}px`
       tip.style.top = `${arrow.y - tip.offsetHeight - 8}px`
     }
@@ -2102,10 +2390,16 @@
     }
     $('artist').onclick = () => isStation(current()) ? findSong(current().now) : goTo(current(), false, $('artist'))
     $('record').onclick = () => tellApp('record', recording ? '?on=0' : `?${new URLSearchParams({ on: 1, name: current().title })}`)
-    $('more').onclick = () => { if (current()) songMenu($('more'), current()) }
+    $('more').onclick = () => { if (current()) songMenu($('more'), current(), undefined, true) }
+    // The same with a right click, which also is the way to it in the compact player.
+    $('player').oncontextmenu = event => {
+      if (!current() || event.defaultPrevented || event.target.closest('button, #words')) return
+      songMenu({ getBoundingClientRect: () => new DOMRect(event.clientX, event.clientY), checkVisibility: () => true }, current(), undefined, true)
+    }
     $('volume').popoverTargetElement = $('sound')
     const placeSound = () => {
       const box = $('volume').getBoundingClientRect(), { offsetWidth, offsetHeight } = $('sound')
+      if (isBar()) return placeIn($('sound'), box)
       $('sound').style.left = `${shape() === 2 ? (innerWidth - offsetWidth) / 2 : Math.max(8, Math.min(innerWidth - 8 - offsetWidth, box.right - offsetWidth))}px`
       $('sound').style.top = `${shape() === 2 && $('tones').open ? (innerHeight - offsetHeight) / 2 : Math.max(8, box.top - offsetHeight - 8)}px` // in the middle of a circle its corners have room
     }
@@ -2163,6 +2457,7 @@
       drawAccent()
       redrawVisual()
     })
+    accentField.beforePicking = () => localStorage.trayAccent ? undefined : () => accentReset.click()
     function drawAccent() {
       const own = localStorage.trayAccent, { style } = document.documentElement
       for (const name of ['--accent', '--walked']) {
@@ -2204,17 +2499,20 @@
       tellApp('strip', localStorage.trayStripScreen ?? 0)
       tellApp('hotkey', option('trayHotkey') ? hotkey().slice(0, 2) : '')
       showNeeded()
+      emit('options')
     }
     /** The shape of the compact player, and the blur behind the window: Windows can't cut that round. */
     function applyShape() {
-      const looks = document.documentElement.classList, style = option('trayStyle'), glass = shape() !== 2 && (style ? style === CRYSTAL : option('trayGlass') === 1)
+      const looks = document.documentElement.classList, style = option('trayStyle'), glass = form !== 'bar' && form !== 'full' && shape() !== 2 && (style ? style === CRYSTAL : option('trayGlass') === 1)
       looks.toggle('tile', shape() === 1)
       looks.toggle('circle', shape() === 2)
       looks.toggle('disc', disc() !== '')
       looks.toggle('cd', disc() === 'cd')
       looks.toggle('vinyl', disc() === 'vinyl')
       looks.toggle('chess', isChess())
-      looks.toggle('wavy', option('trayWave') === 1 && !isChess() && !disc())
+      looks.toggle('isbar', isBar())
+      looks.toggle('stands', shape() === 4)
+      looks.toggle('wavy', option('trayWave') === 1 && !isChess() && !disc() && !isBar())
       looks.toggle('glass', glass)
       const look = `${Number(glass)}${option('trayDark')}`
       if (look !== toldGlass) tellApp('glass', toldGlass = look) // only then: starting the blur again while the window changes its size can stop it
@@ -2223,9 +2521,10 @@
     function showNeeded() {
       for (const row of $('list').querySelectorAll('[data-needs]')) row.hidden = !NEEDS[row.dataset.needs]()
     }
-    const ownFields = { trayRecordings: () => textButton('Open the folder', () => tellApp('recordings')), trayAccent: () => fields(accentReset, accentField), trayVisualOwn: ownColorFields, trayStartup: () => startup, trayKeys: () => keyField }
+    const ownFields = { ...MORE.fields, trayRecordings: () => textButton('Open the folder', () => tellApp('recordings')), trayAccent: () => fields(accentReset, accentField), trayVisualOwn: ownColorFields, trayStartup: () => startup, trayKeys: () => keyField }
     function optionRow(name) {
-      const [label] = OPTIONS[name], hint = HINTS[name], field = ownFields[name]?.() ?? optionField(name), element = line(label, field, hint)
+      const [label] = OPTIONS[name], hint = HINTS[name], field = ownFields[name]?.(app) ?? optionField(name), element = line(label, field, hint)
+      if (MORE.info[name]) element.firstChild.firstChild.after(' ', MORE.info[name](app))
       Object.assign(field, { ariaLabel: label, ariaDescription: hint ?? null })
       if (NEEDS[name]) element.dataset.needs = name
       return element
@@ -2265,18 +2564,49 @@
       element.append(heading, ...lines)
       return element
     }
+    /** The titles of the folded groups. At first all but the two that everyone needs. An empty list is from a version that saved it without being asked; this one always has something in it. */
+    function folded() {
+      const saved = readSaved('trayFolded')
+      return Array.isArray(saved) && saved.length ? saved : [...Object.keys(SETTINGS), 'Monitors', 'About'].filter(title => title !== 'Appearance')
+    }
     /** A group of the settings. A click on its title folds it, also for the next time. */
     function foldable(title, ...lines) {
       const element = document.createElement('details'), heading = document.createElement('summary')
-      const folded = () => JSON.parse(localStorage.trayFolded ?? '[]')
       element.className = 'group'
+      element.dataset.title = title
       element.open = !folded().includes(title)
-      element.ontoggle = () => { localStorage.trayFolded = JSON.stringify([...folded().filter(other => other !== title), ...(element.open ? [] : [title])]) }
+      element.ontoggle = () => {
+        const all = folded()
+        if (element.open === all.includes(title)) save('trayFolded', [...all.filter(other => other && other !== title), element.open ? '' : title])
+      }
       heading.textContent = title
       heading.insertAdjacentHTML('beforeend', ICONS.ahead)
       if (HINTS[title]) lines.unshift(Object.assign(document.createElement('p'), { textContent: HINTS[title] }))
       element.append(heading, ...lines)
       return element
+    }
+    /** A part of a long group, folded until it is opened. `name` is what that is saved under. `rest()` is for after something else has opened it. */
+    function foldAway(name, title, ...lines) {
+      const element = document.createElement('details'), heading = document.createElement('summary'), opened = () => [].concat(readSaved('trayOpenParts', []))
+      element.className = 'foldpart'
+      element.rest = () => { element.open = opened().includes(name) }
+      element.rest()
+      heading.textContent = title
+      heading.insertAdjacentHTML('beforeend', ICONS.ahead)
+      heading.onclick = () => save('trayOpenParts', [...opened().filter(other => other !== name), ...element.open ? [] : [name]])
+      element.append(heading, ...lines)
+      return element
+    }
+    /** The lines for a group of settings. After a name that only is a heading, like the one of a game, they fold away below it. */
+    function rowsOf(options) {
+      const rows = []
+      let part
+      for (const name of Object.keys(options)) {
+        if (name.startsWith('trayGamePart-')) rows.push(part = foldAway(name, OPTIONS[name][0]))
+        else if (part) part.append(optionRow(name))
+        else rows.push(optionRow(name))
+      }
+      return rows
     }
     function textButton(label, action, cls = '') {
       const element = document.createElement('button')
@@ -2284,9 +2614,12 @@
       return element
     }
     async function signOut() {
-      if (!await ask('Sign out on this PC? The music stops, and the lists of songs and stations you played, the numbers in your profile and the order of your playlists are cleared. Your settings stay.', 'Sign out')) return
+      if (!await ask('Sign out on this PC? The music stops, and the lists of songs and stations you played, the numbers on your Social page, your audiobooks and the order of your playlists are cleared. Your settings and your medals stay.', 'Sign out')) return
+      const waits = [leaveRoom()] // 'signout': the other files forget too, and may add what has to be done before the page loads again
+      emit('signout', waits)
+      await Promise.race([Promise.allSettled(waits), new Promise(done => setTimeout(done, 1500))])
       listen(false)
-      for (const name of ['trayRecent', 'trayKnown', 'trayPlays', 'trayCounted', 'trayTuned', 'trayStats', 'trayArtists', 'traySessionCards', 'trayOrder']) delete localStorage[name]
+      for (const name of ['trayRecent', 'trayKnown', 'trayPlays', 'trayCounted', 'trayTuned', 'trayStats', 'trayArtists', 'trayArtistPlays', 'traySessionCards', 'trayOrder', 'trayRoom']) delete localStorage[name]
       tellApp('signout')
     }
     let accountName, accountHandle, accountPhoto
@@ -2319,6 +2652,8 @@
       const both = event.getModifierState('AltGraph') // Windows takes Ctrl + Alt for this key
       const ctrl = event.ctrlKey || both, alt = event.altKey || both, shift = event.shiftKey
       if (!ctrl && !alt && !/^F\d/.test(code)) return toast('Hold Ctrl or Alt as well, or use a key from F1 on.')
+      const holder = app.keys?.holder(event)
+      if (holder) return toast(`These keys are for "${holder}" in the app. Choose others, or change that one below first.`)
       const letter = /[0-9A-Z]/.test(String.fromCharCode(keyCode)) && /^(Key|Digit)/.test(code) ? String.fromCharCode(keyCode) : ''
       // What is printed on the other keys depends on the keyboard. Those of the number pad are not the same keys.
       const printed = letter || code.startsWith('Numpad') ? '' : (await navigator.keyboard.getLayoutMap()).get(code)
@@ -2329,59 +2664,100 @@
     const startup = document.createElement('input')
     startup.type = 'checkbox'
     startup.onchange = () => tellApp('startup', Number(startup.checked))
-    $('options').onclick = () => {
+    let groupBar // from listen.js
+    /** `name` is the group to go to, or else it is the one where the user was the last time. */
+    function settings(name) {
       viewing = {}
       show('browse', 'Settings')
       backTo(() => library())
       const account = loginKey() ? line('Signed in', textButton('Sign out', signOut))
         : line('Not signed in', textButton('Sign in', () => { location.href = SIGN_IN }))
       if (loginKey()) myName().then(name => { if (accountName) account.firstChild.textContent = `Signed in as ${name}` })
-      $('list').replaceChildren(
+      const groups = orderGroups([
         foldable('Account', account),
-        ...Object.entries(SETTINGS).map(([title, options]) => foldable(title, ...Object.keys(options).map(optionRow))),
+        ...Object.entries(SETTINGS).map(([title, options]) => foldable(title, ...rowsOf(options))),
         screensGroup,
         foldable('About', line('YTM Tray', VERSION), line('Changes in each version', textButton("What's new", showNews)), line('Updates', textButton('Check now', async ({ target }) => {
           target.disabled = true
           await checkUpdate(true)
           target.disabled = false
         }))),
-      )
+      ])
+      $('list').replaceChildren(...groups)
       showNeeded()
+      groupBar ??= newGroupBar(app)
+      groupBar.show(groups, name)
       tellApp('startup') // the app answers how it is now
       tellApp('screens') // and this too
     }
+    $('options').onclick = () => settings()
     applyOptions()
 
     // Both players sit in the same corner of the screen. Dragged far enough, they go to another one, and the pin detaches them from it.
     const pinName = () => compact ? 'trayCompactPin' : 'trayPin'
-    const placeName = () => compact ? 'trayCompactPlace' : 'trayPlace' // where it was last, while detached
-    const isPinned = () => localStorage[pinName()] === '1'
+    const placeName = () => isBar() ? 'trayBarPlace' : compact ? 'trayCompactPlace' : 'trayPlace' // where it was last, while detached
+    const isPinned = () => isBar() || form !== 'full' && localStorage[pinName()] === '1'
     /** `place` is where the window was, or empty to leave it where it is. */
     function applyPin(place = '') {
       press('pin', isPinned())
-      const shown = compact ? ad ? 2 : [1, 3, 4][shape()] : 0, zoom = compact ? option('trayCompactZoom') : parseInt(SCALES[option('trayScale')])
-      const last = compact ? 'trayCompactLast' : 'trayLast' // the shape and zoom that the window had at this place, to see if it needs more room now
+      const shown = form === 'full' ? 7 : isBar() ? shape() + 2 : compact ? ad ? 2 : [1, 3, 4][shape()] : 0, zoom = isBar() ? option('trayBarZoom') : compact ? option('trayCompactZoom') : parseInt(SCALES[option('trayScale')])
+      const last = isBar() ? 'trayBarLast' : compact ? 'trayCompactLast' : 'trayLast' // the shape and zoom that the window had at this place, to see if it needs more room now
       if (place) place += `,${localStorage[last] ?? [Number(compact), zoom]}`
       tellApp('window', [shown, Number(isPinned()), localStorage.trayCorner ?? 0, localStorage.trayScreen ?? 0, zoom, place])
-      if (!ad || !compact) localStorage[last] = [shown, zoom]
+      if (form !== 'full' && (!ad || !compact || isBar())) localStorage[last] = [shown, zoom]
+      if (isBar()) setTimeout(drawCuts)
     }
     $('pin').onclick = () => {
       localStorage[pinName()] = Number(!isPinned())
       delete localStorage[placeName()] // from the last time it was detached
       applyPin()
     }
-    function setCompact(on) {
-      if (compact === on) return
-      compact = on
+    const setCompact = on => { if (compact !== on) setForm(on ? 'compact' : 'window') }
+    let formBefore = 'window', wasPlaying = true // where the whole screen leads back to
+    /** What the window is from now on, see `form`. */
+    function setForm(next) {
+      if (form === next) return
+      const wasFull = form === 'full'
+      if (next === 'full') {
+        formBefore = form
+        wasPlaying = document.body.classList.contains('playing')
+      }
+      form = next
+      compact = next === 'compact' || next === 'bar'
       adDragged = false
-      document.documentElement.classList.toggle('compact', on)
-      $('compact').innerHTML = on ? ICONS.expand : ICONS.compact
-      $('compact').title = on ? 'Full player' : 'Compact player'
-      $('compact').setAttribute('aria-label', $('compact').title)
+      document.documentElement.classList.toggle('compact', compact)
+      document.documentElement.classList.toggle('isfull', next === 'full')
+      $('compact').innerHTML = next === 'full' ? ICONS.smaller : compact ? ICONS.expand : ICONS.compact
+      $('compact').ariaLabel = next === 'full' ? 'Leave full screen' : compact ? 'Back to the window' : 'Compact player'
+      $('compact').title = `${$('compact').ariaLabel}. Hold for all layouts`
+      if (wasFull) drawApart(compact || wasPlaying)
+      if (next === 'full') drawApart()
       hideTip()
       appear(document.body, '0 0')
       applyShape()
       applyPin(localStorage[placeName()])
+      emit('layout')
+    }
+    /** After the lists left the window of the player, or came back to it. `toPlayer` is which of the two that window then shows. */
+    function drawApart(toPlayer) {
+      const apart = isApart()
+      document.documentElement.classList.toggle('apart', apart)
+      ;(apart ? $('place') : $('heading')).after($('grid'))
+      $('place').textContent = heading
+      if (apart) document.body.classList.add('playing')
+      if (apart || !current() && !compact) toPlayer = Boolean(apart)
+      show(toPlayer ? 'player' : 'browse')
+    }
+    /** See `layout` in `app`. */
+    function setLayout(name) {
+      if (name === 'side') return isBeside('library') ? raiseBeside('library') : openBrowse()
+      if (!['window', 'compact', 'bar', 'full'].includes(name) || name === form) return
+      if (['compact', 'bar'].includes(name)) {
+        if (!current()) return toast('Choose a song first. These layouts only show the player.')
+        if (!isApart()) show('player')
+      }
+      if (name === 'full') closeBeside('library')
+      setForm(name)
     }
     /** Settings for which monitor to use. Only there with more than one. */
     const screensGroup = foldable('Monitors')
@@ -2407,8 +2783,14 @@
       })
       screensGroup.replaceChildren(screensGroup.firstChild, ...rows, note)
       screensGroup.hidden = all.length < 2
+      groupBar?.refresh()
     }
-    $('compact').onclick = () => setCompact(!compact)
+    $('compact').onclick = () => {
+      if (form === 'full') return setForm(formBefore)
+      if (compact) return setCompact(false)
+      if (current()) setLayout('compact')
+      else openLayouts($('compact'))
+    }
     $('shape').onclick = () => {
       const names = OPTIONS.trayCompactShape[2]
       openMenu($('shape'), names.map((name, i) => [name, () => setShape(i)]), ['wide', 'tile', 'circle', 'cd', 'vinyl'].map(name => ICONS[name]), option('trayCompactShape'))
@@ -2425,7 +2807,7 @@
     /** The edges of the compact player that the mouse is on, to change its size there: the sum of 1 left, 2 right, 4 top and 8 bottom. */
     function edgesAt({ clientX: x, clientY: y, target, pointerType }) {
       const width = innerWidth, height = innerHeight
-      if (!compact || ad || pointerType !== 'mouse' || target.closest?.('button, input, #ring, #ask, #sound, #menu')) return 0
+      if (!compact || isBar() || ad || pointerType !== 'mouse' || target.ownerDocument !== document || target.closest?.('button, input, #ring, #ask, #sound, #menu')) return 0
       if (shape() === 2) {
         const right = (x - width / 2) / (width / 2), down = (y - height / 2) / (height / 2), far = Math.hypot(right, down)
         return far < .95 || far > 1.02 ? 0 : (right < -.4 && 1) + (right > .4 && 2) + (down < -.4 && 4) + (down > .4 && 8)
@@ -2441,14 +2823,27 @@
       else delete dataset.edges
     }, { passive: true })
     document.documentElement.onpointerdown = event => { // not the body, which ends at its round corners
+      if (form === 'full') return
       const edges = event.button === 0 && !document.querySelector(':popover-open') && edgesAt(event)
       if (edges) return tellApp('resize', edges)
       const handle = event.target.closest(compact ? 'body' : 'header')
       if (event.button === 0 && handle && !event.target.closest('button, input, #ring, #ask, #sound') &&
         !document.querySelector(':popover-open')) {
         adDragged = ad && compact
-        tellApp('drag')
+        if (isBar()) stretchBar(event)
+        if (compact && !isBar() && !$('visual').hidden) dragSoon(event)
+        else tellApp('drag', Number(calm.matches))
       } // a click outside a menu only closes it
+    }
+    /** Moves the window as soon as the mouse moves. Until then it may be held, which shows the styles of the visualizer. */
+    function dragSoon({ clientX, clientY }) {
+      const done = new AbortController(), { signal } = done
+      addEventListener('pointermove', event => {
+        if (event.buttons && Math.hypot(event.clientX - clientX, event.clientY - clientY) < 7) return // further than onHold() allows
+        done.abort()
+        if (event.buttons && !document.querySelector(':popover-open')) tellApp('drag', Number(calm.matches))
+      }, { signal })
+      for (const end of ['pointerup', 'pointercancel', 'blur']) addEventListener(end, () => done.abort(), { signal })
     }
     applyPin(localStorage.trayPlace)
     drawShape()
@@ -2466,6 +2861,10 @@
       viewing = queueView = {}
       show('browse', 'Queue')
       backTo(() => show('player'))
+      const change = Object.assign(textButton('Queue options', () => queueMenu(change)), { title: 'Clear, remix, shuffle or reverse the queue' })
+      change.insertAdjacentHTML('beforeend', ICONS.ahead)
+      change.className = 'unfold'
+      $('tabs').append(change)
       $('list').replaceChildren()
       drawQueue()
       sorting = (track, before) => {
@@ -2473,6 +2872,22 @@
         tellHost('move', { key: track.key, after: before?.key })
         moveSong(track, before)
       }
+    }
+    /** What can be done with the whole queue. A guest asks the host for it. */
+    function queueMenu(anchor) {
+      if (!current()) return toast('The queue is empty')
+      const ask = (what, action, done) => () => {
+        if (isGuest() && !room.songs?.length) return toast(`${room.partner.name} doesn't share the queue`)
+        started++
+        if (!tellHost(what)) action()
+        if (done) toast(...done)
+      }
+      const songs = queue.length > 1
+      openMenu(anchor, [
+        ['Remix: add songs like these', ask('remix', remix, isGuest() ? ['Finding songs\u2026'] : undefined), freshButton(app)],
+        ...songs ? [['Shuffle the songs', ask('mixup', mixUp, ['The songs are in another order now'])], ['Reverse the order', ask('reverse', reverse, ['The songs go from the last to the first now'])],
+          ['Clear the queue', ask('clear', clearQueue, ['The queue is empty but for this song', 9000, ['Undo', () => { if (!tellHost('restore')) restoreQueue() }]])]] : [],
+      ])
     }
     let queueView = null // what `viewing` is while the queue is on screen
     function drawQueue() {
@@ -2510,35 +2925,63 @@
 
     // ---------- menus and questions ----------
 
-    /** `entries` are pairs of a label and what it does. */
+    /** `entries` are pairs of a label and what it does, and maybe a small button beside it. */
     /** With `icons`, one for each entry, they are side by side in the middle, and `now` is the pressed one. */
     function openMenu(anchor, entries, icons, now) {
       const menu = $('menu'), box = anchor.getBoundingClientRect()
-      menu.replaceChildren(...entries.map(([label, action], i) => {
+      if (!entries.length) return
+      menu.replaceChildren(...entries.map(([label, action, side], i) => {
         const entry = textButton(label, () => { menu.hidePopover(); action() })
         if (icons) Object.assign(entry, { innerHTML: icons[i], title: label, ariaLabel: label, ariaPressed: i === now })
-        return entry
+        if (!side) return entry
+        const both = make('div', '', 'both')
+        both.append(entry, side)
+        return both
       }))
       menu.classList.toggle('icons', Boolean(icons))
       menu.showPopover()
       menu.scrollTop = 0
-      menu.style.left = `${icons ? (innerWidth - menu.offsetWidth) / 2 : Math.max(12, Math.min(box.right, innerWidth - 12) - menu.offsetWidth)}px`
-      menu.style.top = `${Math.max(12, Math.min(box.bottom + 4, innerHeight - 12 - menu.offsetHeight))}px`
-      menu.children[now ?? 0].focus()
+      if (isBar()) placeIn(menu, box)
+      else menu.style.left = `${icons ? (innerWidth - menu.offsetWidth) / 2 : Math.max(12, Math.min(box.right, innerWidth - 12) - menu.offsetWidth)}px`
+      if (!isBar()) menu.style.top = `${Math.max(12, Math.min(box.bottom + 4, innerHeight - 12 - menu.offsetHeight))}px`
+      menu.querySelectorAll('button')[now ?? 0].focus()
     }
-    /** `remove` is the entry that takes the song out of the list it is in, if it can. */
-    function songMenu(anchor, track, remove) {
-      if (isStation(track)) return stationMenu(anchor, track, remove)
-      const entries = [['Start radio', () => startRadio(track)]]
-      if (loginKey()) entries.push(['Add to playlist\u2026', () => choosePlaylist(anchor, track)])
-      if (friends.length) entries.push([friends.length === 1 ? `Add to a playlist for ${friends[0].name}` : 'Add to a playlist for a friend\u2026', () => pickFriend(anchor, friend => {
-        const isNew = addFor(friend, [track]), { songs } = draftFor(friend)
-        if (isNew || songs.length < MOST_SONGS) toast(isNew ? `Added for ${friend.name}. Send it from Profile, Friends` : `"${track.title}" is already in the playlist for ${friend.name}`)
-      })])
+    /** `remove` is the entry that takes the song out of the list it is in, if it can. `isPlayer`: it is the menu of the song that plays. */
+    function songMenu(anchor, track, remove, isPlayer) {
+      if (isStation(track)) return stationMenu(anchor, track, remove, isPlayer)
+      const entries = [], isKnown = !/:/.test(track.id), isQueued = !isPlayer && viewing === queueView && queue.includes(track) // YouTube Music knows nothing about other files
+      isPlayer ||= isQueued && track === current()
+      if (isPlayer && compact && !shape() && duration && option('traySkips')) entries.push(['10 seconds back', () => skip(-10)], ['10 seconds ahead', () => skip(10)])
+      if (!isPlayer) entries.push(['Play next', () => isQueued ? moveNext(track) : add(track, me, true)])
+      if (!isPlayer && !isQueued) entries.push(['Add to queue', () => add(track)])
+      if (isKnown) entries.push(['Start radio', () => startRadio(track), freshButton(app)], ['Related music', () => openRelated(track)])
+      if (isKnown && loginKey()) entries.push(['Add to playlist\u2026', () => choosePlaylist(anchor, track)])
+      if (isKnown && friends.length) entries.push([friends.length === 1 ? `Add to a playlist for ${friends[0].name}` : 'Add to a playlist for a friend\u2026', () => pickFriend(anchor, friend => addForFriend(friend, track))])
+      for (const extra of MORE.song) entries.push(...extra(app, track, isPlayer))
       if (remove) entries.push(remove)
-      entries.push(['Go to artist', () => goTo(track, false, anchor)])
-      if (!track.links?.length || track.links.some(isAlbum)) entries.push(['Go to album', () => goTo(track, true, anchor)])
+      if (isKnown) entries.push(['Go to artist', () => goTo(track, false, anchor)])
+      if (isKnown && (!track.links?.length || track.links.some(isAlbum))) entries.push(['Go to album', () => goTo(track, true, anchor)])
+      if (isPlayer && room?.partner) entries.push(['Send a reaction\u2026', () => app.social.react(anchor)])
+      if (isPlayer) entries.push(timerEntry(anchor))
       openMenu(anchor, entries)
+    }
+    const timerEntry = anchor => ['Sleep timer\u2026', () => app.openTimer(anchor)]
+    function addForFriend(friend, track) {
+      const isNew = addFor(friend, [track]), { songs } = draftFor(friend)
+      if (isNew || songs.length < MOST_SONGS) toast(isNew ? `Added for ${friend.name}. Send it from Social, Friends` : `"${track.title}" is already in the playlist for ${friend.name}`)
+    }
+    /** Lets the user choose a playlist for a song, with whatever there is without an account. */
+    function addSomewhere(anchor, track) {
+      if (loginKey()) choosePlaylist(anchor, track)
+      else if (friends.length) pickFriend(anchor, friend => addForFriend(friend, track))
+      else toast('Sign in to add songs to your playlists')
+    }
+    /** Puts a song of the queue right after the one that plays. */
+    function moveNext(track) {
+      if (!queue.includes(track)) return
+      tellHost('move', { key: track.key, after: current().key })
+      moveSong(track, current())
+      toast(`"${track.title}" plays next`)
     }
     /** Returns whether the user agreed or, when it asks for a text that starts as `value`, that text. */
     function ask(question, yes, value, no = 'Cancel') {
@@ -2575,7 +3018,9 @@
 
     let room // the connection, with: host (this side made the code), code, partner, and for a guest the last state and the host's songs
     const me = localStorage.trayMe ??= hex(random(8)) // the same after a restart, so the place in the room is kept
-    const isGuest = () => Boolean(room && !room.host && room.partner)
+    /** Whether both hear the same music now: each side decides for itself whether it joins. While the other side can't be reached, each goes on alone. */
+    const isTogether = () => Boolean(room?.partner && room.music && room.partner.music && !room.lostAt)
+    const isGuest = () => isTogether() && !room.host
     /** Returns whether this side is a guest, and the host does it. */
     function tellHost(what, value) {
       if (!isGuest()) return false
@@ -2583,17 +3028,20 @@
       mine.send({ from: me, type: 'do', what, value })
       // This always gets an answer, so silence means that the host is gone. A short break in the network may cost one or two.
       const check = tries => {
-        if (room !== mine || mine.seen >= asked) return
-        if (!tries) return partnerLeft(`No answer from ${mine.partner.name}`)
+        if (room !== mine || !mine.partner || mine.lostAt || mine.seen >= asked) return
+        if (!tries) return lose()
         askTime()
-        setTimeout(check, 8000, tries - 1)
+        setTimeout(check, 5000, tries - 1)
       }
-      setTimeout(check, 3000, 3) // the answer to the command itself is usually enough
+      setTimeout(check, 3000, 2) // the answer to the command itself is usually enough
       return true
     }
     /** A clock that doesn't jump when the time of the PC is corrected, for the times that both sides compare. */
     const steady = () => performance.timeOrigin + performance.now()
-    const askTime = () => room.send({ from: me, type: 'ping', sent: steady() })
+    function askTime() {
+      room.askedAt ??= steady() // until anything comes from the other side
+      room.send({ from: me, type: 'ping', sent: steady() })
+    }
     /** A guest's player was paused or started by something else than this panel, like the keyboard's media keys. */
     function pressedElsewhere(now) {
       const last = isGuest() && room.last
@@ -2628,7 +3076,7 @@
     function shareQueue() {
       clearTimeout(queueSoon)
       const send = () => {
-        if (!room?.host || !room.partner) return
+        if (!room?.host || !isTogether()) return
         const start = Math.max(0, at - 20), songs = option('trayShare') ? forRoom(queue.slice(start)) : null, text = JSON.stringify(songs)
         if (text === room.sentQueue) return
         room.sentQueue = text
@@ -2643,7 +3091,7 @@
       if (number <= room.number) return // overtaken on the way
       room.number = number
       // The same objects for the songs that were there, so that the list on screen isn't drawn again for nothing.
-      room.songs = songs?.map(safeTrack).filter(Boolean).map(song => queue.find(old => old.key === song.key && old.id === song.id) ?? song)
+      room.songs = songs?.map(roomTrack).filter(Boolean).map(song => queue.find(old => old.key === song.key && old.id === song.id) ?? song)
       if (room.last?.track && room.last.track.id === current()?.id) followQueue(room.last.track)
       drawRoom()
     }
@@ -2661,12 +3109,21 @@
       queueChanged()
     }
 
+    let stateSoon
+    /** Tells a guest where the music is. */
     function share() {
       songChanged()
-      if (!room?.host || !room.partner) return
+      clearTimeout(stateSoon)
+      // Once for the many short steps into a new song. Timers are slow while the panel is closed.
+      if (document.hidden) shareState()
+      else stateSoon = setTimeout(shareState, 80)
+    }
+    function shareState() {
+      if (!room?.host || !isTogether()) return
       const { id, title, artist, length, thumb, by } = current() ?? {}
       const running = state === 1 && !ad
       const now = Date.now(), at = time + (running ? (now - timeAt) / 1000 : 0)
+      keepRoom()
       room.send({ from: me, type: 'state', track: id && { id, title, artist, length, thumb: isStation(current()) ? undefined : thumb, by, key: keyOf(current()) }, back, number: room.number, playing: !ranOut && !ad && state !== 2 && state !== 0, running, at, now: steady() })
     }
 
@@ -2679,7 +3136,7 @@
       if (last.playing !== isPlaying()) {
         room.ordered = Date.now()
         if (isStation(current())) last.playing ? ranOut || resumeLive() : pauseLive() // not again and again if it can't be heard here
-        else player(last.playing ? 'playVideo' : 'pauseVideo')
+        else if (!ranOut || !isFile(current())) player(last.playing ? 'playVideo' : 'pauseVideo')
       }
       if (isStation(current())) return // both hear what is on air now
       if (Date.now() < room.settled || Date.now() < holdUntil || room.clock.took === Infinity) return
@@ -2707,6 +3164,12 @@
       if (old && Math.abs(message.at - expected) > 1) {
         room.patience = 4000
         room.settled = 0
+        room.isStarting = true
+      }
+      if (!message.playing || old?.track?.id !== track.id) room.isStarting = true
+      if (message.running && room.isStarting) { // it had to load there first, and the sound starts only now. Later stops are from a slow connection
+        room.settled = 0
+        room.isStarting = false
       }
       if (track.id !== current()?.id) {
         room.patience = 4000
@@ -2714,20 +3177,41 @@
         followQueue(track, message.back === true)
         play(at, message.at)
       } else if (!old?.track || track.key !== current().key) followQueue(track)
-      if (message.number !== room.number) tellHost('queue') // the last one got lost
-      if (message.playing && old && !old.playing) ranOut = false // the host started it again, so try again too
+      if (message.number > room.number) askQueue()
+      if (message.playing && !old?.playing) ranOut = false // the host started it again, or this side came back, so try again too
       keepUp()
     }
 
+    /** The queue usually comes right after the song. If it doesn't, it got lost. */
+    function askQueue() {
+      const mine = room
+      mine.asking ??= setTimeout(() => {
+        mine.asking = undefined
+        if (room === mine && mine.last?.number > mine.number) tellHost('queue')
+      }, 1500)
+    }
+
+    const isPerson = id => typeof id === 'string' && /^[0-9a-f]{16}$/.test(id)
     /** Only what a song or a station needs, because it comes from someone else's PC. Nothing if it is neither. */
     function safeTrack(track) {
-      if (!/^([\w-]{11}|radio:[0-9a-f-]{36})$/.test(track?.id)) return
+      if (typeof track?.id !== 'string' || !/^([\w-]{11}|radio:[0-9a-f-]{36})$/.test(track.id)) return // a list would pass the second test
       const short = value => String(value ?? '').slice(0, 300)
-      const thumb = /^https:\/\/[\w.-]+\.(googleusercontent|ytimg|ggpht)\.com\//.test(track.thumb) ? short(track.thumb) : undefined
-      return { id: track.id, title: short(track.title), artist: short(track.artist), length: short(track.length), thumb, like: 'INDIFFERENT', key: Number(track.key), by: /^[0-9a-f]{16}$/.test(track.by) ? track.by : undefined }
+      // Where covers and pictures of artists are. Anyone can rent other names below googleusercontent.com, and would see the IP address of who loads a picture there.
+      const thumb = typeof track.thumb === 'string' && /^https:\/\/((lh|yt)\d+\.(googleusercontent|ggpht)|i\d*\.ytimg)\.com\//.test(track.thumb) ? short(track.thumb) : undefined
+      return { id: track.id, title: short(track.title), artist: short(track.artist), length: short(track.length), thumb, like: 'INDIFFERENT', key: Number(track.key), by: isPerson(track.by) ? track.by : undefined }
+    }
+    /** In a room there can also be files of the other person. */
+    const roomTrack = track => typeof track?.id === 'string' && FILE_ID.test(track.id) ? { ...safeTrack({ ...track, id: '0'.repeat(11) }), id: track.id, thumb: track.id } : safeTrack(track)
+    /** The guest skips the song with this key. Not if another one plays by now, because both pressed at the same moment or it ended, unless the guest's own clicks led there. */
+    function skipFor(key, action) {
+      const now = keyOf(current()), led = room.skipped?.at(-1) === now ? room.skipped : [now]
+      if (Number.isFinite(key) && !led.includes(key)) return
+      action()
+      room.skipped = [...led, keyOf(current())].slice(-50)
     }
     const COMMANDS = {
-      next, previous,
+      next: key => { if (current()) skipFor(key, next) },
+      previous: key => { if (current()) skipFor(key, previous) },
       toggle: wanted => { if (wanted !== isPlaying()) toggle() },
       seek: value => {
         if (!duration) return
@@ -2735,18 +3219,38 @@
         seek()
       },
       play: value => {
-        const track = safeTrack(value)
+        const track = roomTrack(value)
         if (!track) return
         track.by = room.partner?.id
         if (!current()) return playFrom([track], 0, 'Queue')
         queue.splice(at + 1, 0, track)
         play(at + 1)
       },
-      add: value => { if (safeTrack(value)) add(safeTrack(value), room.partner?.id) },
-      radio: value => { if (safeTrack(value)) startRadio(safeTrack(value), true, value.anyway === true) },
+      add: value => { if (roomTrack(value)) add(roomTrack(value), room.partner?.id) },
+      more: value => {
+        const tracks = Array.isArray(value) ? value.slice(0, 100).map(roomTrack).filter(Boolean) : []
+        if (!tracks.length) return
+        addAll(tracks, room.partner?.id)
+        toast(`${room.partner.name} added ${tracks.length} ${tracks.length === 1 ? 'song' : 'songs'} to the queue`)
+      },
+      soon: value => { if (roomTrack(value)) add(roomTrack(value), room.partner?.id, true) },
+      // Only for a queue that the other person sees.
+      clear: () => { if (option('trayShare') && clearQueue()) toast(`${room.partner.name} cleared the queue`, 9000, ['Undo', restoreQueue]) },
+      restore: () => { if (option('trayShare')) restoreQueue() },
+      mixup: () => { if (option('trayShare') && current()) mixUp() },
+      reverse: () => { if (option('trayShare') && current()) reverse() },
+      remix: () => { if (option('trayShare') && current()) remix() },
+      radio: async value => {
+        const track = safeTrack(value), before = list
+        if (!track) return
+        await startRadio(track, true, value.anyway === true)
+        if (list !== before && room?.partner) toast(`${room.partner.name} started a radio with "${track.title}"`)
+      },
       all: value => {
-        const tracks = Array.isArray(value) ? value.slice(0, 100).map(safeTrack).filter(Boolean) : []
-        if (tracks.length) playAll(tracks, 'Queue')
+        const tracks = Array.isArray(value) ? value.slice(0, 100).map(roomTrack).filter(Boolean) : []
+        if (!tracks.length) return
+        playAll(tracks.map(track => ({ ...track, by: room.partner?.id })), 'Queue')
+        toast(`${room.partner.name} started a new queue with ${tracks.length} ${tracks.length === 1 ? 'song' : 'songs'}`)
       },
       // These name entries of the shared queue by their keys.
       jump: key => { if (entry(key)) play(queue.indexOf(entry(key))) },
@@ -2756,43 +3260,69 @@
         if (track && track !== before && (before || value.after === undefined)) moveSong(track, before)
       },
       queue: () => {
-        room.sentQueue = undefined
-        shareQueue()
+        if (steady() - room.resentAt < 1000) return // the guest asks again if it got lost
+        room.resentAt = steady()
+        resendQueue()
       },
+    }
+    function resendQueue() {
+      room.sentQueue = undefined
+      shareQueue()
     }
     const entry = key => queue.find(track => keyOf(track) === key)
 
     function onRoomMessage(message) {
       const { from: sender, type } = message ?? {}
-      if (!room || typeof sender !== 'string' || sender === me || (message.to && message.to !== me)) return
+      if (!room || !isPerson(sender) || sender === me || (message.to && message.to !== me)) return
       const isPartner = room.partner?.id === sender
-      if (isPartner) room.seen = steady()
-      const name = String(message.name ?? '').slice(0, 60) || 'Guest'
+      if (isPartner) {
+        room.seen = steady()
+        room.askedAt = undefined
+        if (room.lostAt && type !== 'bye') meetAgain()
+      }
+      const name = app.nameOfPerson({ id: sender, name: String(message.name ?? '').slice(0, 60) || 'Guest' }), about = { id: sender, name, music: message.music !== false, color: safeColor(message.color) }
       if (room.host && type === 'hello') {
         const answer = { from: me, to: sender }
         if (message.version !== VERSION) return room.send({ ...answer, type: 'refused', why: `The other person has version ${VERSION} of the app. Both need the same one.` })
         if (room.partner && !isPartner) return room.send({ ...answer, type: 'refused', why: 'Two people are already listening with this code.' })
-        if (!isPartner) toast(`${name} is listening with you`)
+        if (!isPartner) toast(room.music && about.music ? `${name} is listening with you` : `${name} is in the room with you. Each hears their own music.`)
+        if (isPartner && about.music === room.partner.music && steady() - room.welcomedAt < 2000) return // whoever got no answer asks again
+        room.welcomedAt = steady()
         room.invited = undefined
-        room.partner = { id: sender, name }
+        const was = isTogether()
+        room.partner = about
         listen()
         room.seen = steady()
-        room.send({ ...answer, type: 'welcome', name: room.name })
+        room.send({ ...answer, type: 'welcome', name: room.name, music: room.music, color: app.social.myColor() })
         share()
-        COMMANDS.queue()
-      } else if (!room.host && !room.partner && type === 'welcome') {
-        room.partner = { id: sender, name }
+        resendQueue()
+        keepRoom()
+        if (!isPartner) app.count('room.joined', 1)
+        else if (was !== isTogether()) musicSwitched(was)
+      } else if (!room.host && type === 'welcome' && (!room.partner || isPartner)) {
+        const was = isTogether()
+        room.partner = about
+        // The host may have started again, and then counts from the start.
+        Object.assign(room, { seen: steady(), number: 0, last: undefined, clock: { took: Infinity, ahead: 0 }, answers: 0, patience: 4000 })
+        if (isPartner && was !== isTogether()) musicSwitched(was)
+        else if (isTogether()) keepOwn()
         listen()
-        room.seen = steady()
         askTime()
-        toast(`You are listening with ${name}`)
+        keepRoom()
+        if (!isPartner) {
+          app.count('room.joined', 1)
+          toast(isTogether() ? `You are listening with ${name}.${own ? ' Your own queue waits until you leave.' : ''}` : `You are in a room with ${name}. Each hears their own music.`)
+        }
       } else if (!room.host && !room.partner && type === 'refused') {
         leaveRoom()
         toast(String(message.why).slice(0, 200))
       } else if (room.host && type === 'befriend') {
         room.send({ from: me, to: sender, type: 'refused', why: 'This code is for listening together. Type it under "Join with a code".' })
+      } else if (room.host && !room.partner && type === 'ping') {
+        return room.send({ from: me, to: sender, type: 'who' }) // this app was started again, and the other side hasn't noticed
       } else if (!isPartner) return
       else if (type === 'bye') return partnerLeft()
+      else if (type === 'who') return room.hello(true)
       else if (type === 'ping') return room.send({ from: me, type: 'pong', sent: message.sent, now: steady() })
       else if (type === 'pong') {
         // How far the host's clock is ahead. The quickest answer tells it best.
@@ -2801,69 +3331,294 @@
         room.clock.took++ // an old answer counts for less, because the clocks of two PCs drift apart
         if (took >= 0 && took <= room.clock.took) room.clock = { took, ahead: message.now + took / 2 - steady() }
         return keepUp()
-      } else if (room.host && type === 'do' && Object.hasOwn(COMMANDS, message.what)) return void COMMANDS[message.what](message.value)
-      else if (!room.host && type === 'state' && [message.at, message.now].every(Number.isFinite)) {
-        return follow({ ...message, track: safeTrack(message.track) })
-      } else if (!room.host && type === 'queue' && Number.isInteger(message.number) && (message.songs === null || Array.isArray(message.songs))) return takeQueue(message)
+      } else if (room.host && type === 'do' && Object.hasOwn(COMMANDS, message.what)) return void (isTogether() && COMMANDS[message.what](message.value))
+      else if (isGuest() && type === 'state' && [message.at, message.now].every(Number.isFinite)) {
+        return follow({ ...message, track: roomTrack(message.track) })
+      } else if (type === 'part') return void (Object.hasOwn(roomParts, message.part) && roomParts[message.part](message.data, room.partner))
+      else if (isGuest() && type === 'queue' && Number.isInteger(message.number) && (message.songs === null || Array.isArray(message.songs))) return takeQueue(message)
       else return
       drawRoom()
     }
+    /** Messages of the other files: `hear` gets what the other person's copy sent, which can be anything and has to be checked. */
+    const roomParts = {}
+    const onRoom = (part, hear) => { roomParts[part] = hear }
+    /** Returns whether there is someone to get it. */
+    function toRoom(part, data) {
+      if (!room?.partner) return false
+      room.send({ from: me, type: 'part', part, data })
+      return true
+    }
+    const friendParted = {}
+    const onFriend = (part, hear) => { friendParted[part] = hear }
+    const toFriend = (friend, part, data) => tell(friend, { type: 'part', part, data })
     function partnerLeft(why = `${room.partner.name} left`, quiet) {
-      toast(why)
+      const more = room.host ? '' : ownWords()
+      toast(why + more)
       if (!quiet) chime(LEFT)
       if (room.host) {
-        room.partner = undefined
+        room.partner = room.lostAt = room.askedAt = undefined
         listen()
       } else leaveRoom()
       drawRoom()
     }
+
+    // Each side switches the music of the room on and off for itself. A guest's own queue waits while both hear the same.
+    let own // the guest's queue from before, or null if there was none
+    let visitor // the host's song that giveBack() put into it, to play to its end
+    function keepOwn() {
+      if (own !== undefined || room.host) return
+      const songs = queue.filter(track => track !== visitor), isVisitor = current() && current() === visitor
+      const track = isVisitor ? goesOn?.track ?? queue[at + 1] ?? queue[at - 1] : current()
+      own = track ? { queue: songs, list, last, more, from, handMade, removed, at: songs.indexOf(track), track, time: isVisitor ? goesOn?.time ?? 0 : app.time } : null
+      visitor = goesOn = undefined
+    }
+    /** Whether what plays goes on without the other person. A file on their PC doesn't. */
+    const playsAlone = () => isPlaying() && !files?.isFar
+    const ownWords = () => !own ? '' : !playsAlone() || own.track.id === current()?.id ? '. Your own queue is back' : isStation(current()) ? '. Your own queue waits behind this station' : '. Your own queue goes on after this song'
+    /** A guest gets their own queue back. A song that plays goes on to its end. Without an own one, the songs that both heard stay. */
+    function giveBack() {
+      const before = own, now = current()
+      own = undefined
+      if (!before) return
+      const plays = now && playsAlone(), isSame = now?.id === before.track.id
+      ;({ queue, list, last, more, from, handMade, removed, at } = before)
+      cleared = undefined
+      if (isSame) queue = queue.with(at, Object.assign(now, { key: undefined, by: before.track.by, added: before.track.added }))
+      else if (plays) {
+        queue = queue.toSpliced(at, 0, visitor = now)
+        goesOn = { track: before.track, time: before.time }
+      } else {
+        untune()
+        files?.stop()
+        player('stopVideo')
+        before.track.added = false
+        standBy(before.time)
+      }
+      if (isSame) list = list.map(track => track === before.track ? now : track)
+      drawTrack()
+      drawProgress()
+      queueChanged()
+    }
+    /** The current song waits at this place, paused. toggle() loads it. */
+    function standBy(seconds) {
+      isElsewhere = true
+      time = seconds
+      duration = secondsIn(current().length) || 0
+      state = 2
+      ranOut = false
+      sendCover(current())
+    }
+    /** What to do after either side switched the music on or off. `was`: whether both heard the same before. */
+    function musicSwitched(was, isMine) {
+      const { name } = room.partner, isNow = isTogether()
+      if (room.lostAt) { // the other side hears about it once it is there again
+        const more = room.music || room.host ? '' : ownWords()
+        if (more) giveBack()
+        toast(room.music ? `You hear the same again as soon as you are connected with ${name}` : `You hear your own music${more}`, 7000)
+        keepRoom()
+        return drawRoom()
+      }
+      if (was && !isNow) {
+        const more = room.host ? '' : ownWords()
+        if (!room.host) {
+          room.last = room.songs = undefined
+          if (more) giveBack()
+          else own = undefined
+        }
+        toast(isMine ? `Each of you hears their own music now${more}` : `${name} listens to their own music now${more}`, 7000, more && goesOn ? ['Now', () => next()] : undefined)
+      } else if (!was && isNow) {
+        if (room.host) {
+          share()
+          resendQueue()
+        } else {
+          keepOwn()
+          room.hello(true) // for the song and the queue
+        }
+        toast(room.host ? `${name} hears your music now` : `You hear the same music as ${name} now${own ? '. Your own queue waits' : ''}`, 7000, isMine ? undefined : [room.host ? 'Not now' : 'My own', () => setMusic(false)])
+      } else if (isMine) toast(room.music ? `${name} listens to their own music for now. You hear the same when they switch it on.` : 'Each of you hears their own music')
+      listen()
+      keepRoom()
+      drawRoom()
+    }
+    function setMusic(on) {
+      if (!room?.partner || room.music === on) return
+      const was = isTogether()
+      room.music = on
+      toRoom('music', on)
+      musicSwitched(was, true)
+    }
+
+    // A break in the network, a PC that slept or an app that starts again doesn't end a room.
+    const GRACE = 180000, BACK_WITHIN = 900000 // how long it waits for a silent partner, and how long one can go back after a restart
+    /** Nothing comes from the other person any more. */
+    function lose() {
+      if (!room?.partner || room.lostAt) return
+      listen(false)
+      room.lostAt = steady()
+      listen()
+      room.hello()
+      drawRoom()
+    }
+    /** They are there again. */
+    function meetAgain() {
+      room.lostAt = undefined
+      listen()
+      if (room.host) {
+        share()
+        resendQueue()
+      } else {
+        if (isTogether()) keepOwn()
+        room.settled = 0
+        askTime()
+      }
+      drawRoom()
+    }
+    function giveUp() {
+      const { name } = room.partner
+      if (room.host) return partnerLeft(`No answer from ${name}. The room stays open, so they can come back`)
+      const before = own
+      leaveRoom({ isAlone: true, isKept: true })
+      own = before
+      toast(`No answer from ${name}. You listen alone now`, 12000, before ? ['My own queue', () => { if (!room) giveBack() }] : undefined)
+      chime(LEFT)
+    }
+    /** What is needed to go back to this room after a restart. */
+    function keepRoom() {
+      if (!room?.partner) return
+      const start = Math.max(0, at - 20), { id, name } = room.partner
+      const songs = room.host ? { songs: forRoom(queue.slice(start)), place: at - start, time: Math.round(app.time), playing: isPlaying() } : {}
+      try { save('trayRoom', { code: room.code, host: room.host, music: room.music, partner: { id, name }, at: Date.now(), ...songs }) } catch {} // no room left
+    }
+    function savedRoom() {
+      const saved = readSaved('trayRoom'), { partner } = saved ?? {}
+      return !room && typeof saved?.code === 'string' && readCode(saved.code) && isPerson(partner?.id) && typeof partner.name === 'string' && Math.abs(Date.now() - saved.at) < BACK_WITHIN ? saved : undefined
+    }
+    function forgetRoom() {
+      delete localStorage.trayRoom
+      drawRoom()
+    }
+    /** Back to the room from before the restart, with the same host and queue. */
+    function goBack() {
+      const saved = savedRoom(), before = own
+      if (!saved) return toast('That room is no longer there')
+      enterRoom(saved.host, saved.code)
+      own = before
+      Object.assign(room, { music: saved.music !== false, expected: saved.partner })
+      if (saved.host && !current()) {
+        const songs = (Array.isArray(saved.songs) ? saved.songs : []).map(roomTrack), track = songs[saved.place], found = songs.filter(Boolean)
+        if (track) {
+          queue = found
+          list = handMade = [...found]
+          from = 'Queue'
+          const seconds = Math.max(0, Number(saved.time) || 0)
+          if (saved.playing) play(found.indexOf(track), seconds)
+          else { // a new player always starts, and can't be told anything before YouTube has answered
+            at = found.indexOf(track)
+            last = track
+            standBy(seconds)
+            drawTrack()
+            report()
+            queueChanged()
+          }
+        }
+      }
+      save('trayRoom', { ...saved, at: Date.now() }) // for another restart
+      drawRoom()
+    }
+    addEventListener('pagehide', keepRoom)
+
     async function enterRoom(host, code) {
       leaveRoom()
-      const mine = room = { host, code, clock: { took: Infinity, ahead: 0 }, answers: 0, number: 0, patience: 4000, settled: 0, told: 0, send() {}, close() {}, isOnline: () => false }
+      own = undefined
+      delete localStorage.trayRoom
+      const mine = room = { host, code, music: option('trayMusicTogether') === 1, hello() {}, clock: { took: Infinity, ahead: 0 }, answers: 0, number: 0, patience: 4000, settled: 0, told: 0, send() {}, close() {}, isOnline: () => false }
       drawRoom()
       mine.name = await myName()
-      const hello = () => {
-        if (room === mine && !host && !mine.partner) mine.send({ from: me, type: 'hello', name: mine.name, version: VERSION })
+      const hello = isSure => {
+        // After a restart the guest may not have noticed yet: this asks for a greeting.
+        if (room === mine && host && mine.expected && !mine.seen) mine.send({ from: me, type: 'who' })
+        if (room === mine && !host && (isSure === true || !mine.partner || mine.lostAt)) mine.send({ from: me, type: 'hello', name: mine.name, version: VERSION, music: mine.music, color: app.social.myColor() })
       }
-      const connection = await joinRoom(code, message => { if (room === mine) onRoomMessage(message) }, () => { hello(); drawRoom() })
+      const connection = await joinRoom(code, message => { if (room === mine) onRoomMessage(message) }, ready => {
+        mine.wasOnline ||= ready
+        hello()
+        if (room === mine) drawRoom()
+      })
       if (room !== mine) return connection.close() // left while it was connecting
-      Object.assign(mine, connection)
-      let ticks = 0
+      Object.assign(mine, connection, { hello })
+      let ticks = 0, tickedAt = steady(), met = 0
       const tick = () => {
+        const now = steady(), passed = now - tickedAt
+        tickedAt = now
         ticks++
+        if (passed > 150000) { // the PC was asleep
+          mine.renew()
+          lose()
+          if (mine.lostAt) mine.lostAt = now
+        }
+        if (mine.partner && !mine.lostAt) {
+          met += Math.min(60000, passed) / 1000
+          if (met >= 60) app.count('room.seconds', Math.floor(met))
+          met %= met >= 60 ? 1 : Infinity
+        }
         const seldom = steady() - mine.told > 25000 // by the clock: this runs once a minute while the panel is closed and silent
         if (seldom) mine.told = steady()
-        if (mine.partner && steady() - mine.seen > 150000) partnerLeft(`No answer from ${mine.partner.name}`)
+        if (mine.lostAt) {
+          if (!mine.isOnline()) mine.lostAt += passed // it is this side that has no way there
+          if (now - mine.lostAt > GRACE || now - mine.seen > BACK_WITHIN * 4) return giveUp()
+          hello()
+          askTime()
+        } else if (mine.partner && mine.askedAt && now - mine.askedAt > 14000) lose()
         // Asks for the time a few times at the start, to get a quick answer.
-        else if (isGuest() && (seldom || mine.answers < 5)) askTime()
+        else if (mine.partner && (!host && (seldom || mine.answers < 5) || now - mine.seen > 28000)) askTime()
         else if (!mine.partner && (seldom || ticks < 60)) hello()
         else if (seldom) share()
+        if (seldom) keepRoom()
       }
       mine.timer = setInterval(tick, 5000)
       drawRoom()
     }
-    function leaveRoom() {
+    /** `isAlone`: the queue stays as it is now, also for a guest. `isKept`: one can still go back to this room. Returns a promise for when the other side was told. */
+    function leaveRoom({ isAlone, isKept } = {}) {
       if (!room) return
       const left = room
+      if (!isKept) delete localStorage.trayRoom
+      if (isAlone || left.host) own = undefined
       room = undefined
+      giveBack()
       listen()
       clearInterval(left.timer)
-      left.send({ from: me, type: 'bye' })
+      const told = left.send({ from: me, type: 'bye' })
       setTimeout(() => left.close(), 2000) // a relay may drop what was sent right before closing
       drawRoom()
+      return told
     }
+
+    onRoom('music', on => {
+      if (typeof on !== 'boolean' || room.partner.music === on) return
+      const was = isTogether()
+      room.partner.music = on
+      musicSwitched(was)
+    })
 
     const inGroups = code => `${code.slice(0, 5)}-${code.slice(5)}`
     const copyCode = code => navigator.clipboard.writeText(inGroups(code)).then(() => toast('Copied'), () => toast("Couldn't copy the code"))
+    let drawnPartner
     function drawRoom() {
       drawLounge()
       press('profile', Boolean(room?.partner))
+      if (drawnPartner !== room?.partner?.id) emit('room', drawnPartner = room?.partner?.id)
+      emit('together')
       tellApp('together', Number(Boolean(room?.partner))) // for a sign on the mini-player
       drawMe()
       if (!isAtFriends()) return
       if (friendsPart === FOR_YOU) return
       const words = (value, cls = '') => Object.assign(document.createElement('p'), { textContent: value, className: cls })
-      const leave = label => textButton(label, leaveRoom)
+      const leave = label => textButton(label, () => {
+        const more = room?.host ? '' : ownWords()
+        leaveRoom()
+        if (more) toast(`You left the room${more}`, 7000, goesOn ? ['Now', () => next()] : undefined)
+      })
       if (!room) {
         const field = Object.assign(document.createElement('input'), { className: 'field', placeholder: 'XXXXX-XXXXX', maxLength: 20, autocomplete: 'off' })
         field.setAttribute('aria-label', 'Code from the other person')
@@ -2874,34 +3629,35 @@
         }
         field.onkeydown = event => { if (event.key === 'Enter') join() }
         const about = words('')
-        myName().then(name => { about.textContent = `The other person sees you as "${name}". Songs, playlists, names and pictures are sent encrypted, through public relay servers that can see your IP address, and for friends also when your app is open.` })
+        myName().then(name => { about.textContent = `The other person sees you as "${name}". Songs, playlists, names, titles and pictures are sent encrypted, through public relay servers that can see your IP address, and for friends also when your app is open.` })
         $('list').replaceChildren(
           friendParts(),
+          ...[app.social.offer()].filter(Boolean),
           friendsGroup,
           sentGroup,
-          group('Listen together with a code', words(`Make a code and send it to the other person. Both need version ${VERSION} of the app.`), textButton('Create a code', () => enterRoom(true, newCode()), 'strong'), optionRow('trayShare')),
+          group('Listen together with a code', words(`Make a code and send it to the other person. In a room you can hear the same music or radio and the same ambient sounds, each only if you want to, and play games. Both need version ${VERSION} of the app.`), textButton('Create a code', () => enterRoom(true, newCode()), 'strong'), optionRow('trayShare')),
           group('Join with a code', words('Type the code you got.'), field, textButton('Join', join, 'strong')),
           group('Privacy', about),
         )
       } else if (room.partner) {
-        const how = room.host ? 'The queue is yours. They can play, pause, skip and add songs too.'
+        const how = !isTogether() ? 'You each have your own queue now.' : room.host ? 'The queue is yours. They can play, pause, skip and add songs too.'
           : room.songs ? 'You share one queue: both of you can change it.' : 'The queue is theirs. You can play, pause, skip and add songs too.'
-        $('list').replaceChildren(friendParts(), group(`Listening with ${room.partner.name}`, words(how), leave('Leave'), room.host ? optionRow('trayShare') : ''), friendsGroup, sentGroup)
+        $('list').replaceChildren(friendParts(), ...[app.social.offer()].filter(Boolean), group(`In a room with ${partnerName()}`, app.social.ties('page'), words(how), leave('Leave'), room.host ? optionRow('trayShare') : ''), friendsGroup, sentGroup)
       } else {
-        const status = !room.isOnline() ? 'Connecting\u2026' : room.host ? 'Waiting for the other person\u2026' : 'Looking for the other person\u2026 If this takes long, check the code, and that the clock is right on both PCs.'
+        const status = !room.isOnline() ? 'Connecting\u2026' : room.host ? `Waiting for ${room.expected?.name ?? 'the other person'}\u2026` : `Looking for ${room.expected?.name ?? 'the other person'}\u2026 If this takes long, check the code, and that the clock is right on both PCs.`
         const copy = textButton('Copy', () => copyCode(room.code))
         $('list').replaceChildren(friendParts(), group('Your code', words(inGroups(room.code), 'code'), ...(room.host ? [copy] : []), words(status), leave('Cancel')), friendsGroup, sentGroup)
       }
       drawFriends()
     }
     let profileTab, friendsPart
-    const isAtFriends = () => heading === 'Profile' && profileTab === 'Friends'
+    const isAtFriends = () => heading === 'Social' && profileTab === 'Friends'
     /** The page about the user, with a tab for the friends. That one has two parts, and shows new playlists first. */
     function profile(tab = room || news ? 'Friends' : 'You', part = news && !room ? FOR_YOU : 'My friends') {
       viewing = {}
       profileTab = tab
       friendsPart = part
-      show('browse', 'Profile')
+      show('browse', 'Social')
       backTo(() => library())
       $('tabs').append(...chips(['You', 'Friends'], tab, tab => profile(tab)))
       $('tabs').lastChild.classList.toggle('news', news > 0)
@@ -2918,7 +3674,18 @@
     // ---------- friends ----------
     // Each two friends share a secret that only their PCs know. They tell each other through it what they listen to.
 
-    const friends = JSON.parse(localStorage.trayFriends ?? '[]') // each with id, name and secret, and once connected: channel, seen, sent, version, track, playing
+    const isSecret = secret => typeof secret === 'string' && /^[0-9a-f]{96}$/.test(secret)
+    /** The picture of a friend, as setFace() makes it: a few letters can also be one that fills the memory. */
+    function isFace(face) {
+      const { id, picture } = face ?? {}
+      if (typeof id !== 'string' || typeof picture !== 'string' || !/^[0-9a-f]{8}$/.test(id) || picture.length > 50000 || !/^data:image\/webp;base64,[\w+/=]+$/.test(picture)) return false
+      try {
+        const { type, moves, width, height } = pictureOf(Uint8Array.from(atob(picture.split(',')[1]), letter => letter.charCodeAt())) ?? {}
+        return type === 'image/webp' && !moves && Math.min(width, height) > 0 && Math.max(width, height) <= 512
+      } catch { return false }
+    }
+    // One that is broken would keep the connection to all the others from starting.
+    const friends = [readSaved('trayFriends', [])].flat().filter(friend => isPerson(friend?.id) && isSecret(friend.secret) && typeof friend.name === 'string').map(({ face, ...friend }) => isFace(face) ? { ...friend, face } : friend) // each with id, name and secret, and once connected: channel, seen, sent, version, track, playing
     const friendsGroup = group('Friends')
     let friendLine // the connection to all of them
     let newLine // the one that takes over when it is ready, after a friend came or went
@@ -2926,7 +3693,7 @@
     let asked // the friend who was asked to listen together and hasn't answered yet
     let askedTimer, songSoon, toldSong
     const isOnline = friend => steady() - friend.seen < 200000
-    const saveFriends = () => { localStorage.trayFriends = JSON.stringify(friends.map(({ id, name, secret, face }) => ({ id, name, secret, face }))) }
+    const saveFriends = () => { localStorage.trayFriends = JSON.stringify(friends.map(({ id, name, secret, face, color }) => ({ id, name, secret, face, color }))) }
     /** The user's own picture, for the friends: its id, which is new for each picture, and the picture. */
     const myFace = () => JSON.parse(localStorage.trayFace ?? '{}')
     function setFace(picture) {
@@ -2961,15 +3728,20 @@
 
     /** `hello` asks for an answer of the same kind. */
     function tellNow(to = friends, hello = false) {
-      const { id, title, length, thumb } = option('trayShow') && current() || {}, artist = under(current())
-      for (const friend of to) if (friend.channel) tell(friend, { type: 'now', hello, version: VERSION, face: myFace().id, track: id && { id, title, artist, length, thumb: isStation(current()) ? undefined : thumb }, playing: Boolean(id) && isPlaying() })
+      const { id, title, length, thumb } = option('trayShow') && !isFile(current()) && current() || {}, artist = under(current())
+      const more = { color: app.social.myColor(), ...option('trayShow') && app.social.life() } // the ambient sounds and the game
+      for (const friend of to) if (friend.channel) tell(friend, { type: 'now', ...more, hello, version: VERSION, face: myFace().id, medals: app.badges.wears(), track: id && { id, title, artist, length, thumb: isStation(current()) ? undefined : thumb }, playing: Boolean(id) && isPlaying() })
     }
+    on('badges', () => {
+      drawMe()
+      drawFriends()
+    })
     /** Tells the friends, once for several changes in a row, like the short gap between two songs. */
     function songChanged() {
       drawLounge()
       clearTimeout(songSoon)
       if (friends.length) songSoon = setTimeout(() => {
-        const song = option('trayShow') ? `${current()?.id} ${current()?.now} ${isPlaying()}` : ''
+        const song = option('trayShow') ? `${current()?.id} ${current()?.now} ${isPlaying()} ${JSON.stringify(app.social.life())}` : ''
         if (song === toldSong) return
         toldSong = song
         tellNow()
@@ -3005,12 +3777,19 @@
     }, 60000)
 
     function onFriendMessage(message, channel) {
+      const words = (value, most) => typeof value === 'string' ? value.slice(0, most) : ''
       const friend = friends.find(friend => friend.channel === channel)
       // Old ones too: a relay could keep a message and send it again later.
       if (!friend || message?.from !== friend.id || !(Math.abs(Date.now() - message.sent) < 600000)) return
       friend.seen = steady()
       if (message.type === 'now' && !(message.sent < friend.sent)) {
-        Object.assign(friend, { sent: message.sent, version: String(message.version).slice(0, 20), track: safeTrack(message.track), playing: message.playing === true })
+        Object.assign(friend, { sent: message.sent, version: String(message.version).slice(0, 20), track: safeTrack(message.track), playing: message.playing === true, ambient: words(message.ambient, 60), game: words(message.game, 30), medals: app.badges.readWears(message.medals) })
+        const color = safeColor(message.color)
+        if (color && color !== friend.color) {
+          friend.color = color
+          saveFriends()
+          emit('figure')
+        }
         if (message.hello === true) tellNow([friend])
         deliver(friend, message.hello === true)
         if (friend.face && !message.face) {
@@ -3020,10 +3799,11 @@
       } else if (message.type === 'look') tell(friend, { type: 'face', ...myFace() })
       else if (message.type === 'face') {
         const { id, picture } = message
-        if (typeof id !== 'string' || typeof picture !== 'string' || !/^[0-9a-f]{8}$/.test(id) || picture.length > 50000 || !/^data:image\/webp;base64,[\w+/=]+$/.test(picture)) return
+        if (!isFace({ id, picture })) return
         friend.face = { id, picture }
         saveFriends()
       } else if (message.type === 'list') onList(friend, message)
+      else if (message.type === 'part') return void (Object.hasOwn(friendParted, message.part) && friendParted[message.part](friend, message.data))
       else if (message.type === 'got') arrived(friend, message.id)
       else if (message.type === 'ask') askedBy(friend)
       else if (message.type === 'gone') {
@@ -3098,19 +3878,25 @@
       if (isBusy()) tell(friend, { type: 'no', busy: true })
       else if (!$('ask').open && Date.now() < friend.until) {
         let timer, late = false
-        const watch = () => {
-          const left = friend.until - Date.now()
-          if (left > 0) return void (timer = setTimeout(watch, left))
+        const drop = () => {
           late = true
           $('ask').close()
           $('ask').onclose()
         }
+        const watch = () => {
+          const left = friend.until - Date.now()
+          if (left > 0) timer = setTimeout(watch, left)
+          else drop()
+        }
         watch()
+        const met = id => { if (id === friend.id) drop() } // they came in another way, like with a code
+        on('room', met)
         chime(POPUP)
         const answer = ask(`${friend.name} wants to listen together with you.`, 'Join', undefined, 'Not now')
         // Not on a button, or typing in the panel would answer it. Elsewhere this would take the keyboard from another program.
         if (!hidden && !peeked && document.hasFocus()) $('question').focus()
         yes = await answer
+        off('room', met)
         clearTimeout(timer)
         if (yes && !isBusy()) accept(friend)
         else if (!late) tell(friend, { type: 'no', busy: isBusy() })
@@ -3132,7 +3918,7 @@
       const hello = () => { if (!maker) connection?.send({ from: me, type: 'befriend', name }) }
       connection = await joinRoom(code, message => {
         const { from: id, type } = message ?? {}
-        if (pairing !== mine || typeof id !== 'string' || !/^[0-9a-f]{16}$/.test(id) || id === me) return
+        if (pairing !== mine || !isPerson(id) || id === me) return
         if (maker && type === 'befriend' && (mine.other ?? id) === id) {
           if (!mine.other) {
             Object.assign(mine, { other: id, secret: hex(random(48)) })
@@ -3145,7 +3931,7 @@
         } else if (!maker && type === 'refused' && message.to === me) {
           stopPairing()
           toast(String(message.why).slice(0, 200))
-        } else if (!maker && type === 'friend' && message.to === me && /^[0-9a-f]{96}$/.test(message.secret)) {
+        } else if (!maker && type === 'friend' && message.to === me && isSecret(message.secret)) {
           stopPairing()
           befriend(id, message.name, message.secret)
         }
@@ -3176,6 +3962,7 @@
       saveFriends()
       callFriends()
       toast(`${friend.name} is now your friend`)
+      if (old < 0) app.count('friend.added', 1)
       drawFriends()
     }
     async function renameFriend(friend) {
@@ -3197,12 +3984,14 @@
       setTimeout(callFriends, 1000) // a relay may drop what was sent right before closing
       drawFriends()
     }
+    const reactTo = (anchor, friend) => app.knows(friend, '0.9.9') ? app.social.react(anchor, friend) : toast(`${friend.name} can get reactions with version 0.9.9 of the app or newer`)
     function friendMenu(anchor, friend) {
       const entries = [], { track } = friend // the song may change while the menu is open
       if (isOnline(friend) && track) entries.push([isStation(track) ? 'Tune in to this station' : 'Listen to this song', () => {
-        playFrom([track], 0, friend.name)
+        playSong([track], 0, friend.name)
         show('player')
       }])
+      if (isOnline(friend)) entries.push(['Send a reaction\u2026', () => reactTo(anchor, friend)])
       if (isOnline(friend) && !room?.partner) entries.push(['Ask to listen together', () => askFriend(friend)])
       entries.push([drafts[friend.id]?.songs.length ? 'Go on with the playlist\u2026' : 'Make a playlist\u2026', () => makeFor(friend)])
       openMenu(anchor, [...entries, ['Rename\u2026', () => renameFriend(friend)], ['Remove\u2026', () => removeFriend(friend)]])
@@ -3215,8 +4004,8 @@
     function drawLounge() {
       const partner = room?.partner, online = friends.filter(isOnline).sort((a, b) => Boolean(b.playing && b.track) - Boolean(a.playing && a.track)), [first] = online
       const people = partner ? [{ name: 'You', face: myFace() }, friends.find(({ id }) => id === partner.id) ?? partner] : online
-      const song = partner ? current() : first?.track, isLive = Boolean(song && (partner ? isPlaying() : first.playing))
-      const state = JSON.stringify([Boolean(room), Boolean(partner), people.map(({ name, face }) => [name, face?.id]), song?.id, song?.title, under(song), isLive, asked?.id, friends.length])
+      const song = partner ? current() : first?.track, isLive = Boolean(song && (partner ? isPlaying() && isTogether() : first.playing))
+      const state = JSON.stringify([Boolean(room), Boolean(partner), isTogether(), Boolean(room?.lostAt), savedRoom()?.code, room?.expected?.name, people.map(({ name, face }) => [name, face?.id]), song?.id, song?.title, under(song), isLive, asked?.id, friends.length])
       if (state === drawnLounge) return
       drawnLounge = state
       const list = $('list'), height = lounge.offsetHeight, focused = lounge.contains(document.activeElement) && document.activeElement.className
@@ -3228,11 +4017,12 @@
       }
       const visit = () => profile('Friends', 'My friends')
       lounge.className = 'lounge'
+      const offer = app.social?.offer()
       if (room && !partner || !people.length) {
         const row = textButton('', visit, 'alone'), names = make('div')
-        names.append(make('b', 'Listen together'), make('small', room ? 'Waiting for the other person\u2026' : friends.length ? 'None of your friends are online' : 'Hear the same songs as a friend'))
+        names.append(make('b', 'Listen together'), make('small', room ? `Waiting for ${room.expected?.name ?? 'the other person'}\u2026` : friends.length ? 'None of your friends are online' : 'Music, sounds and games with a friend'))
         row.append(drawing('together'), names, drawing('ahead'))
-        return put(row)
+        return put(...offer ? [offer] : [], row)
       }
       const card = make('div', '', 'live'), faces = make('span', '', 'faces'), who = make('div', '', 'with'), waves = make('span')
       faces.append(...people.slice(0, 3).map(({ name, face }) => faceOf({ name, picture: face?.picture })))
@@ -3244,8 +4034,8 @@
         else openMenu(join, online.map(friend => [friend.playing && friend.track ? `${friend.name}: ${friend.track.title}` : friend.name, () => askFriend(friend)]))
       }, 'join')
       card.append(textButton('Listen together lounge', visit), isLive ? make('span', 'LIVE', 'badge') : make('span'),
-        make('small', partner ? song ? `${song.title} \u2013 ${under(song)}` : 'Pick a song for both of you' : isLive ? isStation(song) ? `${first.name} listens to ${song.title}` : `${first.name} plays ${song.title}` : 'Hear the same songs at the same time'), waves, who, join)
-      put(make('h3', isLive || partner ? 'Live together now' : 'Friends online'), card)
+        make('small', partner ? !isTogether() ? 'Each of you hears their own music' : song ? [song.title, under(song)].filter(Boolean).join(' \u2013 ') : 'Pick a song for both of you' : isLive ? isStation(song) ? `${first.name} listens to ${song.title}` : `${first.name} plays ${song.title}` : 'Hear the same songs at the same time'), waves, who, join)
+      put(...offer ? [offer] : [], make('h3', partner ? isTogether() ? 'Live together now' : 'In a room together' : isLive ? 'Live together now' : 'Friends online'), card, ...partner ? [app.social.ties('hub')] : [])
     }
     const lines = new Float32Array(19) // how high each line of the wave is now
     /** Moves the wave of the lounge while it is on screen. It follows what is heard here: the bass is in the middle and the treble at the ends.
@@ -3269,7 +4059,7 @@
       drawLounge()
       drawSent()
       if (!isAtFriends()) return
-      const state = JSON.stringify([friends.map(friend => [friend.id, friend.name, isOnline(friend), friend.track, friend.playing, friend.face?.id]), pairing?.code, pairing?.other, option('trayShow'), myFace().id])
+      const state = JSON.stringify([friends.map(friend => [friend.id, friend.name, isOnline(friend), friend.track, friend.playing, friend.face?.id, friend.medals, friend.ambient, friend.game, friend.color, app.social.tally(friend.id)]), app.badges.wears(), pairing?.code, pairing?.other, option('trayShow'), myFace().id])
       if (state === drawnFriends) return
       drawnFriends = state
       const words = (value, cls = '') => Object.assign(document.createElement('p'), { textContent: value, className: cls })
@@ -3277,10 +4067,23 @@
         const online = isOnline(friend), song = online && friend.track
         const element = row({ title: friend.name, thumb: friend.face?.picture ?? song?.thumb ?? (isStation(song) ? stationCover(song) : undefined) }, !online ? 'Offline' : !song ? 'Online' : `${friend.playing ? isStation(song) ? 'Radio: ' : '' : 'Paused: '}${song.title} \u2013 ${song.artist}`, '', () => friendMenu(element, friend))
         element.classList.add('friend')
+        element.querySelector('b').append(app.badges.mark(friend.medals ?? null))
         element.classList.toggle('offline', !online)
         if (friend.face) element.firstChild.className = 'face'
-        else if (!song?.thumb && !isStation(song)) element.firstChild.textContent = [...friend.name][0].toUpperCase()
-        return element
+        else if (!song?.thumb && !isStation(song)) element.firstChild.replaceChildren(app.figureOf(friend.id))
+        const life = make('small', '', 'life'), { sent, got } = app.social.tally(friend.id), add = (icon, value, title) => {
+          const part = Object.assign(make('span'), { innerHTML: ICONS[icon], title })
+          part.append(make('b', value))
+          life.append(part)
+        }
+        if (online && friend.ambient) add('leaf', friend.ambient, `Ambient sounds: ${friend.ambient}`)
+        if (online && friend.game) add('games', friend.game, `Plays ${friend.game}`)
+        if (sent + got) add('smile', sent + got, `Reactions: you sent ${sent} and got ${got}`)
+        if (life.hasChildNodes()) element.querySelector('div').append(life)
+        if (!online) return element
+        const both = make('div', '', 'friendline'), smile = Object.assign(make('button'), { type: 'button', innerHTML: ICONS.smile, title: `Send ${friend.name} a reaction`, ariaLabel: `Send ${friend.name} a reaction`, onclick: () => reactTo(smile, friend) })
+        both.append(element, smile)
+        return both
       })
       const waiting = pairing && !pairing.other
       const add = textButton('Add a friend', () => openMenu(add, [
@@ -3298,7 +4101,7 @@
           ...(pairing.maker ? [textButton('Copy', () => copyCode(pairing.code))] : []),
           textButton('Cancel', stopPairing),
         ] : [...(friends.length ? [] : [words('See what your friends listen to, and listen together without a code.')]), add]),
-        faceRow(), ...(friends.length ? [optionRow('trayShow')] : []))
+        faceRow(), line('Your color', app.social.colors()), app.badges.row(), ...(friends.length ? [optionRow('trayShow')] : []))
     }
     callFriends()
 
@@ -3363,7 +4166,7 @@
         }
         return input
       }
-      const hear = track => playFrom([track], 0, `For ${friend.name}`)
+      const hear = track => playSong([track], 0, `For ${friend.name}`)
       const takeOut = track => {
         songs.splice(songs.findIndex(({ id }) => id === track.id), 1)
         saveDrafts()
@@ -3391,7 +4194,7 @@
           cross.ariaLabel = `Take out ${track.title}`
           return songItem(track, () => hear(track), cross)
         }))
-        const seen = new Set(songs.map(({ id }) => id)), own = [...recentSongs().slice(0, 30), ...mostPlayed()].filter(({ id }) => !seen.has(id) && seen.add(id)).slice(0, 12)
+        const seen = new Set(songs.map(({ id }) => id)), own = [...recentSongs().slice(0, 30), ...mostPlayed()].filter(song => isOnYouTube(song) && !seen.has(song.id) && seen.add(song.id)).slice(0, 12)
         ideas.replaceChildren(...own.length ? [make('h3', 'From your songs')] : [], ...own.map(track => songItem(track, () => hear(track), plus(track))))
         $('list').querySelectorAll('.finds .add').forEach(button => button.refresh?.())
         if (focused) (focused.children[Math.min(at, focused.children.length - 1)]?.querySelector('.add') ?? $('query')).focus({ preventScroll: true })
@@ -3519,7 +4322,7 @@
       news = listOf('trayGifts').filter(({ isNew }) => isNew).length
       const button = $('profile')
       button.classList.toggle('news', news > 0)
-      button.title = button.ariaLabel = `Profile and friends${news ? `, ${news} new ${news === 1 ? 'playlist' : 'playlists'} for you` : ''}`
+      button.title = button.ariaLabel = `Social${news ? `, ${news} new ${news === 1 ? 'playlist' : 'playlists'} for you` : ''}`
       document.querySelector('nav [data-name=Friends]')?.classList.toggle('news', news > 0)
       if (!isAtFriends()) return
       if (friendsPart === FOR_YOU) return drawGifts()
@@ -3646,16 +4449,45 @@
       localStorage.trayArtists = JSON.stringify(Object.fromEntries([...others, [id, { at, picture: sized(thumb(header?.thumbnail), 160), tastes: Object.fromEntries(best) }]]))
     }
     /** The artists played most: name, id if it is known, plays, seconds, and one of their songs. */
-    function topArtists() {
-      const found = new Map()
-      for (const song of plays()) {
-        const { artist, links, plays: times, length } = song
-        const [name, id] = links?.find(link => !isAlbum(link)) ?? [artist], key = letters(name ?? '')
-        if (!key) continue
-        const same = found.get(key) ?? { name, plays: 0, seconds: 0, song }
-        found.set(key, { ...same, id: same.id ?? id, plays: same.plays + times, seconds: same.seconds + times * (secondsIn(length) || 200) })
+    function topArtists(days) {
+      let found = artistsPlayed()
+      if (days) {
+        found = {}
+        for (const song of allPlayed(days)) countArtist(song, song.seconds, song.plays, found, false)
       }
-      return [...found.values()].sort((a, b) => b.plays - a.plays)
+      return Object.values(found).filter(({ plays, id, song }) => plays && (id || isHere(song))).sort((a, b) => b.plays - a.plays || b.seconds - a.seconds)
+    }
+    /** Up to 100 of the artists played most, with the buttons for the time. */
+    function openTopArtists(back = wayBack()) {
+      const isHere = heading === 'Top artists', { scrollTop } = $('list')
+      show('browse', 'Top artists')
+      backTo(back)
+      const mine = viewing = {}
+      listen()
+      if (isHere) turning = false
+      const artists = topArtists(SPANS[spanName()]).slice(0, 100), since = sinceWhen(), page = make('section', '', 'hub about ranks')
+      $('tabs').append(...spanChips(() => openTopArtists(back)))
+      if (!artists.length) return note(since ? `Nothing was played in this time yet. ${since}.` : 'The artists you play here will show up in this list.')
+      const rows = artists.map((artist, i) => {
+        const { name, id, song, plays, seconds } = artist, bar = make('u')
+        const element = textButton('', () => id ? openArtist(id, name, wayBack()) : goTo(song, false, element), 'place')
+        element.title = name
+        bar.style.setProperty('--part', plays / artists[0].plays)
+        element.append(make('span', i + 1), faceOf({ name, picture: sized(song.thumb, 120) }), make('b', name), tally({ plays, seconds }), bar)
+        element.children[1].loading = 'lazy'
+        return element
+      })
+      const drawFaces = () => {
+        const kept = artistsKept()
+        artists.forEach(({ name, id }, i) => {
+          const picture = kept[id]?.picture, old = rows[i].children[1]
+          if (picture && old.src !== picture) old.replaceWith(Object.assign(faceOf({ name, picture }), { loading: 'lazy' }))
+        })
+      }
+      drawFaces()
+      page.append(...since ? [make('p', `${since}.`, 'hint')] : [], ...rows)
+      $('list').replaceChildren(page)
+      nameArtists(artists.slice(0, 12), mine, drawFaces)
     }
     /** The genres of these artists with their share of the time, the largest first. */
     function topTastes(artists) {
@@ -3680,7 +4512,7 @@
       const button = textButton('', () => picture ? openMenu(button, [['Change the picture\u2026', chooseFace], ['Remove the picture', () => setFace()]]) : chooseFace(), 'me')
       button.title = button.ariaLabel = picture ? 'Your picture. Friends see it too' : accountPhoto ? 'Choose a picture for your friends. They don\'t see the one of your account' : 'Choose a picture that your friends see'
       button.append(faceOf({ name, picture: picture ?? sized(accountPhoto, 128) }))
-      names.append(make('b', name), make('small', partner ? `Listening with ${partner}` : accountHandle || (loginKey() ? 'YouTube Music' : 'Not signed in')))
+      names.append(make('b', name), app.badges.mark(), make('small', partner ? `${isTogether() ? 'Listening' : 'In a room'} with ${partner}` : accountHandle || (loginKey() ? 'YouTube Music' : 'Not signed in')))
       self.replaceChildren(button, names)
     }
     function drawProfile() {
@@ -3767,8 +4599,8 @@
       const row = textButton('', () => profile('Friends', 'My friends'), 'alone'), names = make('div')
       names.append(make('b', mate ? mate.name : 'Listen together'), make('small', mate ? `${span(best.seconds)} together, ${best.songs} ${best.songs === 1 ? 'song' : 'songs'}` : 'Hear the same songs as a friend'))
       row.append(mate ? faceOf(mate) : drawing('together'), names, drawing('ahead'))
-      page.append(self, sums, cards, ...shown.length ? [make('h3', 'Top artists'), stars] : [], ...top.length ? [songs] : [],
-        make('h3', mate ? others > 0 ? 'You listen most with' : 'You listen with' : 'Friends'), row, make('p', 'Only this app counts, and the numbers stay on this PC.', 'hint'))
+      page.append(self, sums, app.badges.card(), ...app.books.shelf(), cards, ...shown.length ? [make('h3', 'Top artists'), stars, ...artists.length > 4 ? [textButton(`See all ${Math.min(100, artists.length)}`, () => openTopArtists(), 'all')] : []] : [], ...top.length ? [songs] : [],
+        make('h3', mate ? others > 0 ? 'You listen most with' : 'You listen with' : 'Friends'), row, ...app.social.numbers(), make('p', 'Only this app counts, and the numbers stay on this PC.', 'hint'))
       $('list').replaceChildren(page)
       nameArtists(artists.slice(0, 8), mine, () => { drawStars(); drawTastes() })
     }
@@ -3799,17 +4631,20 @@
 
     function show(view, name = heading) {
       clearTimeout(searchSoon) // the user went somewhere else
-      const playing = view === 'player'
-      if (!playing) setCompact(false) // there is no room for lists
+      linkCard?.close()
+      const playing = view === 'player', apart = isApart()
+      if (!playing && !isBeside('library')) setCompact(false) // there is no room for lists
       if (!playing && name !== 'Search') hideIdeas()
       if (!playing && name !== heading) {
         if ($('query').placeholder === 'Search radio stations' || name === 'Radio') $('query').value = '' // stations and songs are looked for with other words
         turning = true // not while typing a search
         $('query').placeholder = 'Search or paste link'
       }
-      if (!playing) heading = name
-      document.body.classList.toggle('playing', playing)
-      $('heading').textContent = playing ? from : heading
+      if (!playing) heading = $('place').textContent = name
+      if (!playing) atPage()
+      if (!apart) document.body.classList.toggle('playing', playing)
+      $('heading').textContent = playing || apart ? from : heading
+      if (!playing && !redrawing) raiseBeside('library', true)
       $('swap').innerHTML = playing ? ICONS.library : ICONS.note
       $('swap').title = playing ? 'Library' : 'Now playing'
       $('swap').setAttribute('aria-label', $('swap').title)
@@ -3818,6 +4653,32 @@
       else earth?.draw()
       hideAt()
       drawGrid()
+      beat()
+    }
+
+    let redrawing = false // not because of the user
+    /** The button of the page on screen is marked in the bar. */
+    function atPage(page) {
+      const id = { Library: 'home', Radio: 'radio', Social: 'profile', 'Recently played': 'recent', Settings: 'options' }[heading]
+      for (const button of $('go').children) {
+        if (page ? button.dataset.page === page : button.id && button.id === id) button.ariaCurrent = 'page'
+        else button.ariaCurrent = null
+      }
+    }
+    /** Opens a page that another file added. `what` is for its draw(). */
+    function openPage(name, ...what) {
+      const mine = viewing = { page: name }
+      show('browse', MORE.pages[name].label)
+      viewing = mine
+      $('tabs').replaceChildren()
+      Object.assign($('list'), { onscroll: null, scrollTop: 0 })
+      sorting = undefined
+      atPage(name)
+      emit('page', name)
+      const box = document.createElement('div')
+      box.className = 'part'
+      $('list').replaceChildren(box)
+      MORE.pages[name].draw(app, box, ...what)
       beat()
     }
 
@@ -3848,6 +4709,7 @@
       const element = row(track, '', track.length, action), under = element.querySelector('small'), album = track.links?.find(isAlbum)
       // Not buttons, which can't be inside of another one. The keyboard has the same in the menu of the song.
       const link = (name, open) => {
+        if (isFile(track)) return name
         const part = Object.assign(document.createElement('span'), { textContent: name, title: name, className: 'link' })
         part.onclick = event => {
           event.stopPropagation()
@@ -3864,9 +4726,10 @@
       }
       under.append(under.hasChildNodes() ? rest : link(rest, () => goTo(track, false, element)))
       if (track.by && option('trayBadges')) {
-        const isMine = track.by === me, name = isMine ? 'You' : friends.find(({ id }) => id === track.by)?.name ?? room?.partner?.name ?? 'A friend'
-        under.prepend(Object.assign(make('span', isMine ? 'You' : name, 'by-whom'), { title: isMine ? 'You added this' : `${name} added this` }))
+        const isMine = track.by === me, name = friends.find(({ id }) => id === track.by)?.name ?? room?.partner?.name ?? 'A friend'
+        element.querySelector('b').prepend(app.figureOf(track.by, isMine ? 'You added this' : `${name} added this`))
       }
+      if (track.album) under.append(' \u2022 ', track.album)
       if (album) under.append(' \u2022 ', link(album[0], () => open(album[1], album[0], wayBack())))
       element.dataset.id = track.id
       markCurrent(element)
@@ -3898,7 +4761,7 @@
 
     /** Leads back to what is on screen now. A list comes back as it was, at the same place. */
     function wayBack() {
-      if (document.body.classList.contains('playing')) return () => { library(); show('player') } // so that the button at the top leads to the library again
+      if (isAtPlayer()) return () => { library(); show('player') } // so that the button at the top leads to the library again
       const box = $('list'), name = heading, view = viewing, sorter = sorting, { scrollTop, onscroll } = box, tabs = [...$('tabs').childNodes], rows = [...box.childNodes]
       return () => {
         show('browse', name)
@@ -3910,6 +4773,7 @@
         box.replaceChildren(...rows.filter(row => !row.gone))
         box.querySelectorAll('[data-id]').forEach(markCurrent)
         Object.assign(box, { scrollTop, onscroll })
+        if (MORE.pages[view.page]) atPage(view.page)
         beat()
         view.goOn?.()
         drawQueue() // if it is the queue
@@ -3970,13 +4834,13 @@
       }
     }
     /** Rows for the songs of a list from `offset` on. Clicking one plays the list from there. */
-    function songRows(tracks, offset, name) {
-      return tracks.slice(offset).map(track => {
+    function songRows(tracks, offset, name, most = Infinity) {
+      return tracks.slice(offset, offset + most).map(track => {
         const plus = textButton('+ Add', () => add(track), 'add')
         plus.title = 'Add to the queue'
         plus.setAttribute('aria-label', `Add ${track.title} to the queue`)
         const item = songItem(track, () => {
-          playFrom(tracks, tracks.indexOf(track), name)
+          playSong(tracks, tracks.indexOf(track), name)
           show('player')
         }, plus, tracks.playlist && ['Remove from this playlist', async () => {
           const change = { action: 'ACTION_REMOVE_VIDEO', setVideoId: track.setId, removedVideoId: track.id }
@@ -3986,6 +4850,8 @@
           item.gone = true // wayBack() may hold it
           item.remove()
         }])
+        const soon = Object.assign(textButton('', () => add(track, me, true), 'soon soft'), { innerHTML: ICONS.soon, title: 'Play next', ariaLabel: `Play ${track.title} next` })
+        plus.before(soon)
         return item
       })
     }
@@ -4002,18 +4868,23 @@
     /** Draws a list again after a change, unless the user went to another one, and without leaving the player. */
     function redraw(mine, draw) {
       if (viewing !== mine) return
-      const playing = document.body.classList.contains('playing'), small = compact
+      const playing = isAtPlayer(), small = compact
       compact = false // so that show() leaves the window as it is
-      draw()
-      compact = small // before the player shows, which looks different on a disc
+      redrawing = true
+      try { draw() } finally {
+        compact = small
+        redrawing = false
+      } // before the player shows, which looks different on a disc
       if (playing) show('player')
     }
     async function open(id, name, back) {
       show('browse', name)
       backTo(back)
       const tracks = [], addPage = trackPages(name, tracks), tabs = $('tabs').firstChild
+      const isMix = /^VLRD/.test(id) // YouTube Music made it
       const all = textButton('Play all', () => {
-        playAll(tracks, name)
+        const some = isMix ? fresher(tracks) : tracks
+        playAll(some.length ? some : tracks, name)
         show('player')
       })
       let isTheirs = /^VL(?!LM|LL|WL|SE)/.test(id)
@@ -4031,7 +4902,7 @@
           const radio = id.startsWith?.('VL') ? id.replace('VL', 'RDAMPL') : find(header, 'playlistId').find(other => other.startsWith('RDAMPL'))
           const start = textButton('Radio', () => startRadio({ radio, title: name }))
           start.title = 'Play songs like these'
-          tabs.after(all, ...(radio ? [start] : []))
+          tabs.after(all, ...(radio ? [start] : []), ...isMix ? [freshButton(app)] : [])
         }
         return rows
       })
@@ -4098,6 +4969,7 @@
     /** What an artist made. What YouTube Music suggests on their page is left out. */
     /** Opens the page of a song's album or artist, or asks which artist. */
     function goTo(track, album, anchor) {
+      if (isFile(track)) return option('trayFiles') ? app.files.show(album ? track.album : track.artist) : undefined
       return attempt(async () => {
         const fits = link => isAlbum(link) === album
         if (!track.links?.some(fits)) {
@@ -4110,6 +4982,47 @@
         else if (entries.length) entries[0][1]()
         else toast(`YouTube Music has no page for ${album ? 'the album of ' : ''}"${album ? track.title : track.artist}"`)
       })
+    }
+    /** Songs, artists and playlists like a song. Nothing plays until the user chooses something. */
+    async function openRelated(track, back = wayBack()) {
+      const again = () => openRelated(track, back)
+      show('browse', 'Related music')
+      backTo(back)
+      const mine = viewing = {}
+      note('Loading\u2026')
+      emit('count', 'related.open', 1)
+      try {
+        const { tracks, related } = await radioPage(track), page = related && await api('browse', { browseId: related }).catch(() => undefined)
+        if (viewing !== mine) return
+        const shelf = name => find(page, 'musicCarouselShelfRenderer').find(({ header }) => text(header?.musicCarouselShelfBasicHeaderRenderer?.title) === name)?.contents
+        const songsIn = name => find(shelf(name), 'musicResponsiveListItemRenderer').map(item => toTrack(item)).filter(({ id }) => id), cardsIn = name => once(find(shelf(name), 'musicTwoRowItemRenderer').map(toCard).filter(({ id }) => /^(UC|VL|MPREb)/.test(id)))
+        const names = new Set([nameOf(track)]), like = songsIn('You might also like')
+        const songs = Array.from({ length: Math.max(like.length, tracks.length) }, (_, i) => [like[i], tracks[i]]).flat().filter(song => song && song.id !== track.id && !names.has(nameOf(song)) && names.add(nameOf(song))).slice(0, 60)
+        const back = () => openRelated(track, leave), parts = {
+          Songs: () => songRows(songs, 0, `Like ${track.title}`), Artists: () => cardsIn('Similar artists').map(card => relatedCard(card)),
+          Playlists: () => cardsIn('Recommended playlists').map(card => relatedCard(card)), Versions: () => songRows(songsIn('Other performances').filter(({ id }) => id !== track.id), 0, `Versions of ${track.title}`),
+        }
+        const relatedCard = card => {
+          const element = cardRow(card)
+          element.onclick = () => (card.id.startsWith('UC') ? openArtist : open)(card.id, card.title, wayBack()) // to the same place
+          return element
+        }
+        const kept = Object.fromEntries(Object.entries(parts).map(([name, make]) => [name, make()]).filter(([, rows]) => rows.length)), all = Object.keys(kept)
+        if (!all.length) return note(`YouTube Music has nothing like "${track.title}"`)
+        const put = name => {
+          const words = { Songs: `Songs like "${track.title}"`, Artists: `Artists like ${track.artist}`, Playlists: `Playlists with music like "${track.title}"`, Versions: `Others who play "${track.title}", and live` }
+          turning = true
+          $('list').scrollTop = 0
+          $('list').replaceChildren(make('p', words[name], 'hint'), ...kept[name])
+          for (const chip of $('tabs').querySelectorAll('[data-name]')) chip.ariaPressed = chip.dataset.name === name
+        }
+        if (all.length > 1) $('tabs').append(...chips(all, all[0], put))
+        put(all[0])
+      } catch (error) {
+        if (viewing !== mine) return
+        if (error === SIGNED_OUT) askSignIn(error.message)
+        else note(`Couldn't load this. ${error.message}`, 'Try again', again)
+      }
     }
     async function openArtist(id, name, back) {
       const again = () => openArtist(id, name, back)
@@ -4163,17 +5076,17 @@
 
     async function choosePlaylist(anchor, track) {
       await attempt(async () => {
-        const answer = await api('playlist/get_add_to_playlist', { videoIds: [track.id], excludeWatchLater: true })
+        const lists = await playlistsFor(track)
         if (!anchor.checkVisibility()) return // the user went somewhere else
-        openMenu(anchor, [['New playlist\u2026', () => newPlaylist(track)], ...find(answer, 'playlistAddToOptionRenderer').map(list => {
-          const name = text(list.title), change = { action: 'ACTION_ADD_VIDEO', addedVideoId: track.id }
-          return [name, async () => {
-            // The liked songs are no playlist that can be changed: YouTube answers with error 400. A like is what adds to them.
-            const isLiked = /^(VL)?(LM|LL)$/.test(list.playlistId)
-            if (await (isLiked ? rate('LIKE', track, true) : attempt(() => editPlaylist(list.playlistId, change)))) toast(`Added "${track.title}" to "${name}"`)
-          }]
-        })])
+        openMenu(anchor, [['New playlist\u2026', () => newPlaylist(track)], ...lists.map(list => [list.name, () => addToPlaylist(list, track)])])
       })
+    }
+    /** The name and id of each playlist that a song can be added to. */
+    const playlistsFor = async track => find(await api('playlist/get_add_to_playlist', { videoIds: [track.id], excludeWatchLater: true }), 'playlistAddToOptionRenderer').map(list => ({ name: text(list.title), id: list.playlistId }))
+    async function addToPlaylist({ name, id }, track) {
+      // The liked songs are no playlist that can be changed: YouTube answers with error 400. A like is what adds to them.
+      const isLiked = /^(VL)?(LM|LL)$/.test(id)
+      if (await (isLiked ? rate('LIKE', track, true) : attempt(() => editPlaylist(id, { action: 'ACTION_ADD_VIDEO', addedVideoId: track.id })))) toast(`Added "${track.title}" to "${name}"`)
     }
 
     // ---------- changing the order by dragging ----------
@@ -4323,7 +5236,7 @@
     const featuredOn = page => find(page, 'musicCarouselShelfRenderer').find(({ header }) => text(header?.musicCarouselShelfBasicHeaderRenderer?.title) === 'Featured on')
     /** Up to 20 single songs that weren't heard here yet: like the ones played most, others each day, in turns with those that YouTube has for this account on its start page. */
     async function recommend(home) {
-      const starts = oneEach(mostPlayed().slice(0, 20).sort((a, b) => placeToday(a) - placeToday(b)), 3)
+      const starts = oneEach(mostPlayed().filter(isOnYouTube).slice(0, 20).sort((a, b) => placeToday(a) - placeToday(b)), 3)
       const own = find(home, 'musicCarouselShelfRenderer').map(shelf => find(shelf.contents, 'musicResponsiveListItemRenderer').map(item => toTrack(item)).filter(({ id }) => id)).find(songs => songs.length) ?? []
       const similar = starts.length ? await mixOf(starts) : []
       const lists = !starts.length ? [own] : loginKey() ? [similar, own] : [similar] // without an account and a song, those for everybody
@@ -4341,7 +5254,7 @@
     }
     /** Up to `count` of these songs, each by another artist. */
     const oneEach = (songs, count) => songs.filter(({ artist }, i) => songs.findIndex(song => song.artist === artist) === i).slice(0, count)
-    const heardSongs = () => recentSongs().filter(song => secondsOf(song) >= HEARD)
+    const heardSongs = () => recentSongs().filter(song => isOnYouTube(song) && secondsOf(song) >= HEARD)
     const dislikedNames = () => recentSongs().filter(song => likeOf(song) === 'DISLIKE').map(nameOf)
     /** Songs like the ones the user listens to, without those already heard for longer than a few seconds. */
     async function unheard() {
@@ -4359,7 +5272,7 @@
     async function dailyMix() {
       listen()
       const names = new Set(dislikedNames())
-      return (await mixOf(oneEach(heardSongs().sort((a, b) => placeToday(a) - placeToday(b)), 3))).filter(track => !names.has(nameOf(track)) && names.add(nameOf(track))).slice(0, 50)
+      return (await mixOf(oneEach(heardSongs().sort((a, b) => placeToday(a) - placeToday(b)), 3))).filter(track => !names.has(nameOf(track)) && names.add(nameOf(track))).slice(0, 120) // songsOf() takes 50
     }
     const albumsOf = page => once(find(page, 'musicTwoRowItemRenderer').map(toCard).filter(({ id }) => id?.startsWith('MPREb')))
     /** The latest albums and singles of the artists the user listens to. */
@@ -4385,6 +5298,7 @@
           playAll(found, name)
           show('player')
         }))
+        if (MIXES[name]) $('tabs').append(freshButton(app, again))
         if (forget) $('tabs').append(textButton('Other songs', () => {
           forget()
           again()
@@ -4452,9 +5366,10 @@
     const topSongs = top => [
       ...top.slice(0, 5).map((song, i) => {
         const element = tile('place', { ...song, sub: song.artist }, () => {
-          playFrom(top, i, 'Top songs')
+          playSong(top, i, 'Top songs')
           show('player')
         })
+        element.track = song
         element.prepend(make('span', i + 1))
         element.append(tally(song))
         return element
@@ -4515,7 +5430,10 @@
         if (mine !== started) return // something else was started meanwhile
         const [song] = tracks
         if (!song.links.some(isAlbum)) song.links.push([title, id])
-        await startRadio(song, false, true)
+        if (option('trayKeepQueue') && current() && !isGuest()) {
+          playNow(song)
+          show('player')
+        } else await startRadio(song, false, true)
       })
       card.removeAttribute('aria-busy')
     }
@@ -4530,8 +5448,8 @@
         const forget = () => { if (mixes[name] === mine) delete mixes[name] }
         mine.songs.then(songs => { if (!songs.length) forget() }, forget)
       }
-      const mine = mixes[name], found = await mine.songs, gone = new Set([...dislikedNames(), ...name === 'Never heard' ? known() : []])
-      const songs = found.filter(song => !gone.has(nameOf(song)))
+      const mine = mixes[name], found = await mine.songs, gone = new Set([...dislikedNames(), ...name === 'Never heard' ? known() : [], ...option('trayFresh') ? lately() : []])
+      const songs = found.filter(song => !gone.has(nameOf(song))).slice(0, 50)
       if (songs.length || mine !== kept) return songs
       if (mixes[name] === mine) delete mixes[name] // all of them were heard by now
       return songsOf(name)
@@ -4635,9 +5553,11 @@
       hint.className = 'hint'
       say('')
       if (option('trayLounge')) element.append(lounge)
+      element.append(...app.books.shelf(true))
       if (option('trayStarts')) {
         if (heard.length) starts.append(startTile('Daily mix', 'Songs you know'), startTile('Never heard', 'New to you'))
         element.append(heard.length ? starts : Object.assign(document.createElement('p'), { className: 'hint', textContent: 'Play a few songs, and mixes made for you show up here.' }))
+        if (heard.length) element.append(freshLine(app))
       }
       lines.append(...shown.map(name => all[name]))
       element.append(lines, hint)
@@ -4671,8 +5591,14 @@
       Object.assign($('list'), { onscroll: null, scrollTop: 0 })
       turning = true // also from one tab to another
       sorting = undefined
+      const ownTabs = option('trayFiles') ? ['Files'] : []
+      if (tab === 'Files' && ownTabs.length) {
+        $('tabs').replaceChildren(...chips([...hasHub() || !loginKey() ? ['Hub'] : [], ...loginKey() ? Object.keys(TABS) : [], ...ownTabs], tab, library))
+        app.files.draw($('list'))
+        return beat()
+      }
       if (!loginKey()) {
-        $('tabs').replaceChildren()
+        $('tabs').replaceChildren(...ownTabs.length ? chips(['Hub', ...ownTabs], 'Hub', library) : [])
         viewing = {}
         if (!hasHub()) return askSignIn('Sign in to see your playlists and saved music.')
         const signIn = tile('alone', { title: 'Sign in with Google', sub: 'For your playlists and saved music', art: 'library' }, () => { location.href = SIGN_IN }), part = hub()
@@ -4681,7 +5607,7 @@
         $('list').replaceChildren(part)
         return beat()
       }
-      $('tabs').replaceChildren(...chips([...hasHub() ? ['Hub'] : [], ...Object.keys(TABS)], tab, library))
+      $('tabs').replaceChildren(...chips([...hasHub() ? ['Hub'] : [], ...Object.keys(TABS), ...ownTabs], tab, library))
       if (tab === 'Hub') {
         viewing = {}
         $('list').replaceChildren(hub())
@@ -4726,23 +5652,22 @@
       if (viewing === mine) sorting = mine.sorter
     }
 
-    /** Plays the song of a link at once, with others like it after it. Playlists, albums and artists open. */
+    /** Shows the song of a link in a card. Playlists, albums and artists open. */
+    let linkCard // from listen.js
+    /** The song of a link, after the user chose to play it. */
+    function playLink(song) {
+      if (option('trayKeepQueue') && current() && !isGuest()) playNow(song)
+      else startRadio(song, true, true)
+      show('player')
+    }
     async function openLink({ video, list, page, handle }) {
+      if (video) return (linkCard ??= newLinkCard(app)).open({ video, list })
       show('browse', 'Search')
       backTo(() => library())
       const mine = viewing = {}, back = () => library(), typed = $('query').value
       const isOld = () => viewing !== mine || $('query').value !== typed // more was typed, or something else clicked
       note('Loading\u2026')
       try {
-        if (video) {
-          const song = await songAt(video)
-          if (isOld()) return
-          if (!song) return note('YouTube Music can\'t play this one, or the link is wrong.')
-          $('query').value = ''
-          back() // what is behind the player
-          startRadio(song, true, true)
-          return show('player')
-        }
         if (!list && !page) page = find(await api('navigation/resolve_url', { url: `https://music.youtube.com${handle}` }), 'browseEndpoint')[0]?.browseId
         const inside = !list && /^(UC|MPREb)/.test(page) ? await api('browse', { browseId: page }) : undefined
         if (!list && !['musicResponsiveListItemRenderer', 'musicTwoRowItemRenderer'].some(key => find(inside, key).length)) throw new Error('There is no music behind this link. Try the name in the search.')
@@ -4834,7 +5759,7 @@
     function playStation(station, stations) {
       if (station.id === current()?.id && isPlaying()) return show('player')
       const all = stations.includes(station) ? stations : [station, ...stations.filter(({ id }) => id !== station.id)]
-      playFrom(all, all.indexOf(station), 'Radio')
+      playSong(all, all.indexOf(station), 'Radio')
     }
     function stationRows(stations) {
       return stations.map(station => {
@@ -4857,7 +5782,7 @@
       $('list').querySelectorAll('.item').forEach(drawHeart)
       if (earth && radioPart === 'Globe') drawDots()
     }
-    function stationMenu(anchor, station, remove) {
+    function stationMenu(anchor, station, remove, isPlayer) {
       const isNow = station.id === current()?.id
       openMenu(anchor, [
         [isKept(station) ? 'Remove from favorites' : 'Add to favorites', () => keepStation(station)],
@@ -4866,6 +5791,7 @@
         ...isNow && isPlaying() ? [[recording ? 'Stop and save the recording' : 'Record', () => $('record').click()]] : [],
         ['Open the recordings', () => tellApp('recordings')],
         ...remove ? [remove] : [],
+        ...isPlayer ? [timerEntry(anchor)] : [],
       ])
     }
     /** Searches YouTube Music for what a station says it plays. */
@@ -5085,18 +6011,23 @@
       } else return
       event.preventDefault()
     }
+    $('home').onclick = () => library()
+    for (const button of $('go').querySelectorAll('[data-page]')) button.onclick = () => openPage(button.dataset.page)
     $('recent').onclick = () => {
       viewing = {}
       show('browse', 'Recently played')
       backTo(() => library())
-      const songs = recentSongs()
+      const songs = recentSongs().filter(isHere)
       if (songs.length) $('list').replaceChildren(...songRows(songs, 0, 'Recently played'))
       else note('Songs you play here will show up in this list.')
     }
 
     let hideToast
-    function toast(message, time = 5000) {
-      $('toast').textContent = message
+    /** `act` is a button in it: its label and what it does. */
+    function toast(message, time = 5000, act) {
+      if (message === NO_NET && app.social.saysNoNet()) return // the line at the top says it already
+      if ($('toast').ownerDocument !== usedDocument()) usedDocument().body.append($('toast'))
+      $('toast').replaceChildren(message, ...act ? [textButton(act[0], () => { $('toast').hidden = true; act[1]() })] : [])
       $('toast').hidden = false
       clearTimeout(hideToast)
       hideToast = setTimeout(() => { $('toast').hidden = true }, time)
@@ -5104,7 +6035,7 @@
 
     $('swap').onclick = () => {
       if (!document.body.classList.contains('playing')) return show('player')
-      if (['Queue', 'Settings', 'Recently played', 'Profile'].includes(heading)) return library()
+      if (['Queue', 'Settings', 'Recently played', 'Social'].includes(heading)) return library()
       show('browse')
     }
     let leaving
@@ -5122,7 +6053,9 @@
     }
     $('close').onclick = close
     addEventListener('keydown', event => {
-      if (event.key === 'Escape' && event.target !== $('query') && !document.querySelector(':popover-open, dialog[open]')) close()
+      if (event.defaultPrevented || event.beside || event.key !== 'Escape' || event.target === $('query') || document.querySelector(':popover-open, dialog[open]')) return
+      if (form === 'full') setForm(formBefore)
+      else close()
     })
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) peeked = false
@@ -5139,6 +6072,12 @@
       beat()
     })
     document.addEventListener('contextmenu', event => event.preventDefault())
+    // A file that is dropped anywhere must not open in place of the app.
+    for (const event of ['dragover', 'drop']) addEventListener(event, drag => {
+      if (drag.defaultPrevented) return
+      drag.preventDefault()
+      if (event === 'dragover' && drag.dataTransfer) drag.dataTransfer.dropEffect = 'none'
+    })
 
     let isUpdating = false
     /** A number to compare versions by. 0.8.6-2 is a second build of 0.8.6: it comes after that one and before 0.8.7. */
@@ -5208,10 +6147,57 @@
       }
     }
 
+    // What the other files may use. The ones that change are read when they are needed.
+    const app = {
+      $, ICONS, icon, LINE, VERSION, on, off, emit, count: (name, number = 1) => emit('count', name, number),
+      make, press, line, group, foldable, foldAway, fields, optionRow, optionField, colorField, textButton, drawing, openMenu, ask, attempt, toast, note, chips,
+      figureOf: () => '', get accountName() { return accountName }, get state() { return state }, hang, retune: () => { if (isStation(current())) tune(current()) },
+      isTogether, setMusic, savedRoom, forgetRoom, goBack, songChanged, nameOfPerson: ({ id, name }) => friends.find(friend => friend.id === id)?.name ?? name, knows: (friend, since) => Boolean(friend.version) && rank(friend.version) >= rank(since),
+      appear, calm, chime, clock, span, shuffled, redrawVisual,
+      option, OPTIONS, SETTINGS, HINTS, applyOptions, showNeeded, setOption(name, value) { localStorage[name] = value; applyOptions(); redrawVisual() },
+      tellApp, api, browse, find, text, thumb, sized, loginKey, toTrack, editPlaylist, choosePlaylist, createPlaylist, readLink, songAt, listAt,
+      show, openPage, library, backTo, wayBack, redraw, fill, row, cardRow, trackRow, songRows, songItem, songMenu, queueRow, drawQueue, open, openArtist, goTo, openMix, profile, hub, markCurrent,
+      settings, readLink, searchFor(text) { if (isAtRadio()) library(); $('query').value = text; search() }, openLink, playLink, openRelated, openTopArtists, newPlaylist, playlistsFor, addToPlaylist, addSomewhere, addForFriend, nameOf, lately, fresher, skip, mute, setFade, setMusicPart, openTimer: anchor => app.timer.open(anchor ?? $('more')), get sorting() { return sorting },
+      shareQueue, add, addNext, playNow, playSong, clearQueue, restoreQueue, remix, mixUp, reverse, drop, play, playFrom, playAll, addAll, lengthen, startRadio, player, setSpeed, toggle: pressed.toggle, next: pressed.next, previous: pressed.previous, seek, moveDot, setShuffle, queueChanged, setVolume, isPlaying, current, remember, recentSongs, mostPlayed, heardSongs, topArtists, listOf,
+      me, steady, hex, random, isGuest, tellHost, enterRoom, leaveRoom, drawRoom, onRoom, toRoom, friends, isOnline, onFriend, toFriend, saveFriends, tellFriends: () => tellNow(), safeTrack, myName, myFace, myColors: () => theme,
+      setCompact, applyPin, applyShape, shape, disc, drawAway, isAway,
+      // What the app looks like now: 'window', 'compact', 'bar', 'full' or 'side', where the lists are in a window of their own.
+      // `form` is the same without that: what the window of the player is.
+      get layout() { return isBeside('library') ? 'side' : form }, setLayout, get form() { return form }, drawApart, openSide: openBeside,
+      get queue() { return queue }, get list() { return list }, get at() { return at }, get room() { return room }, get compact() { return compact }, get heading() { return heading }, get ad() { return ad },
+      get viewing() { return viewing }, set viewing(value) { viewing = value }, get time() { return time + (state === 1 ? (Date.now() - timeAt) / 1000 * pace : 0) }, get duration() { return duration }, get volume() { return volume },
+      get sound() { return heard }, get liveSound() { return liveSound }, get coverColors() { return coverColors }, get page() { return isAtPlayer() ? 'player' : viewing?.page ?? heading },
+    }
+    files = newFiles(app, {
+      changed, tuneSound, loudness,
+      tell(now, length) {
+        if (Date.now() > holdUntil) [time, timeAt] = [now, Date.now()]
+        if (length > 0 && length < Infinity) duration = length
+        keepUp()
+        drawProgress()
+      },
+      /** It can't be played. The queue goes on, but the one of a guest is the host's. */
+      lost(why, button) {
+        ranOut ||= isGuest() // only here: the host's music goes on
+        changed(2)
+        if (!isGuest()) return failed(why, button)
+        toast(why, 15000, button)
+        drawProgress()
+      },
+      /** Its picture came later. */
+      covered() {
+        $('art').src = sized(current().thumb, 544)
+        sendCover(current())
+      },
+    })
+    for (const part of MORE.parts) {
+      try { part(app) } catch (error) { console.error(error) } // one that fails must not stop the music
+    }
     window.panel.open = open
     library()
     giftsChanged()
     drawRoom()
+    if (savedRoom()) toast(`You were in a room with ${savedRoom().partner.name}`, 15000, ['Go back', goBack])
     tellApp('sleep') // if the app started in the tray
     checkUpdate()
   }

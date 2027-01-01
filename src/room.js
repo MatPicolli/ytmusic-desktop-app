@@ -81,7 +81,7 @@ async function joinRoom(code, onMessage, onChange) {
 /** `onMessage` gets what the other sides send, and the channel. `onChange` is called when a relay becomes ready, with true, or goes away. */
 async function connectTo(channels, onMessage, onChange) {
   const sign = await newSigner()
-  const sockets = [], seen = new Set()
+  const sockets = [], timers = [], seen = new Set()
   let closed = false, sending = Promise.resolve()
 
   async function receive(data) {
@@ -104,6 +104,7 @@ async function connectTo(channels, onMessage, onChange) {
   }
 
   function connect(index, wait = 2) {
+    clearTimeout(timers[index])
     const socket = sockets[index] = new WebSocket(RELAYS[index]), began = Date.now()
     let live = false // before that, relays send what was said in the last minutes, like an old welcome
     socket.onopen = () => socket.send(JSON.stringify(['REQ', 'room', { kinds: [KIND], '#x': channels.map(({ topic }) => topic), limit: 0 }]))
@@ -115,16 +116,24 @@ async function connectTo(channels, onMessage, onChange) {
       }
     }
     socket.onclose = () => {
-      if (closed) return
+      if (closed || sockets[index] !== socket) return
       if (Date.now() - began > 60000) wait = 2 // it worked for a while, unlike a relay that always closes at once
       onChange()
-      setTimeout(() => { if (!closed) connect(index, Math.min(60, wait * 2)) }, wait * 1000)
+      timers[index] = setTimeout(() => { if (!closed) connect(index, Math.min(60, wait * 2)) }, wait * 1000)
     }
   }
   RELAYS.forEach((_, index) => connect(index))
 
   return {
     isOnline: () => sockets.some(socket => socket.readyState === 1),
+    /** Connects again at once, for when the network is back or the PC was asleep: a socket may look open long after it broke. */
+    renew() {
+      if (closed) return
+      sockets.slice().forEach((old, index) => {
+        connect(index)
+        old.close()
+      })
+    },
     /** One after the other, so they arrive in order. */
     send: (message, { key, topic } = channels[0]) => sending = sending.then(async () => {
       if (!sockets.some(socket => socket.readyState === 1)) return // signing is work

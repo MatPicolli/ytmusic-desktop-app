@@ -2,10 +2,10 @@
 // because the app draws without the graphics card: that is much faster than thousands of lines on a canvas.
 
 // Styles, palettes, color modes and morphs are saved by their place, so new ones go to the end.
-const STYLES = ['Bars', 'Round bars', 'Scope', 'Ridges', 'Plasma', 'Tunnel', 'Stars', 'Globe', 'Rain', 'Galaxy', 'Kaleidoscope', 'Warp', 'Classic', 'Ribbons']
+const STYLES = ['Bars', 'Round bars', 'Scope', 'Ridges', 'Plasma', 'Tunnel', 'Stars', 'Globe', 'Rain', 'Galaxy', 'Kaleidoscope', 'Warp', 'Classic', 'Ribbons', 'Galaxy 3D', 'Collision', 'Chladni plate', 'Timbre space']
 // From dark to bright. The panel fills in the empty ones.
 const PALETTES = {
-  'Theme color': [],
+  'Highlight color': [], // the one of the app, with its background
   'Green screen': ['#03140a', '#0b5a26', '#2fe36a', '#d9ffe3'],
   Amber: ['#140b02', '#6b3a05', '#ffa51f', '#fff0c9'],
   Sunset: ['#160a2e', '#8a1c7c', '#ff5e5b', '#ffe08a'],
@@ -16,8 +16,43 @@ const PALETTES = {
   'My colors': [],
 }
 const CHANGES = ['Palette', 'Cycle', 'Blend', 'Solid', 'Sound', 'Spectrum', 'Random', 'Contrast']
-const MORPHS = ['Off', 'Crossfade', 'Fluid warp', 'Zoom bloom', 'Scatter']
+const MORPHS = ['Off', 'Crossfade', 'Fluid warp', 'Zoom bloom', 'Scatter', 'Each in turn']
+const CHANGE_HELP = { // what each color mode does, for whoever rests the mouse on it
+  Palette: 'The colors as they are: dark for quiet, bright for loud',
+  Cycle: 'All colors slowly go once around the rainbow together',
+  Blend: 'Each color slowly turns into the next one of the list, and around again',
+  Solid: 'Only the strongest of the colors, from dark to bright',
+  Sound: 'Bass pulls the colors one way and treble the other. Loud parts are stronger',
+  Spectrum: 'Each tone has its own color, from the bass to the treble, like a rainbow',
+  Random: 'Other colors that go well together every few seconds, and when the music gets going',
+  Contrast: 'A strong bass turns to the opposite color, and sharp high tones to a third one',
+}
+const MORPH_HELP = { // and each way from one style to the next
+  Off: 'The next style is there at once',
+  Crossfade: 'One fades out while the next fades in',
+  'Fluid warp': 'The old picture flows away like paint, and the new one flows in',
+  'Zoom bloom': 'The new picture opens from the middle while the old one flies past you',
+  Scatter: 'The picture breaks into small pieces that come back as the next one',
+  'Each in turn': 'Another one of them for each change',
+}
 const SPECTRUM = ['#04020d', '#2b1fff', '#0a84ff', '#00e0ff', '#1fff8f', '#d4ff2a', '#ffb01f', '#ff3d4f', '#ff2bd6'] // of the globe, unless other colors were chosen
+/**
+ * The styles in the dark have colors of their own in place of the highlight color, because light can't be seen on a light
+ * background. With more than one list, the first is for the bass and the last for the treble, and the tones in between are mixed.
+ */
+const OWN_COLORS = {
+  Globe: SPECTRUM,
+  'Galaxy 3D': [['#05040f', '#4a1d3f', '#d9622b', '#ffc069', '#fff4d6'], ['#05040f', '#3a1a6b', '#c33ba8', '#ff9fc4', '#fff0f6'], ['#05040f', '#1c2476', '#3f6bff', '#9fc6ff', '#f2f8ff']],
+  Collision: [['#06050c', '#5c0f1e', '#ff3b1f', '#ffae35', '#fff6d8'], ['#06050c', '#551064', '#f0329c', '#ff9ad0', '#fff0fa'], ['#06050c', '#0c2f7a', '#1fa2ff', '#8deaff', '#f2fdff']],
+  'Timbre space': [['#090b10', '#1a2a86', '#4a6bff', '#a9bcff', '#f4f7ff'], ['#090b10', '#075a68', '#13d6c6', '#9dfff0', '#f2fffd'], ['#090b10', '#6a1560', '#ff3fa4', '#ffa6d6', '#fff4fa']],
+}
+const GALAXY_TURNS = ['All together', 'Faster inside', 'Arms wind and open', 'Pushed by the bass', 'The other way']
+const GALAXY_PLACES = ['Middle', 'Left', 'Right', 'Top', 'Bottom', 'Wandering']
+const GALAXY_VIEWS = ['Tilted', 'From above', 'From the side', 'Turning over']
+const DROP_COLORS = ['Like the picture', 'Water', 'White', 'One for each tone', 'My color']
+const DROP_FALLS = ['Straight down', 'Slanted', 'Each its own way', 'Moved by the music', 'In the wind']
+const PLATES = ['Like the picture', 'Square', 'Round', 'Hexagon', 'Triangle', 'Violin']
+const GRAINS = ['Like the picture', 'Sand', 'Salt', 'Gold', 'Copper', 'My color']
 
 /** One to three colors that stand out in a picture, the strongest first. `data` has 4 numbers for each pixel. Leaves out what is darker than `least`. */
 function strongColors(data, least = 40) {
@@ -57,7 +92,11 @@ function turnHue([red, green, blue], angle) {
   ]
 }
 const mix = (from, to, part) => from.map((value, n) => value + (to[n] - value) * part)
-
+/** A bright color of this hue, from 0 to 1, into `color`. */
+function hueOf(hue, color) {
+  for (let n = 0; n < 3; n++) color[n] = 255 * (.42 + .58 * Math.max(0, Math.min(1, Math.abs((hue + 1 - n / 3) % 1 * 6 - 3) - 1)))
+  return color
+}
 
 /**
  * The colors of all styles: 256 steps from the background to the brightest, and that for each of the BANDS parts of the
@@ -68,8 +107,8 @@ function newColors() {
   const shades = new Float32Array(BANDS * 768), goal = new Float32Array(BANDS * 768), numbers = new Uint32Array(BANDS * 256)
   const turned = new Float32Array(BANDS) // how far each part of the sound has gone to another hue
   const random = { hue: 0, apart: [0, .05, .1], left: 0 }
-  let key, parts, strongest, home, isGray, isLight, settled // settled: what is fully on screen, if it doesn't change
-  let range = [70, 255], turn = 0, sway = 0, energy = 0, burst = 0, aim = 0
+  let key, lists, parts, strongest, home, isGray, isLight, settled // settled: what is fully on screen, if it doesn't change
+  let range = [70, 255], turn = 0, sway = 0, energy = 0, burst = 0, aim = 0, swell = 0, shimmer = 0
 
   const read = color => color.map ? color : color.startsWith('#') ? color.match(/\w\w/g).map(pair => parseInt(pair, 16)) : color.match(/[\d.]+/g).slice(0, 3).map(Number)
   /** A color of this hue (1 is once around), by OKLCH, in which all hues look equally bright. */
@@ -84,7 +123,8 @@ function newColors() {
     ? [parts[0], hueColor(.84, .1 * bold, hue + low), hueColor(.62, .19 * bold, hue + middle), hueColor(.36, .1, hue + high)]
     : [parts[0], hueColor(.42, .14 * bold, hue + low), hueColor(.72, .18 * bold, hue + middle), hueColor(.95, .06, hue + high)]
   function study(palette) {
-    parts = palette.map(read)
+    lists = (typeof palette[0][1] === 'string' && palette[0][1].length > 1 ? palette : [palette]).map(list => list.map(read))
+    parts = lists[0]
     const wide = color => Math.max(...color) - Math.min(...color), bright = ([red, green, blue]) => red * .3 + green * .6 + blue * .1
     strongest = parts.slice(1).sort((a, b) => wide(b) * (bright(b) + 130) - wide(a) * (bright(a) + 130))[0]
     isLight = bright(parts[0]) > 128
@@ -95,22 +135,26 @@ function newColors() {
     home = isGray ? .7 : Array.from({ length: 48 }, (_, i) => i / 48).sort((a, b) => alike(b) - alike(a))[0]
   }
 
+  const partsOf = band => {
+    const at = band / BANDS * (lists.length - 1), from = at | 0
+    return lists.length > 1 ? lists[from].map((color, n) => mix(color, lists[from + 1][n], at - from)) : parts
+  }
   /** The colors from the background on for one part of the sound. */
   const stops = {
-    Palette: () => parts,
-    Cycle: () => parts.map(color => turnHue(color, turn * 2 * Math.PI)),
+    Palette: partsOf,
+    Cycle: band => partsOf(band).map(color => turnHue(color, turn * 2 * Math.PI)),
     Blend() { // each color turns into the next one, but the background stays
       const [back, ...others] = parts, at = turn * others.length, other = i => others[(i + Math.floor(at)) % others.length]
       return [back, ...others.map((_, i) => mix(other(i), other(i + 1), at % 1))]
     },
     Solid: () => [parts[0], mix(parts[0], strongest, .5), strongest, mix(strongest, isLight ? [0, 0, 0] : [255, 255, 255], .6)],
     Sound(band) {
-      const around = sway * .5 + turned[band] * .22, [back, ...others] = isGray ? ramp(home + around) : parts
+      const around = sway * .5 + turned[band] * .22, [back, ...others] = isGray ? ramp(home + around) : partsOf(band)
       return [back, ...others.map(color => mix(back, isGray ? color : turnHue(color, around * 2 * Math.PI), .55 + .45 * Math.max(energy, turned[band])))]
     },
     Spectrum: band => ramp(home + band / BANDS * .86, undefined, .95),
     Random: () => ramp(random.hue, random.apart),
-    Contrast: band => ramp(home + sway * .8 + turned[band], undefined, 1 + burst * .2),
+    Contrast: band => ramp(home + sway * .8 + turned[band], undefined, 1 + Math.min(burst, swell * 2) * .2),
   }
 
   return {
@@ -119,7 +163,8 @@ function newColors() {
     get turn() { return turn },
     /** The steps with the strongest colors: from the first one that isn't the background any more. */
     get range() { return range },
-    update(ear, jumps, palette, change, speed, seconds) {
+    /** With `soft`, Contrast glides from the one color to the other, over time and from one part of the sound to the next. */
+    update(ear, jumps, palette, change, speed, seconds, soft) {
       if (key !== String(palette)) {
         key = String(palette)
         study(palette)
@@ -133,7 +178,12 @@ function newColors() {
       burst += (aim - burst) * ease(aim > burst ? 30 : 8)
       // Contrast: a hard beat throws the low part to the opposite hue, and sharp high tones go to a third one. All hues are
       // equally bright, so nothing flashes.
-      for (let band = 0; band < BANDS; band++) {
+      swell += (aim - swell) * ease(aim > swell ? 7 : 2)
+      shimmer += (ear.hiss - shimmer) * ease(ear.hiss > shimmer ? 6 : 2)
+      if (soft && mode === 'Contrast') for (let band = 0; band < BANDS; band++) {
+        const part = Math.max(0, Math.min(1, (band - 3) / 19)), out = part * part * (3 - 2 * part)
+        turned[band] += (Math.min(.46, swell * .8) * (1 - out) - (.1 + shimmer * .22) * out - turned[band]) * ease(9)
+      } else for (let band = 0; band < BANDS; band++) {
         const way = mode === 'Contrast' ? band < 14 ? Math.min(.5, burst * .7) : Math.max(0, jumps[band] - .35) * -.4 : jumps[band]
         turned[band] += (way - turned[band]) * ease(way > turned[band] ? 20 : 6)
       }
@@ -146,7 +196,7 @@ function newColors() {
       range = mode === 'Spectrum' || mode === 'Random' || mode === 'Contrast' ? [85, 205] : [Math.round(210 / (stops[mode](0).length - 1)), 255]
       const still = (mode === 'Palette' || mode === 'Solid') && mode + key
       if (still && still === settled) return
-      const same = mode !== 'Sound' && mode !== 'Spectrum' && mode !== 'Contrast'
+      const same = (lists.length < 2 || mode === 'Blend' || mode === 'Solid' || mode === 'Random') && mode !== 'Sound' && mode !== 'Spectrum' && mode !== 'Contrast'
       for (let band = 0, at = 0; band < (same ? 1 : BANDS); band++) {
         const colors = stops[mode](band)
         for (let i = 0; i < 256; i++) {
@@ -218,7 +268,8 @@ function newVisual(canvas) {
 
   const sheets = {} // what each style draws on, in its own size
   let sheet, width, height, pixels, light, tint // those of the style that is drawn now. tint: light times band
-  let last, old, part = 1, out // the style before, and how far the new one has come
+  let last, old, part = 1, out, kind = 'Off', kinds = 0, still = 1 // the style before, how far the new one has come, how it comes, and for how long it has been there alone
+  let looks = {}, heard // the settings of single styles, and the sound as it came
 
   const between = (value, low = 0, high = 1) => value < low ? low : value > high ? high : value
   const ease = rate => 1 - Math.exp(-rate * seconds)
@@ -267,13 +318,13 @@ function newVisual(canvas) {
   // ---------- drawing ----------
 
   // These styles have fine lines or soft light, and use up to this many pixels in a row. The others show their pixels.
-  const FINE = { Globe: 400, Rain: 280, Galaxy: 300, Kaleidoscope: 300, Warp: 250, Ribbons: 240 }
+  const FINE = { Globe: 400, Rain: 280, Galaxy: 300, Kaleidoscope: 300, Warp: 250, Ribbons: 240, 'Galaxy 3D': 300, Collision: 235, 'Chladni plate': 320, 'Timbre space': 420 }
   function newSheet(w, h) {
     const image = new ImageData(w, h)
     return { w, h, image, pixels: new Uint32Array(image.data.buffer), light: new Float32Array(w * h), tint: new Float32Array(w * h) }
   }
   function use(style, size) {
-    const across = canvas.clientWidth, down = canvas.clientHeight
+    const across = looks.across ?? canvas.clientWidth, down = looks.down ?? canvas.clientHeight
     const cell = FINE[style] ? Math.max(1, size / 3) * Math.max(1 / devicePixelRatio, Math.sqrt(across * down) / FINE[style]) : size
     const w = Math.max(8, Math.round(across / cell)), h = Math.max(8, Math.round(down / cell))
     sheet = sheets[style]
@@ -297,6 +348,17 @@ function newVisual(canvas) {
       if (bright < .002) { all[i] = back; continue }
       const shade = bright * most / (soft + bright)
       all[i] = colored[Math.min(BANDS - 1, tinted[i] / bright) << 8 | (shade > 255 ? 255 : shade)]
+    }
+  }
+  /** The same, with soft steps between the colors of neighboring parts of the sound. */
+  function developSoft(soft = 1e9) {
+    const [all, glowing, tinted, colored, back, most] = [pixels, light, tint, numbers, numbers[0], 255 * (1 + soft)]
+    for (let i = 0; i < all.length; i++) {
+      const bright = glowing[i]
+      if (bright < .002) { all[i] = back; continue }
+      const value = bright * most / (soft + bright), shade = value > 255 ? 255 : value | 0, place = Math.min(BANDS - 1.01, tinted[i] / bright), low = place | 0, over = (place - low) * 256 | 0
+      const a = colored[low << 8 | shade], b = colored[low + 1 << 8 | shade]
+      all[i] = 255 << 24 | ((a & 0xff00ff) * (256 - over) + (b & 0xff00ff) * over) / 256 & 0xff00ff | ((a >> 8 & 255) * (256 - over) + (b >> 8 & 255) * over) & 0xff00
     }
   }
   /** The light gets weaker: this part of it is left after a thirtieth of a second. */
@@ -343,6 +405,23 @@ function newVisual(canvas) {
     }
   }
 
+  /** A falling drop in a color of its own, over what is there already: round at its lower end, at x and y, and thin above. */
+  function drip(x, y, lean, long, thick, cover, [red, green, blue]) {
+    const { data } = sheet.image, wide = Math.sqrt(1 + lean * lean), size = Math.max(1, thick) / 2, end = y + size
+    if (thick < 1) cover *= thick
+    for (let row = Math.max(0, Math.floor(y - long)); row <= end && row < height; row++) {
+      const down = between((row + .5 - y + long) / long), under = Math.max(0, row + .5 - y) / size
+      if (under >= 1) break
+      const half = Math.max(.5, size * (.2 + .8 * down) * Math.sqrt(1 - under * under) * wide), middle = x + (row + .5 - y) * lean, strong = cover * (.1 + .9 * down)
+      for (let column = Math.max(0, Math.floor(middle - half - .5)); column < width && column < middle + half + .5; column++) {
+        const part = strong * between(half + .5 - Math.abs(column + .5 - middle)), at = (row * width + column) * 4
+        data[at] += (red - data[at]) * part
+        data[at + 1] += (green - data[at + 1]) * part
+        data[at + 2] += (blue - data[at + 2]) * part
+      }
+    }
+  }
+
   const MESH = 40, WIDE = MESH + 1, mesh = new Float32Array(WIDE * WIDE * 5), strip = new Float32Array(WIDE * 5) // a coarse grid of up to five numbers, with soft steps in between
   function stretch(row, rows, count) {
     const down = row / rows * MESH, from = Math.min(MESH - 1, down | 0), under = down - from, at = from * WIDE * count, next = at + WIDE * count
@@ -353,10 +432,17 @@ function newVisual(canvas) {
     const [glowing, tinted, wide, step] = [light, tint, width, MESH / width]
     for (let row = 0, at = 0; row < height; row++) {
       stretch(row, height, 2)
-      for (let column = 0; column < wide; column++, at++) {
-        const right = column * step, x = right | 0, beside = right - x, from = x * 2
-        glowing[at] += strip[from] + (strip[from + 2] - strip[from]) * beside
-        tinted[at] += strip[from + 1] + (strip[from + 3] - strip[from + 1]) * beside
+      for (let x = 0, column = 0; x < MESH; x++) {
+        const end = Math.min(wide, Math.ceil((x + 1) / step)), from = x * 2, bright = strip[from], color = strip[from + 1], more = strip[from + 2] - bright, moreColor = strip[from + 3] - color
+        if (!bright && !color && !more && !moreColor) { // nothing shines here
+          at += end - column
+          column = end
+        }
+        for (; column < end; column++, at++) {
+          const beside = column * step - x
+          glowing[at] += bright + more * beside
+          tinted[at] += color + moreColor * beside
+        }
       }
     }
   }
@@ -484,11 +570,6 @@ function newVisual(canvas) {
       }
       develop()
     },
-    Globe: newGlobeStyle(),
-    Rain: newRain(),
-    Galaxy: newGalaxy(),
-    Kaleidoscope: newKaleidoscope(),
-    Warp: newWarp(),
     Classic() {
       // A small screen of glowing segments: the wave above, the spectrum below.
       const { x, y, w, h } = box(), count = Math.floor((w + 1) / 4), left = x + Math.floor((w - count * 4 + 1) / 2), high = Math.floor(h * .34), rows = Math.floor((h - high - 4) / 2), floor = y + h
@@ -511,7 +592,22 @@ function newVisual(canvas) {
         if (peak.at >= 1) fill(left + i * 4, floor - Math.round(peak.at) * 2 - 1, 3, 1, numbers[band << 8 | 255])
       }
     },
-    Ribbons: newRibbons(),
+  }
+  // The others keep more in mind, so they are only made while they are seen. Those in space are in visual3d.js.
+  const makers = { Globe: newGlobeStyle, Rain: newRain, Galaxy: newGalaxy, Kaleidoscope: newKaleidoscope, Warp: newWarp, Ribbons: newRibbons, 'Galaxy 3D': newGalaxy3d, Collision: newCollision, 'Chladni plate': newPlate, 'Timbre space': newTimbre }
+  const styleOf = name => draw[name] ??= makers[name](stage)
+  const stage = {
+    levels, jumps, wave, ear, shades, numbers, mesh, MESH, WIDE, between, ease, chance, spread, flow, dot, line, fade, developSoft, galaxyPlace,
+    get sheet() { return sheet }, get width() { return width }, get height() { return height }, get pixels() { return pixels }, get light() { return light }, get tint() { return tint },
+    get seconds() { return seconds }, get bass() { return bass }, get loud() { return loud }, get pulse() { return pulse }, get round() { return round }, get looks() { return looks }, get heard() { return heard },
+  }
+  /** Where the middle of a galaxy is, from -1 to 1 each way. It glides there. */
+  function galaxyPlace(at) {
+    const reach = round ? .42 : .5, [x, y] = { Left: [-reach, 0], Right: [reach, 0], Top: [0, -reach], Bottom: [0, reach], Wandering: [Math.sin(time * .21) * reach, Math.sin(time * .34 + 1) * reach * .8] }[looks.galaxyPlace] ?? [0, 0]
+    at.x += (x - at.x) * ease(at.isThere ? 2 : 1e3)
+    at.y += (y - at.y) * ease(at.isThere ? 2 : 1e3)
+    at.isThere = true
+    return at
   }
 
   // ---------- the globe ----------
@@ -545,11 +641,11 @@ function newVisual(canvas) {
     function glowLine(x, y, toX, toY, color, strength) {
       const { data } = sheet.image, red = shades[color] * strength, green = shades[color + 1] * strength, blue = shades[color + 2] * strength
       const across = toX - x, down = toY - y, isFlat = Math.abs(across) > Math.abs(down), steps = Math.ceil(Math.max(Math.abs(across), Math.abs(down)))
+      const wide = width, lastColumn = width - 1, lastRow = height - 1, beside = isFlat ? wide * 4 : 4, stepX = across / steps, stepY = down / steps, half = isFlat ? .5 : 0
       for (let step = 0; step < steps; step++) {
-        const atX = x + across * step / steps, atY = y + down * step / steps
-        const column = Math.floor(isFlat ? atX + .5 : atX), row = Math.floor(isFlat ? atY : atY + .5), there = isFlat ? atY - row : atX - column, here = 1 - there
-        if (column < 0 || row < 0 || column >= width - 1 || row >= height - 1) continue
-        const at = (row * width + column) * 4, next = at + (isFlat ? width * 4 : 4)
+        const atX = x + half + stepX * step, atY = y + .5 - half + stepY * step, column = Math.floor(atX), row = Math.floor(atY), there = isFlat ? atY - row : atX - column, here = 1 - there
+        if (column < 0 || row < 0 || column >= lastColumn || row >= lastRow) continue
+        const at = (row * wide + column) * 4, next = at + beside
         data[at] += red * here
         data[at + 1] += green * here
         data[at + 2] += blue * here
@@ -574,10 +670,12 @@ function newVisual(canvas) {
       const all = pixels, wide = width, step = MESH / width
       for (let row = 0, at = 0; row < height; row++) {
         stretch(row, height, 3)
-        for (let column = 0; column < wide; column++, at++) {
-          const right = column * step, x = right | 0, beside = right - x, from = x * 3
-          const red = strip[from] + (strip[from + 3] - strip[from]) * beside, green = strip[from + 1] + (strip[from + 4] - strip[from + 1]) * beside, blue = strip[from + 2] + (strip[from + 5] - strip[from + 2]) * beside
-          all[at] = 255 << 24 | blue << 16 | green << 8 | red
+        for (let x = 0, column = 0; x < MESH; x++) {
+          const end = Math.min(wide, Math.ceil((x + 1) / step)), from = x * 3, red = strip[from], green = strip[from + 1], blue = strip[from + 2], moreRed = strip[from + 3] - red, moreGreen = strip[from + 4] - green, moreBlue = strip[from + 5] - blue
+          for (; column < end; column++, at++) {
+            const beside = column * step - x
+            all[at] = 255 << 24 | blue + moreBlue * beside << 16 | green + moreGreen * beside << 8 | red + moreRed * beside
+          }
         }
       }
       // The waves start at the places. What they did is kept in steps of a thirtieth of a second, at any rate of pictures.
@@ -633,14 +731,33 @@ function newVisual(canvas) {
 
   /** Rain over a lake at night. The lights above it are the sound, with the bass in the middle. Beats send a big wave over the water. */
   function newRain() {
+    const SINK = .825 // how far a drop goes to the side on the water while it falls by 1, if it falls at 45 degrees
     const W = 128, H = 100, CELL = .055, FAR = .15 // the water, its cells, and how close to the horizon it ends
     let water = new Float32Array(W * H), before = new Float32Array(W * H), steps = 0
     const slopes = new Float32Array(W * H * 2), row1 = new Float32Array(W * 2)
     const COLUMNS = 64, ROWS = 32, lights = new Float32Array((COLUMNS + 2) * (ROWS + 2) * 2)
-    const drops = Array.from({ length: 64 }, (_, i) => newDrop({ rank: i / 64 }, Math.random())), splashes = []
+    let wind = 0, blows = Math.random() * 60
+    // Each drop belongs to one part of the sound: that one decides whether it falls, how fast, how long and bright it is, and how it hits the water.
+    const drops = Array.from({ length: 96 }, (_, i) => newDrop({ tone: i * 13 % BANDS, rank: (i * 5 % 96 + .5) / 96, own: Math.random() * 2 - 1, isOff: i % 3 > 0 }, Math.random())), splashes = [], color = [0, 0, 0]
     function newDrop(drop, up = 1) {
-      const depth = 1 / (FAR + (1 - FAR) * Math.random() ** .7)
-      return Object.assign(drop, { depth, x: (Math.random() * 2 - 1) * 1.15 * depth * .55, up: up * (1.1 + Math.random() * .5), fast: 2.6 + Math.random() * .8 })
+      const depth = 1 / (FAR + (1 - FAR) * Math.random() ** .7), high = up * (1.1 + Math.random() * .5)
+      return Object.assign(drop, { depth, x: (Math.random() * 2 - 1) * 1.15 * depth * .55 - leanOf(drop) * high * SINK * Math.sqrt(depth), up: high, fast: 2.3 + Math.random() * .8 })
+    }
+    /** How far this drop goes to the side for each step down. */
+    function leanOf({ own, tone }) {
+      const { dropFall: fall, dropSlant: slant = 15, dropMargin: margin = 5 } = looks, turn = Math.PI / 180
+      if (fall === 'Slanted') return Math.tan((slant + own * margin) * turn)
+      if (fall === 'Each its own way') return Math.tan(own * 38 * turn)
+      if (fall === 'Moved by the music') return Math.tan((wind + jumps[tone] * 24 * Math.sign(own)) * turn)
+      if (fall === 'In the wind') return Math.tan((wind + own * 4) * turn)
+      return own * .012
+    }
+    /** The color of a drop, into `color`. */
+    function colorOf(tone, bright) {
+      const { dropColor: choice, dropOwn: own } = looks
+      if (choice === 'One for each tone') return hueOf(tone / BANDS * .84, color)
+      const fixed = choice === 'Water' ? [142, 200, 255] : choice === 'White' ? [255, 255, 255] : choice === 'My color' && own
+      for (let n = 0, at = (tone << 8 | bright * 255) * 3; n < 3; n++) color[n] = fixed ? fixed[n] : shades[at + n]
     }
     const push = (x, z, size, strength) => { // into the water, at a place in cells
       for (let down = Math.max(1, Math.floor(z - size)); down <= Math.min(H - 2, z + size); down++) for (let across = Math.max(1, Math.floor(x - size)); across <= Math.min(W - 2, x + size); across++) {
@@ -699,22 +816,33 @@ function newVisual(canvas) {
         }
       }
 
-      // The rain: more of it with more treble.
-      const many = .18 + loud * .5 + ear.high * .45, ground = drop => horizon + (1 / drop.depth - FAR) / (1 - FAR) * deep
+      develop(1.5)
+
+      blows += seconds * (.5 + loud * .9)
+      const gusts = looks.dropFall === 'In the wind' ? 14 + 22 * Math.sin(blows * .6) * Math.sin(blows * .23 + 1) + 34 * bass * Math.sin(blows * 1.1) : 52 * pulse * Math.sign(Math.sin(blows * .4)) - 34 * ear.hiss
+      wind += (between(gusts, -58, 58) - wind) * ease(looks.dropFall === 'In the wind' ? 1.6 : 5)
+      const thickness = looks.dropSize ?? 1, fine = Math.max(1, unit / 105), ground = drop => horizon + (1 / drop.depth - FAR) / (1 - FAR) * deep
       for (const drop of drops) {
-        drop.up -= drop.fast * seconds
-        if (drop.up < 0) {
-          if (!drop.isOff) {
-            const x = W / 2 + drop.x / CELL, z = (drop.depth - 1) * .95 / CELL + 8
-            push(x, z, 2.2, .3 + jumps[drop.rank * 31 | 0] * .4)
-            if (drop.depth < 3.4 && splashes.length < 120) for (let n = 0; n < 3; n++) splashes.push({ x: width / 2 + drop.x / drop.depth / .55 * unit, y: ground(drop), side: (Math.random() - .5) * unit * .5 / drop.depth, up: -unit * (.35 + Math.random() * .45 + ear.hiss * .5) / Math.sqrt(drop.depth), ground: ground(drop), band: drop.rank * 31 })
-          }
+        const { tone, depth } = drop, level = levels[tone], jump = jumps[tone], weight = 1 - tone / BANDS // the bass has the heavy ones
+        if (drop.isOff) { // waits until its part of the sound is there
+          if (jump * level < .12 + drop.rank * .5 || Math.random() > seconds * 9) continue
           newDrop(drop)
-          drop.isOff = drop.rank > many
+          drop.isOff = false
         }
-        if (drop.isOff) continue
-        const x = width / 2 + drop.x / drop.depth / .55 * unit, scale = unit * 1.5 / Math.sqrt(drop.depth), y = ground(drop) - drop.up * scale
-        line(x, y, x + scale * .004, Math.min(ground(drop), y + scale * (.1 + loud * .1)), 1, .3 + .45 / drop.depth + jumps[drop.rank * 31 | 0] * .25, drop.rank * 31)
+        const lean = leanOf(drop), step = drop.fast * (.7 + level * .5 + jump * .9) * seconds
+        drop.up -= step
+        drop.x += lean * step * SINK * Math.sqrt(depth)
+        const x = width / 2 + drop.x / depth / .55 * unit, scale = unit * 1.5 / Math.sqrt(depth)
+        if (drop.up < 0) {
+          push(W / 2 + drop.x / CELL, (depth - 1) * .95 / CELL + 8, 1.4 + weight * 2.2, (.14 + jump * .55) * (.4 + weight * .9) * Math.sqrt(thickness))
+          if (depth < 3.4) for (let n = 0; n < 2 + jump * 5 && splashes.length < 160; n++) splashes.push({ x, y: ground(drop), side: ((Math.random() - .5) * (.5 + jump * .5) + lean * .3) * unit / depth, up: -unit * (.3 + Math.random() * .4 + jump * .5) / Math.sqrt(depth), ground: ground(drop), tone, size: fine * thickness * (.9 + weight * .5) })
+          newDrop(drop)
+          drop.isOff = drop.rank > .12 + level * .5 + jump * .6
+          continue
+        }
+        const y = ground(drop) - drop.up * scale, long = scale * (.06 + level * .1 + jump * .2), bright = Math.min(1, .45 + jump * .55)
+        colorOf(tone, bright)
+        drip(x, y, lean, Math.max(long, fine * thickness * 2.5), fine * thickness * (.55 + weight * .6 + jump * .5) * (.6 + .9 / depth), between(.3 + .55 / depth + jump * .4), color)
       }
       for (let i = splashes.length - 1; i >= 0; i--) {
         const splash = splashes[i]
@@ -722,9 +850,11 @@ function newVisual(canvas) {
         splash.x += splash.side * seconds
         splash.y += splash.up * seconds
         if (splash.y > splash.ground) splashes.splice(i, 1)
-        else dot(splash.x, splash.y, .9, splash.band)
+        else {
+          colorOf(splash.tone, 1)
+          drip(splash.x, splash.y, 0, splash.size * .7, splash.size, .9, color)
+        }
       }
-      develop(1.5)
     }
   }
 
@@ -733,37 +863,53 @@ function newVisual(canvas) {
   /** Three out of four stars are near one of the arms. Each star belongs to a middle tone: the higher, the farther out. */
   function newGalaxy() {
     const COUNT = 3200, mist = new Float32Array(WIDE * WIDE * 2), blur = new Float32Array(WIDE * WIDE * 2)
-    const far = new Float32Array(COUNT), place = new Float32Array(COUNT), high = new Float32Array(COUNT), size = new Float32Array(COUNT)
+    const far = new Float32Array(COUNT), place = new Float32Array(COUNT), loose = new Float32Array(COUNT), high = new Float32Array(COUNT), size = new Float32Array(COUNT), wound = new Float32Array(COUNT)
     for (let i = 0; i < COUNT; i++) {
       far[i] = .04 + 1.06 * chance(i) ** 1.15
+      wound[i] = Math.log(far[i] + .03)
       // Two long arms, and two with fewer stars. All stars turn together, or the arms would wind up.
-      const arm = [0, 2, 0, 2, 0, 2, 1, 3][i % 8] * Math.PI / 2 - Math.log(far[i] + .03) * 2.9, off = (chance(i + .1) + chance(i + .15) + chance(i + .2) - 1.5)
-      place[i] = i % 5 ? arm + off * (.25 + .5 * chance(i + .4) ** 2) : chance(i + .3) * 2 * Math.PI
+      const arm = [0, 2, 0, 2, 0, 2, 1, 3][i % 8] * Math.PI / 2 - wound[i] * 2.9, off = (chance(i + .1) + chance(i + .15) + chance(i + .2) - 1.5)
+      loose[i] = chance(i + .3) * 2 * Math.PI
+      place[i] = i % 5 ? arm + off * (.25 + .5 * chance(i + .4) ** 2) : loose[i]
       high[i] = (chance(i + .5) + chance(i + .6) + chance(i + .7) - 1.5) * (.05 + .2 * Math.max(0, .35 - far[i]))
       size[i] = .35 + .65 * chance(i + .9) ** 2 + (i % 23 ? 0 : 1.6)
     }
-    let spin = 2, shock = 9, force = 0
+    let spin = 2, shock = 9, force = 0, push = 0, sweep = 0, tilt
+    const middle = { x: 0, y: 0 }
     return () => {
-      spin += seconds * (.06 + loud * .2)
+      const { galaxyTurn: kind, galaxySpeed: pace = 1, galaxyView: view } = looks, winds = kind === 'Arms wind and open', isLoose = kind === 'Faster inside'
+      push = kind === 'Pushed by the bass' ? Math.max(push * Math.exp(-3.2 * seconds), ear.beat * 1.5) : 0
+      spin = (spin + seconds * pace * (push ? .02 + push : .06 + loud * .2) * (kind === 'The other way' ? -1 : 1)) % (2e3 * Math.PI)
+      sweep += seconds * pace * (.18 + loud * .5)
       shock += seconds * 1.15
       if (ear.beat) shock = 0, force = ear.beat
-      const unit = Math.min(width, height) / 2 * (round ? .95 : 1.25), tilt = .9 + Math.sin(time * .05) * .1, flat = Math.cos(tilt), up = Math.sin(tilt), leanCos = Math.cos(-.38), leanSin = Math.sin(-.38)
+      const aim = { 'From above': .12, 'From the side': 1.36 }[view] ?? .9 + Math.sin(time * .05) * .1
+      tilt ??= aim
+      if (view === 'Turning over') tilt += seconds * pace * (.14 + loud * .4) // on from where it is
+      else tilt += (aim - tilt) * ease(2)
+      tilt -= Math.round((tilt - aim) / (2 * Math.PI)) * 2 * Math.PI // never more than half a turn away
+      galaxyPlace(middle)
+      const unit = Math.min(width, height) / 2 * (round ? .95 : 1.25), flat = Math.cos(tilt), up = Math.sin(tilt), leanCos = Math.cos(-.38), leanSin = Math.sin(-.38), midX = width / 2 * (1 + middle.x), midY = height / 2 * (1 + middle.y)
+      const bend = winds ? Math.sin(sweep * .8) * 1.5 : 0
       light.fill(0)
       tint.fill(0)
       // Far away, other stars that twinkle with the treble.
       for (let i = 0; i < 90; i++) dot(chance(i + 7e3) * width, chance(i + 8e3) * height, .12 + .5 * chance(i + 9e3) * (.5 + .5 * Math.sin(time * 2 + i * 2.4)) + jumps[20 + i % 12] * .5, 20 + i % 12)
       mesh.fill(0)
       for (let i = 0; i < COUNT; i++) {
-        const radius = far[i], band = Math.min(25, 3 + radius * 21) | 0, jump = jumps[band], turn = place[i] + spin, wide = radius * (1 + Math.max(0, 1 - Math.abs(radius - shock) * 5) * force * .16 * Math.max(0, 1 - shock * .7))
+        const radius = far[i], tone = Math.min(25, 3 + radius * 21), band = tone | 0, jump = jumps[band], wide = radius * (1 + Math.max(0, 1 - Math.abs(radius - shock) * 5) * force * .16 * Math.max(0, 1 - shock * .7))
+        const turn = isLoose ? loose[i] + spin * .55 / (radius + .2) : place[i] + spin + bend * wound[i]
         const x = Math.cos(turn) * wide, y = Math.sin(turn) * wide * flat - (high[i] * (1 + pulse) + jump * levels[band] * .09 * (i % 5 ? .25 : 1)) * up
-        const atX = width / 2 + (x * leanCos - y * leanSin) * unit, atY = height / 2 + (x * leanSin + y * leanCos) * unit
-        const strength = size[i] * (.1 + .25 * levels[band] + .75 * jump * levels[band]) * Math.min(1, .2 + radius * 1.6)
-        dot(atX, atY, strength, band)
+        const atX = midX + (x * leanCos - y * leanSin) * unit, atY = midY + (x * leanSin + y * leanCos) * unit
+        let strength = size[i] * (.1 + .25 * levels[band] + .75 * jump * levels[band]) * Math.min(1, .2 + radius * 1.6)
+        // Stars that overtake each other can't stay in an arm: they pass through it, and shine while they do.
+        if (isLoose) strength *= .25 + 2 * (.5 + .5 * Math.cos(2 * (turn - spin * .5 + wound[i] * 2.9))) ** 3
+        dot(atX, atY, strength, tone)
         const column = atX / width * MESH | 0, row = atY / height * MESH | 0
         if (column > 0 && row > 0 && column < MESH && row < MESH) {
           const at = (row * WIDE + column) * 2
           mesh[at] += strength
-          mesh[at + 1] += strength * band
+          mesh[at + 1] += strength * tone
         }
       }
       // The same stars give the mist between them its light: blurred, and a moment later.
@@ -779,14 +925,14 @@ function newVisual(canvas) {
       // The core breathes with the bass.
       const core = .3 + bass * .3 + pulse * .5
       for (let i = 0; i < WIDE * WIDE; i++) {
-        const across = (i % WIDE / MESH - .5) * width / unit, down = (Math.floor(i / WIDE) / MESH - .5) * height / unit
+        const across = (i % WIDE / MESH * width - midX) / unit, down = (Math.floor(i / WIDE) / MESH * height - midY) / unit
         const x = across * leanCos + down * leanSin, y = (down * leanCos - across * leanSin) * 1.5, bright = core * .009 / (.009 + (x * x + y * y) * (1.5 - pulse * .7)) - .02
         if (bright < 0) continue
         mesh[i * 2] += bright
         mesh[i * 2 + 1] += bright * 2
       }
       spread()
-      develop(.9)
+      developSoft(.9)
     }
   }
 
@@ -1001,11 +1147,14 @@ function newVisual(canvas) {
     seconds = between(rest.seconds, .001, .1)
     round = rest.round
     glow = rest.glow
+    looks = rest.looks ?? {}
+    heard = sound
     listen(sound, gain, more, treble)
-    colors.update(ear, jumps, palette, change, speed, seconds)
+    colors.update(ear, jumps, palette, change, speed, seconds, style.startsWith('Galaxy'))
     if (style !== last) {
       // In the middle of a morph, what is on screen goes on from there, and stands still.
-      if (last && MORPHS.indexOf(morph) > 0) old = part < 1 ? { still: { ...out, pixels: out.pixels.slice() } } : { style: last, rest: 0 }
+      kind = morph === 'Each in turn' ? MORPHS[1 + kinds++ % 4] : morph
+      if (last && MORPHS.indexOf(kind) > 0) old = part < 1 ? { still: { ...out, pixels: out.pixels.slice() } } : { style: last, rest: 0 }
       else old = undefined
       part = old ? 0 : 1
       last = style
@@ -1014,6 +1163,7 @@ function newVisual(canvas) {
     if (part === 1) {
       old = undefined
       for (const name in sheets) if (name !== style) delete sheets[name]
+      for (const name in makers) if (name !== style) delete draw[name]
     }
     if (old) old.rest += seconds
     if (old?.style && (!old.still || old.rest > .05)) { // both at once are much to draw, so the one that leaves moves in larger steps
@@ -1021,14 +1171,413 @@ function newVisual(canvas) {
       seconds = between(old.rest, 0, .1)
       old.rest = 0
       old.still = use(old.style, size)
-      draw[old.style]()
+      styleOf(old.style)()
       seconds = step
     }
     let shown = use(style, size)
-    draw[style]()
-    if (old) shown = morphInto(morph, old.still, shown, part)
+    styleOf(style)()
+    if (old) shown = morphInto(kind, old.still, shown, part)
     if (canvas.width !== shown.w || canvas.height !== shown.h) Object.assign(canvas, { width: shown.w, height: shown.h })
     canvas.style.imageRendering = (FINE[style] || FINE[old?.style]) && size < 6 ? 'auto' : '' // the soft ones, where the canvas is a bit smaller than the screen's own pixels
     pen.putImageData(shown.image, 0, 0)
+    still = old ? 0 : Math.min(1, still + seconds * 3)
+    if (still && !looks.isStill && !looks.isBehind) draw[style].words?.(pen, still)
   }
 }
+
+// ---------- in the settings, and the style that is chosen ----------
+
+const MORE_OF_STYLE = { // in the group Visualizer, right below the style: what only some of them have
+  trayVisualTurn: ['How the galaxy turns', 0, GALAXY_TURNS],
+  trayVisualPace: ['Speed of the galaxy (%)', 100, 0, 500],
+  trayVisualPlace: ['Place of the galaxy', 0, GALAXY_PLACES],
+  trayVisualView: ['View of the galaxy', 0, GALAXY_VIEWS],
+  trayVisualDropColor: ['Color of the drops', 0, DROP_COLORS],
+  trayVisualDropOwn: ['My color of the drops'],
+  trayVisualDropSize: ['Thickness of the drops (%)', 100, 30, 400],
+  trayVisualDropFall: ['How the drops fall', 0, DROP_FALLS],
+  trayVisualDropSlant: ['Angle (degrees)', 20, -60, 60],
+  trayVisualDropMargin: ['Differs by up to (degrees)', 5, 0, 30],
+  trayVisualPlate: ['Shape of the plate', 0, PLATES],
+  trayVisualGrains: ['Amount of sand (%)', 100, 20, 200],
+  trayVisualGrain: ['Color of the sand', 0, GRAINS],
+  trayVisualGrainOwn: ['My color of the sand'],
+}
+const CYCLE_SETTINGS = { // below how one style turns into the next
+  trayVisualCycle: ['Change the style by itself', 0],
+  trayVisualCycleStyles: ['Styles that take part'],
+  trayVisualCycleOrder: ['Order', 0, ['As listed', 'Random']],
+  trayVisualCycleWhen: ['Change', 0, ['After some time', 'With each new song']],
+  trayVisualCycleTime: ['Seconds for each style', 30, 5, 3600],
+}
+Object.assign(MORE.hints, {
+  trayVisualStyle: 'Hold the mouse on the visualizer to see them all. Some have more settings, right below',
+  trayVisualTurn: 'Faster inside: like in a real galaxy, where the stars pass through the arms',
+  trayVisualPace: '100 is the usual speed, 0 stands still. The music still moves it',
+  trayVisualPlace: 'Wandering: slowly drifts around the picture',
+  trayVisualView: 'From where you look at it',
+  trayVisualDropColor: 'Each drop belongs to one part of the sound, from bass to treble',
+  trayVisualDropSize: 'Drops of the bass are always thicker than those of the treble',
+  trayVisualDropFall: 'Moved by the music: bass pushes them one way and treble the other',
+  trayVisualDropSlant: '0 is straight down. Below 0 they fall to the left',
+  trayVisualDropMargin: 'How much the drops differ from each other. 0: all the same',
+  trayVisualPlate: 'The sand gathers where the plate rests. Another shape makes other figures',
+  trayVisualGrains: 'More sand makes the lines clearer and needs a bit more power',
+  trayVisualGrain: 'Like the picture: with the colors below',
+  trayVisualMorph: 'What you see when the style changes. The i explains each way',
+  trayVisualCycle: 'Goes through the styles while the visualizer is on',
+  trayVisualCycleStyles: 'Click the names to switch them on and off',
+  trayVisualCycleOrder: 'Random: each one comes once before any comes again',
+  trayVisualCycleWhen: 'When the next style comes',
+  trayVisualCycleTime: 'From 5 seconds to an hour (3600)',
+})
+
+let visualApp // `app` of panel.js, once it has started
+const styleNow = () => STYLES[visualApp.option('trayVisualStyle')] ?? STYLES[0]
+const chosen = (name, list) => list[visualApp.option(name)]
+const cycles = () => visualApp.option('trayVisualCycle') === 1
+Object.assign(MORE.needs, {
+  trayVisualTurn: () => styleNow() === 'Galaxy',
+  trayVisualPace: () => styleNow().startsWith('Galaxy'),
+  trayVisualPlace: () => styleNow().startsWith('Galaxy'),
+  trayVisualView: () => styleNow() === 'Galaxy',
+  trayVisualDropColor: () => styleNow() === 'Rain',
+  trayVisualDropOwn: () => styleNow() === 'Rain' && chosen('trayVisualDropColor', DROP_COLORS) === 'My color',
+  trayVisualDropSize: () => styleNow() === 'Rain',
+  trayVisualDropFall: () => styleNow() === 'Rain',
+  trayVisualDropSlant: () => styleNow() === 'Rain' && chosen('trayVisualDropFall', DROP_FALLS) === 'Slanted',
+  trayVisualDropMargin: () => MORE.needs.trayVisualDropSlant(),
+  trayVisualPlate: () => styleNow() === 'Chladni plate',
+  trayVisualGrains: () => styleNow() === 'Chladni plate',
+  trayVisualGrain: () => styleNow() === 'Chladni plate',
+  trayVisualGrainOwn: () => styleNow() === 'Chladni plate' && chosen('trayVisualGrain', GRAINS) === 'My color',
+  trayVisualMorphTime: () => visualApp.option('trayVisualMorph'),
+  trayVisualCycleStyles: cycles,
+  trayVisualCycleOrder: cycles,
+  trayVisualCycleWhen: cycles,
+  trayVisualCycleTime: () => cycles() && !visualApp.option('trayVisualCycleWhen'),
+})
+
+const savedColor = (name, otherwise) => /^#[\da-f]{6}$/i.test(localStorage[name] ?? '') ? localStorage[name] : otherwise
+/** A list with a text for each choice, which shows when the mouse rests on it. */
+const explained = (name, help) => app => {
+  const field = app.optionField(name), explain = () => { field.title = help[field.selectedOptions[0]?.text] ?? '' }
+  for (const choice of field.options) choice.title = help[choice.text] ?? ''
+  field.addEventListener('change', explain)
+  explain()
+  return field
+}
+const savedColorField = (name, label, otherwise) => app => {
+  const field = app.colorField(label, color => { localStorage[name] = color })
+  field.value = savedColor(name, otherwise)
+  return field
+}
+Object.assign(MORE.fields, {
+  trayVisualChange: explained('trayVisualChange', CHANGE_HELP),
+  trayVisualMorph: explained('trayVisualMorph', MORPH_HELP),
+  trayVisualDropOwn: savedColorField('trayVisualDropOwn', 'My color of the drops', '#8ec8ff'),
+  trayVisualGrainOwn: savedColorField('trayVisualGrainOwn', 'My color of the sand', '#e6c38a'),
+  trayVisualCycleStyles: app => {
+    const box = Object.assign(document.createElement('div'), { className: 'takes', role: 'group' }), note = document.createElement('small')
+    const draw = () => {
+      const off = leftOut()
+      for (const [i, button] of names.entries()) button.ariaPressed = !off.includes(i)
+      const count = STYLES.length - off.length
+      note.textContent = count < 2 ? 'Choose at least two' : `${count === STYLES.length ? `All ${count}` : count} take part`
+      all.hidden = !off.length
+    }
+    const leave = list => {
+      save('trayVisualCycleStyles', list)
+      draw()
+    }
+    const names = STYLES.map((name, i) => app.textButton(name, () => leave(leftOut().includes(i) ? leftOut().filter(other => other !== i) : [...leftOut(), i])))
+    const all = app.textButton('All', () => { leave([]); names[0].focus() }, 'all'), end = document.createElement('div')
+    for (const button of [...names, all]) button.title = button.ariaLabel = button === all ? 'All styles take part' : button.textContent
+    end.append(note, all)
+    box.append(...names, end)
+    draw()
+    return box
+  },
+})
+/** The places in STYLES of those that don't take part. New styles take part until someone says no. */
+function leftOut() {
+  const saved = readSaved('trayVisualCycleStyles', [])
+  return Array.isArray(saved) ? [...new Set(saved)].filter(i => Number.isInteger(i) && i >= 0 && i < STYLES.length) : []
+}
+
+/** What the single styles want to know from the settings. */
+function visualLooks() {
+  const number = (name, part) => { const value = visualApp.option(name), [, usual, low, high] = visualApp.OPTIONS[name]; return (value >= low ? Math.min(high, value) : value < low ? low : usual) / part }
+  const color = name => savedColor(name, '#ffffff').match(/\w\w/g).map(pair => parseInt(pair, 16))
+  const sand = chosen('trayVisualGrain', GRAINS)
+  return {
+    isBehind: visualApp.compact || visualApp.form === 'full', // there buttons and lists are in front of it, and nothing that has to be read fits
+    galaxyTurn: chosen('trayVisualTurn', GALAXY_TURNS), galaxySpeed: number('trayVisualPace', 100), galaxyPlace: chosen('trayVisualPlace', GALAXY_PLACES), galaxyView: chosen('trayVisualView', GALAXY_VIEWS),
+    dropColor: chosen('trayVisualDropColor', DROP_COLORS), dropOwn: color('trayVisualDropOwn'), dropSize: number('trayVisualDropSize', 100), dropFall: chosen('trayVisualDropFall', DROP_FALLS), dropSlant: number('trayVisualDropSlant', 1), dropMargin: number('trayVisualDropMargin', 1),
+    plate: chosen('trayVisualPlate', PLATES), grains: number('trayVisualGrains', 100), grainColor: { Sand: [232, 202, 150], Salt: [250, 250, 252], Gold: [255, 200, 74], Copper: [233, 140, 88], 'My color': color('trayVisualGrainOwn') }[sand],
+  }
+}
+/** The colors for this style, as chosen in the settings. */
+function visualPalette(style, theme, cover) {
+  const name = Object.keys(PALETTES)[visualApp.option('trayVisualColors')] ?? 'Highlight color'
+  if (name === 'Highlight color') return OWN_COLORS[style] ?? theme
+  if (name === 'Cover of the song') return cover ?? theme
+  return name === 'My colors' ? localStorage.trayVisualOwn?.split(',') ?? PALETTES.Sunset : PALETTES[name]
+}
+
+/** Shows another style, as the user or the cycle wants. */
+function setStyle(i) {
+  if (!STYLES[i]) i = 0 // what was saved was broken
+  localStorage.trayVisualStyle = i
+  const field = document.querySelector('#list select[name=trayVisualStyle]')
+  if (field) field.value = i
+  visualApp.showNeeded()
+}
+
+/** Changes the style by itself, as the settings say. It is asked before each picture, so nothing happens while nobody looks: the next change then waits for the first picture. */
+const styleCycle = {
+  due: undefined, // when the next one comes
+  waiting: [], // in random order: those that still have to come
+  isNewSong: false,
+  lastSeen: undefined,
+  tick(now) {
+    const style = visualApp.option('trayVisualStyle')
+    if (style !== this.lastSeen) this.noteSeen(this.lastSeen = style)
+    if (!cycles()) { this.due = undefined; this.isNewSong = false; return }
+    if (visualApp.option('trayVisualCycleWhen')) {
+      if (!this.isNewSong) return
+    } else {
+      const wait = Math.max(5, Math.min(3600, visualApp.option('trayVisualCycleTime') || 30)) * 1000
+      if (this.due === undefined || this.due > now + wait) this.due = now + wait // also after it got shorter
+      if (now < this.due) return
+      this.due = now + wait
+    }
+    this.isNewSong = false
+    const next = this.next(style)
+    if (next === undefined) return
+    setStyle(next)
+    visualApp.count('visual.morph')
+  },
+  next(now) {
+    const off = leftOut(), all = STYLES.map((_, i) => i).filter(i => !off.includes(i)), others = all.filter(i => i !== now)
+    if (!others.length || all.length < 2) return
+    if (!visualApp.option('trayVisualCycleOrder')) return others.find(i => i > now) ?? others[0]
+    this.waiting = this.waiting.filter(i => others.includes(i))
+    if (!this.waiting.length) this.waiting = visualApp.shuffled(others)
+    return this.waiting.shift()
+  },
+  /** For the achievements: each style counts once. */
+  noteSeen(style) {
+    const saved = readSaved('trayVisualSeen', []), seen = Array.isArray(saved) ? saved : []
+    if (!STYLES[style] || seen.includes(style)) return
+    save('trayVisualSeen', [...seen, style])
+    visualApp.count('visual.style')
+  },
+}
+
+// ---------- all styles at once ----------
+
+MORE.styles.push(`
+  .takes { display: flex; flex-wrap: wrap; gap: 5px; width: 100%; padding-bottom: 10px } .option:has(> .takes) { flex-wrap: wrap; gap: 4px }
+  .group .takes button { height: 26px; min-width: 0; padding: 0 9px; border-radius: 13px; font-size: 12px; opacity: .6 } .group .takes button[aria-pressed=true] { opacity: 1; background: color-mix(in srgb, var(--accent) 22%, var(--bg)); box-shadow: inset 0 0 0 1.5px var(--accent) }
+  .takes div { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 26px } .group .takes .all { opacity: 1 }
+  #styles { position: fixed; inset: auto; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: var(--bg); color: var(--ink); box-shadow: 0 8px 30px #0007; cursor: default; touch-action: none; transform-origin: var(--from, 50% 50%) }
+  .compact #styles { box-shadow: none } #styles.ball { border-radius: 50% }
+  #styles button { position: absolute; display: block; min-width: 0; height: auto; padding: 0; border-radius: 9px; background: none; text-align: center; transition: scale .15s cubic-bezier(.3, 1.5, .6, 1) }
+  #styles i { display: block; width: 100%; height: var(--high); overflow: hidden; border-radius: 9px; background: color-mix(in srgb, var(--ink) 9%, var(--bg)); box-shadow: inset 0 0 0 1px var(--line) } #styles img { display: block; width: 100%; height: 100%; object-fit: cover }
+  #styles span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--words); line-height: 1.3; margin-top: 1px }
+  #styles button:is(:hover, .over, :focus-visible) { scale: 1.1; z-index: 1 } #styles button:is(.over, :focus-visible) i, #styles:not(.held) button:hover i { box-shadow: 0 0 0 2px var(--ink), 0 3px 10px #0008 }
+  #styles button[aria-checked=true] i { box-shadow: 0 0 0 2.5px var(--accent) } #styles button[aria-checked=true] span { color: var(--accent); font-weight: 700 }
+  #styles button:focus-visible { outline: none }
+`)
+MORE.icons.styles = 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'
+MORE.actions.visualStyles = { label: 'All visualizer styles', group: 'Visualizer and background', keys: 'Alt+KeyV', run: app => app.openStyles() }
+
+/** Made-up music for the small pictures: drums, a few tones, and a hi-hat. */
+function stillSound(i) {
+  const time = i / 18, kick = Math.exp(-(time * 2 % 1) * 6), hat = Math.exp(-(time * 4 % 1) * 5)
+  return {
+    bands: Uint8Array.from({ length: BANDS }, (_, n) => n < 7 ? 130 + 110 * kick : n < 20 ? 130 + 60 * Math.sin(n * 1.9 + Math.floor(time * 4) * 2.3) + 40 * kick : (70 + 120 * hat) * (1 - (n - 20) / 26)),
+    wave: Uint8Array.from({ length: WAVE }, (_, n) => 128 + (60 + 40 * kick) * Math.sin(n / 128 * 12.6) * Math.sin(n / 128 * 3.1) + 18 * Math.sin(n * .9)),
+  }
+}
+const STILL = { across: 116, down: 82, steps: 51 }
+let stills = { key: '', pictures: new Map() } // the small pictures in the colors of now, by the name of the style
+
+/** Where the tiles go, as [x, y] of each, and how large they are: as large as they fit into the box or the circle. */
+function tilesIn(count, width, height, isRound) {
+  const gap = width < 400 ? 5 : 10
+  for (let wide = Math.min(132, width / 3 | 0); wide > 24; wide--) {
+    const words = Math.max(8, Math.min(12, wide / 6)), high = Math.round(wide * .68), tall = high + words * 1.3 + 2, places = []
+    if (!isRound) {
+      const edge = gap + 3, columns = Math.min(count, Math.floor((width - 2 * edge + gap) / (wide + gap))), rows = Math.ceil(count / columns), all = rows * (tall + gap) - gap
+      if (columns < 1 || all > height - 2 * edge) continue
+      const left = (width - columns * (wide + gap) + gap) / 2
+      for (let i = 0; i < count; i++) {
+        const row = i / columns | 0, missing = row === rows - 1 ? columns * rows - count : 0
+        places.push([left + (i % columns + missing / 2) * (wide + gap), edge + row * (tall + gap)])
+      }
+      return { wide, high, words, places, height: all + 2 * edge }
+    }
+    const radius = width / 2 - 7
+    for (let rows = 2; rows * (tall + gap) < width; rows++) {
+      const middles = Array.from({ length: rows }, (_, row) => (row - (rows - 1) / 2) * (tall + gap))
+      const room = middles.map(y => { const far = Math.abs(y) + tall / 2; return far < radius ? Math.floor((2 * Math.sqrt(radius * radius - far * far) + gap) / (wide + gap)) : 0 })
+      let many = room.reduce((sum, value) => sum + value, 0)
+      if (many < count) continue
+      for (; many > count; many--) room[room.indexOf(Math.max(...room))]--
+      middles.forEach((y, row) => { for (let i = 0; i < room[row]; i++) places.push([width / 2 + (i - room[row] / 2) * (wide + gap) + gap / 2, width / 2 + y - tall / 2]) })
+      return { wide, high, words, places, height: width }
+    }
+  }
+}
+
+/** Shows a tile for each style over the visualizer. `held` is the event of a mouse button that is still down: letting it go over a tile chooses that one. */
+function openStyles(app, held) {
+  if (document.querySelector('#styles')) return
+  const visual = app.$('visual'), box = visual.getBoundingClientRect(), before = document.activeElement, done = new AbortController(), { signal } = done
+  const isSmall = app.compact, isRound = isSmall && app.shape() === 2, margin = isSmall ? 0 : 8
+  const width = isRound ? Math.min(innerWidth, innerHeight) : Math.min(innerWidth - 2 * margin, isSmall ? 1e4 : Math.max(348, Math.min(880, box.width)))
+  const plan = tilesIn(STYLES.length, width, isRound ? width : innerHeight - 2 * margin, isRound)
+  if (!plan) return
+  const root = Object.assign(document.createElement('div'), { id: 'styles', popover: 'manual', role: 'menu', ariaLabel: 'Styles of the visualizer', className: `${isRound ? 'ball' : ''} ${held ? 'held' : ''}` })
+  const now = app.option('trayVisualStyle'), tiles = STYLES.map((name, i) => {
+    const tile = Object.assign(document.createElement('button'), { type: 'button', title: name, role: 'menuitemradio', ariaChecked: i === now, onclick: () => choose(i) }), frame = document.createElement('i'), label = document.createElement('span')
+    label.textContent = name
+    tile.append(frame, label)
+    tile.ariaLabel = name
+    Object.assign(tile.style, { left: `${plan.places[i][0]}px`, top: `${plan.places[i][1]}px`, width: `${plan.wide}px` })
+    return tile
+  })
+  let isClosed = false, over, moved = !held
+  function close() {
+    if (isClosed) return
+    isClosed = true
+    done.abort()
+    root.remove()
+    if (before?.isConnected && before !== document.body) before.focus({ preventScroll: true })
+  }
+  function choose(i) {
+    close()
+    styleCycle.due = undefined // it stays for its whole time
+    setStyle(i)
+    app.toast(STYLES[i], 500)
+    app.redrawVisual()
+  }
+  const tileAt = ({ clientX, clientY }) => tiles.indexOf(document.elementFromPoint(clientX, clientY)?.closest('#styles button'))
+  const mark = i => {
+    if (i === over) return
+    tiles[over]?.classList.remove('over')
+    tiles[over = i]?.classList.add('over')
+  }
+  const listen = (event, action) => addEventListener(event, action, { capture: true, signal })
+  root.append(...tiles)
+  root.style.setProperty('--high', `${plan.high}px`)
+  root.style.setProperty('--words', `${plan.words}px`)
+  const left = Math.max(margin, Math.min(innerWidth - margin - width, box.left + (box.width - width) / 2)), middle = isSmall ? innerHeight / 2 : box.top + box.height / 2
+  const top = Math.max(margin, Math.min(innerHeight - margin - plan.height, middle - plan.height / 2))
+  Object.assign(root.style, { left: `${isRound ? (innerWidth - width) / 2 : left}px`, top: `${top}px`, width: `${width}px`, height: `${isSmall && !isRound ? innerHeight : plan.height}px` })
+  if (isSmall && !isRound) { // all of the small window, with the tiles in its middle
+    root.style.top = 0
+    root.style.borderRadius = 'var(--round, 33px)'
+    const down = (innerHeight - plan.height) / 2
+    for (const tile of tiles) tile.style.top = `${parseFloat(tile.style.top) + down}px`
+  }
+  document.body.append(root)
+  root.showPopover()
+  if (!app.calm.matches) root.animate([{ opacity: 0, scale: .85 }, {}], { duration: 190, easing: 'cubic-bezier(.2, 1.3, .5, 1)' })
+  if (!held) (tiles[now] ?? tiles[0]).focus()
+
+  if (held) {
+    listen('pointermove', event => {
+      moved ||= Math.hypot(event.clientX - held.clientX, event.clientY - held.clientY) > 8
+      if (moved) mark(tileAt(event))
+    })
+    listen('pointerup', event => {
+      const i = moved ? tileAt(event) : -1 // without moving, it stays open for a click
+      if (!root.classList.contains('held')) return
+      root.classList.remove('held')
+      mark(-1)
+      if (i >= 0) choose(i)
+    })
+    listen('pointercancel', () => root.classList.remove('held'))
+  }
+  listen('pointerdown', event => {
+    if (root.contains(event.target)) return
+    event.preventDefault()
+    event.stopPropagation()
+    addEventListener('click', click => click.stopPropagation(), { capture: true, once: true, signal: AbortSignal.timeout(400) }) // it only closes this
+    close()
+  })
+  listen('resize', close)
+  listen('keydown', event => {
+    const at = tiles.indexOf(document.activeElement), { key } = event
+    if (key === 'Escape') close()
+    else if (key === 'Tab') close()
+    else if (key === 'Home' || key === 'End') tiles.at(key === 'Home' ? 0 : -1).focus()
+    else if (key === 'ArrowLeft' || key === 'ArrowRight') tiles.at((Math.max(0, at) + (key === 'ArrowLeft' ? -1 : 1)) % tiles.length).focus()
+    else if (key === 'ArrowUp' || key === 'ArrowDown') {
+      const [x, y] = plan.places[Math.max(0, at)], way = key === 'ArrowUp' ? -1 : 1
+      const there = plan.places.map(([toX, toY], i) => ({ i, far: Math.abs(toX - x) + Math.abs(toY - y) * 3, isThere: (toY - y) * way > 1 })).filter(({ isThere }) => isThere).sort((a, b) => a.far - b.far)[0]
+      if (there) tiles[there.i].focus()
+    } else return
+    event.preventDefault()
+    event.stopPropagation()
+  })
+  for (const event of ['options', 'layout', 'page']) { // whatever changes what is below it
+    const leave = () => { app.off(event, leave); close() }
+    app.on(event, leave)
+    signal.addEventListener('abort', () => app.off(event, leave))
+  }
+
+  // The pictures. Each is drawn once for these colors, a little at a time, and kept as a small file.
+  const change = CHANGES[app.option('trayVisualChange')], key = String([app.option('trayVisualColors'), change, app.myColors(), app.coverColors, localStorage.trayVisualOwn])
+  if (stills.key !== key) stills = { key, pictures: new Map() }
+  const { pictures } = stills, show = i => {
+    const { address, isRough } = pictures.get(STYLES[i])
+    tiles[i].firstChild.replaceChildren(Object.assign(new Image(), { src: address, alt: '', draggable: false, style: isRough ? 'image-rendering: pixelated' : '' }))
+  }
+  const missing = [now, ...STYLES.keys()].filter((i, n, all) => STYLES[i] && all.indexOf(i) === n && !(pictures.has(STYLES[i]) && !show(i)))
+  let canvas, draw, step = 0
+  function paint() {
+    if (isClosed || !missing.length) return
+    const i = missing[0], style = STYLES[i], until = performance.now() + 6
+    if (!canvas) {
+      canvas = document.createElement('canvas')
+      draw = newVisual(canvas)
+      step = 0
+    }
+    do draw(stillSound(step++), { style, palette: visualPalette(style, app.myColors(), app.coverColors), change, speed: 1, size: 3, gain: 1, glow: true, round: false, seconds: .055, looks: { ...visualLooks(), across: STILL.across, down: STILL.down, isStill: true } })
+    while (step < STILL.steps && performance.now() < until)
+    if (step >= STILL.steps) {
+      pictures.set(style, { address: canvas.toDataURL('image/webp', .85), isRough: canvas.style.imageRendering !== 'auto' })
+      missing.shift()
+      canvas = draw = undefined
+      show(i)
+    }
+    setTimeout(paint, 12)
+  }
+  setTimeout(paint, 30)
+}
+
+MORE.parts.push(app => {
+  visualApp = app
+  const visual = app.$('visual')
+  let song = app.current()?.id
+  app.openStyles = held => { if (visual.checkVisibility()) openStyles(app, held) }
+  app.on('song', track => {
+    styleCycle.isNewSong ||= song !== undefined && track.id !== song
+    song = track.id
+  })
+  Object.assign(visual, { title: 'Next style. Hold for all of them', role: 'button', tabIndex: 0, ariaLabel: 'Visualizer: next style' })
+  visual.onkeydown = event => {
+    if (event.key === 'Enter' || event.key === ' ') visual.click()
+    else if (event.key === 'ArrowDown' || event.key === 'ContextMenu') app.openStyles()
+    else return
+    event.preventDefault()
+  }
+  visual.oncontextmenu = event => { event.preventDefault(); app.openStyles() }
+  // In the compact player and on the whole screen it is behind everything, so there any empty place counts.
+  const isOnIt = ({ target }) => visual.checkVisibility() && (target === visual || (app.compact && app.form !== 'bar' || app.form === 'full' && target.closest('#player, header')) && !target.closest('button, input, select, a, [popover], dialog, #ring, #words, #pictures'))
+  onHold(document.body, app.openStyles, { also: isOnIt })
+})

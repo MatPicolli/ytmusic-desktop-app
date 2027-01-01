@@ -39,6 +39,12 @@ impl Screen {
         wanted.min(room(self.height, LOWEST.min(height))).min(room(self.width, width)).max(0.5)
     }
 
+    /// How much larger everything is when the page covers all of this screen, so that it is read from as far away.
+    pub fn whole(&self) -> f64 {
+        let part = |length: i32, usual: f64| f64::from(length) / self.scale / usual;
+        part(self.height, 900.0).min(part(self.width, 1440.0)).clamp(1.0, 1.6)
+    }
+
     /// Width and height of a window with this logical size.
     pub fn fit(&self, (width, height): (f64, f64), zoom: f64) -> (i32, i32) {
         let scale = self.scale * self.zoom(zoom, (width, height));
@@ -78,6 +84,30 @@ impl Screen {
         let (x, y) = (self.x.min(grip.place.0), self.y.min(grip.place.1));
         let (right, bottom) = ((self.x + self.width).max(grip.place.0 + grip.size.0), (self.y + self.height).max(grip.place.1 + grip.size.1));
         (Screen { x, y, width: right - x, height: bottom - y, ..*self }.keep(place, size), size)
+    }
+
+    /// Where the bar, of this size, comes to rest when it is let go at `place`, and the edges that it sticks to then, as in `Grip`:
+    /// at the top and the bottom when it is near them, and one that stands also at the sides.
+    pub fn dock(&self, (x, y): (i32, i32), (width, height): (i32, i32)) -> ((i32, i32), u8) {
+        let (gap, near) = ((6.0 * self.scale) as i32, (48.0 * self.scale) as i32);
+        let side = |at: i32, start: i32, length: i32, less, more, sticks: bool| {
+            let (first, last) = (start + gap, start + length - gap);
+            match () {
+                _ if at < first + if sticks { near } else { 0 } => (first, if sticks { less } else { 0 }),
+                _ if at > last - if sticks { near } else { 0 } => (last, if sticks { more } else { 0 }),
+                _ => (at, 0),
+            }
+        };
+        let (x, across) = side(x, self.x, self.width - width, LEFT_EDGE, RIGHT_EDGE, height > width);
+        let (y, down) = side(y, self.y, self.height - height, TOP_EDGE, BOTTOM_EDGE, true);
+        ((x, y), across | down)
+    }
+
+    /// A place for another window of this size next to one at `place`: on the side that has more room.
+    pub fn beside(&self, (x, y): (i32, i32), (width, height): (i32, i32), size: (i32, i32)) -> (i32, i32) {
+        let gap = self.margin();
+        let is_left = x - self.x >= self.x + self.width - x - width;
+        self.keep((if is_left { x - gap - size.0 } else { x + width + gap }, y + (height - size.1) / 2), size)
     }
 
     /// The corner that is closest to this point.
@@ -194,6 +224,13 @@ mod tests {
     }
 
     #[test]
+    fn enlarges_the_page_for_a_large_screen() {
+        let whole = |width, height, scale| (Screen { width, height, scale, ..MAIN }.whole() * 100.0).round();
+        assert_eq!([whole(1920, 1080, 1.0), whole(1366, 768, 1.0), whole(2560, 1440, 1.0), whole(3840, 2160, 1.5), whole(3440, 1440, 1.0)], [120.0, 100.0, 160.0, 160.0, 160.0]);
+        assert_eq!(whole(1080, 1920, 1.0), 100.0); // on its side it is not wide enough
+    }
+
+    #[test]
     fn changes_the_corner_after_a_third_of_the_way() {
         let size = MAIN.fit(COMPACT, 1.0);
         for corner in 0..4 {
@@ -281,6 +318,30 @@ mod tests {
         // Always onwards, without a jump.
         let way: Vec<_> = (600..2500).map(|zoom| snapped(f64::from(zoom) / 1000.0)).collect();
         assert!(way.windows(2).all(|two| two[1] >= two[0] && two[1] - two[0] < 0.0035));
+    }
+
+    #[test]
+    fn the_bar_sticks_to_the_edges() {
+        let lying = (420, 56);
+        assert_eq!(MAIN.dock((700, 30), lying), ((700, 6), TOP_EDGE));
+        assert_eq!(MAIN.dock((700, 940), lying), ((700, 1032 - 56 - 6), BOTTOM_EDGE));
+        assert_eq!(MAIN.dock((700, 500), lying), ((700, 500), 0)); // anywhere else it stays
+        assert_eq!(MAIN.dock((20, 500), lying), ((20, 500), 0)); // also beside the left edge
+        assert_eq!(MAIN.dock((-300, 2000), lying), ((6, 970), BOTTOM_EDGE)); // all of it comes back to the screen
+        let standing = (56, 420);
+        assert_eq!(MAIN.dock((20, 300), standing), ((6, 300), LEFT_EDGE));
+        assert_eq!(MAIN.dock((1850, 10), standing), ((1920 - 56 - 6, 6), RIGHT_EDGE | TOP_EDGE));
+        assert_eq!(MAIN.dock((900, 300), standing), ((900, 300), 0));
+        assert_eq!(LEFT_ONE.dock((-1000, -190), (630, 84)), ((-1000, -191), TOP_EDGE)); // in its own scale
+    }
+
+    #[test]
+    fn finds_room_beside_the_player() {
+        let size = (900, 700);
+        assert_eq!(MAIN.beside((1544, 280), (364, 740), size), (1544 - 12 - 900, 300));
+        assert_eq!(MAIN.beside((12, 280), (364, 740), size), (388, 300));
+        assert_eq!(MAIN.beside((12, 12), (364, 180), size), (388, 0)); // no higher than the screen
+        assert_eq!(MAIN.beside((700, 100), (364, 740), size), (1020, 120)); // over it if there is no room on either side
     }
 
     #[test]

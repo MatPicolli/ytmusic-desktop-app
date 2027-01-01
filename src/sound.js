@@ -22,6 +22,7 @@ function newSound(atOnce = true) {
   let meter, loud, shape, askedAt = 0
   let heard, stream, track, input // what is listened to: the element, its copy, and the newest track of that
   let filters, booster, boost = 1, tones = EQ_PRESETS.Flat
+  let onCopy // who else gets the copy
   const limit = (value, low, high) => Math.min(high, Math.max(low, value))
 
   function open() {
@@ -68,16 +69,26 @@ function newSound(atOnce = true) {
 
   /** Leads the element through here, if that is wanted. Not before the sound can really come out, or it would fall silent. */
   async function lead() {
-    const mine = element
-    if (!mine || !ours.has(mine) && !atOnce && boost === 1 && !tones.some(Boolean)) return
+    const mine = element, stream = mine?.srcObject, from = stream ?? mine
+    if (!mine || !ours.has(from) && !atOnce && boost === 1 && !tones.some(Boolean)) return
     if (!context) open()
     rest()
     await context.resume()
-    if (ours.has(mine) || context.state !== 'running') return
+    if (ours.has(from) || context.state !== 'running') return
+    ours.add(from)
     ours.add(mine)
     if (!filters) build()
     glide()
+    if (stream) return leadStream(mine, stream)
     try { context.createMediaElementSource(mine).connect(filters[0]) } catch {} // the page did that itself already: plays on as it is
+  }
+
+  /** What comes from another PC can't be led through its element, which would fall silent. So that is muted, and its volume followed here. */
+  function leadStream(mine, stream) {
+    const part = new GainNode(context, { gain: mine.volume })
+    mine.muted = true
+    mine.addEventListener('volumechange', () => part.gain.setTargetAtTime(mine.volume, context.currentTime, .03))
+    context.createMediaStreamSource(stream).connect(part).connect(filters[0])
   }
 
   function forget() {
@@ -98,6 +109,8 @@ function newSound(atOnce = true) {
       old.stop()
       stream.removeTrack(old)
     }
+    const [newest] = stream.getAudioTracks()
+    if (newest) onCopy?.(newest)
   }
 
   // From 40 Hz to 16 kHz, each band as many times higher than the one before, like the ear hears it.
@@ -144,6 +157,13 @@ function newSound(atOnce = true) {
       // Starts where the wave goes up through the middle, or it would jump about.
       const start = Math.max(0, shape.subarray(0, 1024).findIndex((level, i) => level < 128 && shape[i + 1] >= 128))
       return { bands, wave: Uint8Array.from({ length: WAVE }, (_, i) => shape[start + i * 8]) }
+    },
+    /** Gives the track of the copy, now and whenever there is a new one, or stops that. An element only feeds its newest copy, so there can't be a second. */
+    share(hand) {
+      onCopy = hand
+      if (!hand) return
+      if (heard !== element) capture()
+      else tidy()
     },
     /** Nothing is played for now. Goes on when the element plays again. */
     release() {
